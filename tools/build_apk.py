@@ -1,11 +1,11 @@
-"""Compila DeskDex.apk senza Gradle: bastano l'SDK Android e un JDK (quelli di Android Studio vanno bene).
+"""Build DeskDex.apk without Gradle: the Android SDK and a JDK are enough (Android Studio's are fine).
 
-Uso: python tools/build_apk.py
+Usage: python tools/build_apk.py
 
-Funziona su Windows, macOS e Linux. Cerca l'SDK in ANDROID_HOME / ANDROID_SDK_ROOT o nella cartella
-predefinita di Android Studio, e il JDK in JAVA_HOME, nel JDK incluso in Android Studio o nel PATH.
-Prima vanno scaricati gli sprite con tools/fetch_sprites.py: l'APK li incorpora, quindi non va
-distribuita. La prima volta crea una chiave di firma locale (deskdex-debug.keystore, esclusa da git).
+Works on Windows, macOS and Linux. It looks for the SDK in ANDROID_HOME / ANDROID_SDK_ROOT or in Android
+Studio's default folder, and for the JDK in JAVA_HOME, in the JDK bundled with Android Studio or on the PATH.
+Download the sprites first with tools/fetch_sprites.py: the APK bundles them, so it must not be
+distributed. The first run creates a local signing key (deskdex-debug.keystore, ignored by git).
 """
 import base64
 import os
@@ -20,13 +20,13 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build"
 APK = ROOT / "DeskDex.apk"
 KEYSTORE = ROOT / "deskdex-debug.keystore"
-MIN_SDK, TARGET_SDK = 24, 34          # Android 7.0 o successivo
+MIN_SDK, TARGET_SDK = 24, 34          # Android 7.0 or later
 WIN = platform.system() == "Windows"
 MAC = platform.system() == "Darwin"
 
 
 def fail(msg):
-    sys.exit("Errore: " + msg)
+    sys.exit("Error: " + msg)
 
 
 def version_key(p):
@@ -45,8 +45,8 @@ def find_sdk():
     for c in cands:
         if c and (Path(c) / "build-tools").is_dir() and (Path(c) / "platforms").is_dir():
             return Path(c)
-    fail("SDK Android non trovato: installa Android Studio (o i command line tools) "
-         "oppure imposta ANDROID_HOME.")
+    fail("Android SDK not found: install Android Studio (or the command line tools) "
+         "or set ANDROID_HOME.")
 
 
 def find_jdk_bin():
@@ -64,13 +64,13 @@ def find_jdk_bin():
     on_path = shutil.which("javac")
     if on_path:
         return Path(on_path).resolve().parent
-    fail("JDK non trovato: installa Android Studio o un JDK 17+, oppure imposta JAVA_HOME.")
+    fail("JDK not found: install Android Studio or a JDK 17+, or set JAVA_HOME.")
 
 
 def latest(folder):
     dirs = [d for d in folder.iterdir() if d.is_dir()]
     if not dirs:
-        fail(f"cartella vuota: {folder}")
+        fail(f"empty folder: {folder}")
     return max(dirs, key=version_key)
 
 
@@ -79,24 +79,24 @@ def tool(bt, name):
         p = bt / (name + ext)
         if p.exists():
             return str(p)
-    fail(f"{name} non trovato in {bt}")
+    fail(f"{name} not found in {bt}")
 
 
 def run(*cmd, env=None):
     r = subprocess.run([str(c) for c in cmd], env=env)
     if r.returncode:
-        fail(f"{Path(str(cmd[0])).name} non riuscito (codice {r.returncode})")
+        fail(f"{Path(str(cmd[0])).name} failed (exit code {r.returncode})")
 
 
 def main():
     if not (ROOT / "web" / "sprites" / "names.js").exists():
-        fail("mancano gli sprite: esegui prima  python tools/fetch_sprites.py")
+        fail("sprites are missing: run  python tools/fetch_sprites.py  first")
     sdk, jdk = find_sdk(), find_jdk_bin()
     bt, plat = latest(sdk / "build-tools"), latest(sdk / "platforms")
     jar = plat / "android.jar"
     env = dict(os.environ, JAVA_HOME=str(jdk.parent))
     env["PATH"] = str(jdk) + os.pathsep + env.get("PATH", "")
-    print(f"SDK: {sdk}\nbuild-tools: {bt.name}, piattaforma: {plat.name}\nJDK: {jdk.parent}")
+    print(f"SDK: {sdk}\nbuild-tools: {bt.name}, platform: {plat.name}\nJDK: {jdk.parent}")
 
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "classes").mkdir(parents=True)
@@ -111,7 +111,7 @@ def main():
     run(tool(bt, "aapt2"), "link", "-o", OUT / "unsigned.apk", "--manifest", ROOT / "android" / "AndroidManifest.xml",
         "-I", jar, "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK)
 
-    # Aggiunge classes.dex e la pagina come asset. Il font va dentro il CSS: il WebView non lo carica da file://.
+    # Add classes.dex and the page as assets. The font goes inside the CSS: the WebView will not load it from file://.
     web = ROOT / "web"
     font = base64.b64encode((web / "fonts" / "PressStart2P-Regular.ttf").read_bytes()).decode()
     css = (web / "style.css").read_text(encoding="utf-8")
@@ -133,8 +133,8 @@ def main():
             "-dname", "CN=DeskDex", env=env)
     run(tool(bt, "apksigner"), "sign", "--ks", KEYSTORE, "--ks-pass", "pass:android", "--key-pass", "pass:android",
         "--out", APK, OUT / "aligned.apk", env=env)
-    print(f"APK pronta: {APK} ({APK.stat().st_size / 1e6:.1f} MB)")
-    print("Installa con:  adb install -r DeskDex.apk")
+    print(f"APK ready: {APK} ({APK.stat().st_size / 1e6:.1f} MB)")
+    print("Install it with:  adb install -r DeskDex.apk")
 
 
 if __name__ == "__main__":

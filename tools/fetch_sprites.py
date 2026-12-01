@@ -1,13 +1,13 @@
-"""Scarica in locale sprite, icone e dati delle specie (Gen III, Pokémon Smeraldo).
+"""Download sprites, icons and species data (Gen III, Pokémon Emerald) to this computer.
 
-Uso: python tools/fetch_sprites.py
+Usage: python tools/fetch_sprites.py
 
-Funziona su Windows, macOS e Linux; serve Python 3 con Pillow (pip install pillow).
-Fonti:
-  - grafiche: https://github.com/pret/pokeemerald (decompilazione di Pokémon Smeraldo)
-  - nomi, rarità, evoluzioni e tipi: https://github.com/PokeAPI/pokeapi (CSV in data/v2/csv)
-Il risultato va in web/sprites/ e i download restano in cache/: entrambe le cartelle sono escluse da git.
-Gli sprite sono (c) Nintendo / Creatures Inc. / GAME FREAK inc. e NON fanno parte del progetto.
+Works on Windows, macOS and Linux; needs Python 3 with Pillow (pip install pillow).
+Sources:
+  - graphics: https://github.com/pret/pokeemerald (the Pokémon Emerald decompilation)
+  - names, rarity, evolutions and types: https://github.com/PokeAPI/pokeapi (CSV files in data/v2/csv)
+The output goes to web/sprites/ and the downloads stay in cache/: both folders are ignored by git.
+The sprites are (c) Nintendo / Creatures Inc. / GAME FREAK inc. and are NOT part of this project.
 """
 import csv
 import io
@@ -21,25 +21,25 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / "web" / "sprites"
 CACHE = ROOT / "cache"
-# Versioni bloccate: si scarica sempre lo stesso commit, così un cambio a monte non rompe lo script.
-# Per aggiornarle: git ls-remote https://github.com/PokeAPI/pokeapi refs/heads/master (idem per pokeemerald),
-# poi rilancia lo script dopo aver cancellato cache/.
+# Pinned versions: the same commit is always downloaded, so an upstream change cannot break this script.
+# To update them: git ls-remote https://github.com/PokeAPI/pokeapi refs/heads/master (same for pokeemerald),
+# then delete cache/ and run this script again.
 POKEAPI_REV = "de6760be38b60a3024f1d9054330ff265f0dc619"
-EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # deve coincidere con quello in make_mon_sprites.py
+EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # must match the one in make_mon_sprites.py
 POKEAPI_CSV = f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{POKEAPI_REV}/data/v2/csv/"
 EMERALD_ITEMS = f"https://raw.githubusercontent.com/pret/pokeemerald/{EMERALD_REV}/graphics/items/"
-LANGS = {"it": "8", "en": "9"}   # lingue dell'app -> id lingua di PokeAPI (per aggiungerne una: es. "fr": "5")
+LANGS = {"it": "8", "en": "9"}   # app language -> PokeAPI language id (to add one, e.g. "fr": "5")
 
-# Oggetti dello zaino: chiave usata dall'app -> icona[:palette] di Smeraldo.
+# Bag items: key used by the app -> Emerald icon[:palette].
 ITEMS = {
     "candy": "rare_candy", "lure": "oran_berry", "medicine": "revive", "charm": "amulet_coin",
     "stone": "everstone", "whistle": "ultra_ball", "boost": "exp_share", "master": "master_ball",
     "leftovers": "leftovers",
-    # Icone dell'interfaccia: Pezzo Stella (probabilità shiny), Pietrafocaia (serie di giorni),
-    # Fascia Focus (timer di concentrazione), Poké Ball (sessioni verso il prossimo oggetto).
+    # UI icons: Star Piece (shiny odds), Fire Stone (day streak), Focus Band (focus timer),
+    # Poké Ball (sessions towards the next item).
     "ui-shiny": "star_piece:star", "ui-streak": "fire_stone", "ui-focus": "focus_band", "ui-ball": "poke_ball",
 }
-# Oggetti incontro per tipo (id tipo -> icona[:palette]); Acqua = Super Amo.
+# Encounter item for each type (type id -> icon[:palette]); Water = Super Rod.
 TYPE_ITEMS = {
     1: "silk_scarf", 2: "black_belt:black_type_enhancing_item", 3: "sharp_beak", 4: "poison_barb",
     5: "soft_sand", 6: "hard_stone", 7: "silver_powder", 8: "spell_tag", 9: "metal_coat",
@@ -49,7 +49,7 @@ TYPE_ITEMS = {
 
 
 def download(url, dst):
-    """Scarica una volta sola: se il file è già in cache non lo riscarica."""
+    """Download once: a file already in the cache is not fetched again."""
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(url, timeout=60) as r:
@@ -72,7 +72,7 @@ def write_js(name, var, data):
 
 
 def species_data():
-    # Nomi per ogni lingua dell'app (specie 1-386); se manca una traduzione si usa l'inglese.
+    # Names in every app language (species 1-386); English is used when a translation is missing.
     by_lang = {code: {} for code in LANGS}
     for r in read_csv("pokemon_species_names.csv"):
         sid = int(r["pokemon_species_id"])
@@ -82,7 +82,7 @@ def species_data():
     write_js("names.js", "SPECIES", {code: [names.get(i) or by_lang["en"][i] for i in range(1, 387)]
                                      for code, names in by_lang.items()})
 
-    # Rarità: 3 leggendario/mitico, 2 raro (tasso di cattura <= 45), 1 non comune (<= 120), 0 comune.
+    # Rarity: 3 legendary/mythical, 2 rare (capture rate <= 45), 1 uncommon (<= 120), 0 common.
     sp = {int(r["id"]): r for r in read_csv("pokemon_species.csv") if int(r["id"]) <= 386}
     min_level = {}
     for e in read_csv("pokemon_evolution.csv"):
@@ -103,7 +103,7 @@ def species_data():
         frm = int(r["evolves_from_species_id"]) if r["evolves_from_species_id"] else 0
         evo = []
         for to in sorted(k for k, v in sp.items() if v["evolves_from_species_id"] == str(sid)):
-            # Evoluzioni non a livello (pietre, scambio, amicizia): livello convenzionale.
+            # Evolutions not based on level (stones, trade, friendship) get a conventional level.
             lvl = min_level.get(to) or (15 if r["is_baby"] == "1" else 40 if frm else 28)
             evo.append([to, lvl])
         dex.append({"r": rar, "f": frm, "e": evo, "t": types.get(sid, [])})
@@ -123,13 +123,13 @@ def item_icons():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    # Fronte a 2 frame (normale/shiny), icone del menu, tempi delle animazioni ed effetti del sonno.
+    # Two-frame fronts (normal/shiny), menu icons, animation timings and sleep effects.
     run("make_mon_sprites.py", CACHE / "pokeemerald", OUT)
     species_data()
     item_icons()
     n = len(list((OUT / "normal").glob("*.png")))
     s = len(list((OUT / "shiny").glob("*.png")))
-    print(f"Sprite normali: {n}, shiny: {s}. Tutto in {OUT}")
+    print(f"Normal sprites: {n}, shiny: {s}. Everything is in {OUT}")
 
 
 if __name__ == "__main__":

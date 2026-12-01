@@ -1,6 +1,6 @@
-# App di sistema di /e/OS (provato su Galaxy S8, /e/OS 4.5) che una dashboard non usa.
-# Le rimuove solo per l'utente: si possono rimettere con  python tools/device_setup.py --restore <pacchetto>
-# Su un altro telefono o un'altra ROM fai una lista tua: una riga per pacchetto, # per i commenti.
+# /e/OS system apps (tested on a Galaxy S8, /e/OS 4.5) that a dashboard does not need.
+# They are removed for the current user only: bring them back with  python tools/device_setup.py --restore <package>
+# For another phone or ROM make your own list: one package per line, # for comments.
 app.talkbackfoss
 com.android.calculator2
 com.android.contacts

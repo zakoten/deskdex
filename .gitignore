@@ -1,9 +1,9 @@
-# Sprite e dati delle specie: (c) Nintendo / Creatures Inc. / GAME FREAK inc.
-# Non vengono distribuiti: ognuno li scarica in locale con  python tools/fetch_sprites.py
+# Sprites and species data: (c) Nintendo / Creatures Inc. / GAME FREAK inc.
+# They are not distributed: everyone downloads them locally with  python tools/fetch_sprites.py
 web/sprites/
 cache/
 
-# Output della build: l'APK contiene gli sprite, quindi non va distribuita.
+# Build output: the APK contains the sprites, so it must not be distributed.
 build/
 *.apk
 *.apk.idsig

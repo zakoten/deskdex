@@ -13,14 +13,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** Schermo intero, senza barre di sistema, che mostra la dashboard dagli asset. */
+/** Full screen, without system bars, showing the dashboard from the assets. */
 public class MainActivity extends Activity {
     private WebView web;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Dashboard fissa: lo schermo non si spegne mai mentre l'app è in primo piano.
+        // Always-on dashboard: the screen never turns off while the app is in front.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.addJavascriptInterface(new Bridge(), "DeskDexAndroid");
@@ -29,9 +29,9 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
-        // I font e gli sprite stanno in file:///android_asset: senza questo il font pixel viene bloccato.
+        // Fonts and sprites live in file:///android_asset: without this the pixel font is blocked.
         s.setAllowFileAccessFromFileURLs(true);
-        // Ignora la dimensione testo di sistema: il layout si scala da solo sullo schermo (vedi index.html).
+        // Ignore the system text size: the layout scales itself to the screen (see index.html).
         s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient());
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
             c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         } else {
-            // Android 7-10: modalità immersiva "vecchio stile".
+            // Android 7-10: "old style" immersive mode.
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Chiamato dalla pagina: di notte luminosità al minimo, di giorno quella di sistema. */
+    /** Called by the page: minimum brightness at night, the system brightness by day. */
     private class Bridge {
         @JavascriptInterface
         public void setNight(final boolean night) {
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Kiosk: il tasto Indietro chiude solo i pannelli aperti nella pagina.
+        // Kiosk: the Back key only closes the panels open in the page.
         web.evaluateJavascript(
             "document.querySelectorAll('.overlay:not(.hidden)').forEach(function(o){o.classList.add('hidden')})", null);
     }

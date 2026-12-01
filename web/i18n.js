@@ -1,6 +1,6 @@
-// Testi dell'interfaccia in italiano e inglese. I valori sono stringhe con segnaposto {nome}
-// oppure funzioni (per i plurali). Per aggiungere una lingua basta copiare un blocco e tradurlo,
-// poi aggiungere l'opzione in index.html (#set-lang).
+// UI text in Italian and English. Values are strings with {name} placeholders, or functions
+// (for plurals). To add a language, copy a block, translate it and add the option to
+// index.html (#set-lang).
 window.I18N = {
   it: {
     locale: 'it-IT', decimal: ',', geoLang: 'it',
@@ -32,7 +32,7 @@ window.I18N = {
     },
     defaultGoals: ['Bere 2 litri d\'acqua', 'Pranzo lontano dallo schermo', 'Pausa e camminata'],
 
-    // Pagina (index.html)
+    // Page (index.html)
     weatherLoading: 'Meteo…', settingsLink: 'impostazioni', goalsTitle: 'OBIETTIVI', newGoal: 'Nuovo obiettivo…',
     kindAria: 'Tipo', kindFood: 'cibo', kindPlay: 'gioco', daily: 'ogni giorno', changeCompanion: 'Cambia compagno',
     statFood: 'Sazietà', statPlay: 'Felicità', statHealth: 'Salute', statXp: 'Esp.', wildAria: 'Incontro!',
@@ -41,7 +41,7 @@ window.I18N = {
     setLang: 'Lingua', setCity: 'Città per il meteo', setCityPh: 'es. Milano', setOdds: 'Probabilità shiny base per incontro:',
     setNightFrom: 'Schermo notte dalle', setNightTo: 'alle', save: 'Salva',
 
-    // Avvisi e pannelli
+    // Cards and panels
     encounterTitle: 'INCONTRO!', goalTitle: 'OBIETTIVO RAGGIUNTO!', itemFound: 'Oggetto trovato',
     wakeTitle: 'BUON RISVEGLIO!', wakeNote: 'Ha dormito almeno 8 ore: +100% di esperienza (Lv. {a} → {b}).',
     perfectTitle: 'GIORNATA PERFETTA!', perfectWhy: 'Tutti gli obiettivi e 8 ore di sonno',

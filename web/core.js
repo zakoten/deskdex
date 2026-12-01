@@ -1,0 +1,220 @@
+// DeskDex game rules, with no DOM access so they can be unit-tested in Node (see tests/).
+// The page loads this file as a plain script (window.DeskDexCore); Node loads it with require().
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DeskDexCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const HOUR = 3600 * 1000;
+  const C = {
+    MAX_ID: 386,
+    HOUR,
+    REST_TARGET_MIN: 8 * 60,              // 8 hours of sleep per rest day
+    FIND_GOALS: 3,                        // goals needed to find a fainted companion
+    WILD_EVERY: 3 * HOUR,                 // a "!" encounter shows up every 3 hours
+    FOCUS_MIN: 25,                        // focus timer length
+    START_SPECIES: 1,
+    // Automatic growth: every N hours (by rarity) the companion gets 100% of the current level's
+    // experience; whatever it already had carries over to the next level.
+    AUTO_LEVEL_H: [1, 2, 3, 4],
+    DROP_WEIGHT: [60, 28, 10, 2],         // relative encounter odds by rarity
+    STARTER_LINES: [[1, 9], [152, 160], [252, 260]],   // starter lines count as common
+    BRANCH_LEVEL: 20,                     // species with several evolutions evolve at this level
+    SHINY_STREAK_STEP: 0.1,               // +0.1% shiny odds per streak day…
+    SHINY_STREAK_MAX: 2,                  // …up to +2%
+    TYPE_SHINY_BONUS: 5,                  // type items: +5% on top of the current odds
+    GOAL_XP: { food: 0.3, play: 0.5, focus: 0.4 },   // share of the current level's experience
+    GROW_MIN: 30,                         // no automatic growth below 30% fullness or happiness
+    GOAL_ENCOUNTER_CHANCE: 0.5,           // a goal gives an encounter half the time, an item otherwise
+    KO_LEVEL_LOSS: 0.1,                   // fainting costs 10% of the levels (at least 1)
+    TYPE_BOOST: 3,                        // weight of the types favoured by weather and time of day
+    BOOST_MS: 24 * HOUR,
+    LEFTOVERS_MS: 24 * HOUR,
+    GIFT_HOUR: 8,                         // the morning gift arrives from 8:00
+  };
+  C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
+
+  // Bag items and their relative drop weights. Names and descriptions live in i18n.js.
+  C.ITEM_WEIGHTS = { candy: 15, lure: 25, medicine: 10, charm: 15, stone: 12, whistle: 3, boost: 19, leftovers: 19, master: 1 };
+  // Morning gift odds in %: Master Ball 0.5, Ultra Ball 2, the rest split evenly (Revive counts half).
+  C.GIFT_ODDS = { master: 0.5, whistle: 2 };
+  ['candy', 'lure', 'charm', 'stone', 'boost', 'leftovers'].forEach((k) => { C.GIFT_ODDS[k] = 97.5 / 6.5; });
+  C.GIFT_ODDS.medicine = 97.5 / 13;
+  C.MILESTONES = [
+    { n: 10, items: ['lure'] }, { n: 25, items: ['charm'] }, { n: 50, items: ['stone'] },
+    { n: 100, items: ['whistle'] }, { n: 200, items: ['whistle', 'charm'] }, { n: 414, items: ['whistle', 'whistle'] },
+  ];
+
+  // ---------- Forms ----------
+  // Unown (28 letters) and Deoxys (Normal/Speed) have separate collectable forms, stored in pet.form.
+  // Castform has none: it changes with the weather in the chosen city (sun, rain, snow).
+  const UNOWN = 201, CASTFORM = 351, DEOXYS = 386;
+  const FORMS = { [UNOWN]: 'abcdefghijklmnopqrstuvwxyz'.split('').concat(['em', 'qm']), [DEOXYS]: [null, 'speed'] };
+  const formsOf = (id) => FORMS[id] || [null];
+  const normForm = (id, form) => (FORMS[id] ? (form || FORMS[id][0]) : null);
+  const entryKey = (id, form) => (form ? id + '-' + form : String(id));
+  // Every collection entry (species + forms): 386 + 27 Unown + Deoxys Speed = 414.
+  const ENTRIES = [];
+  for (let id = 1; id <= C.MAX_ID; id++) for (const f of formsOf(id)) ENTRIES.push({ id, form: f });
+
+  // Castform form for a WMO weather code at a given hour (null = normal form).
+  function castformForm(code, hour) {
+    if (code == null) return null;
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snowy';
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'rainy';
+    if (code <= 1 && hour >= 6 && hour < 20) return 'sunny';
+    return null;
+  }
+
+  // Types favoured by the weather (WMO code) and by the night.
+  function boostTypes(code, hour) {
+    const out = [];
+    if (code != null) {
+      if (code >= 95) out.push(13, 11);                                        // storm: Electric, Water
+      else if ((code >= 71 && code <= 77) || code === 85 || code === 86) out.push(15);   // snow: Ice
+      else if (code >= 51 && code <= 82) out.push(11);                         // rain: Water
+      else if (code === 45 || code === 48) out.push(8, 14);                    // fog: Ghost, Psychic
+      else if (code <= 1) out.push(10, 12);                                    // clear: Fire, Grass
+      else out.push(1, 3);                                                     // cloudy: Normal, Flying
+    }
+    if (hour >= 20 || hour < 6) out.push(8, 17);                               // night: Ghost, Dark
+    return Array.from(new Set(out));
+  }
+
+  function isNightHour(settings, hour) {
+    const { nightFrom: f, nightTo: t } = settings;
+    if (f === t) return false;
+    return f < t ? hour >= f && hour < t : hour >= f || hour < t;
+  }
+
+  // ---------- Dates ----------
+  function dayStr(ts) {
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  // A "rest day" runs from noon to noon, so a whole night counts together.
+  const restKey = (ts) => dayStr(ts - 12 * HOUR);
+
+  // ---------- Streak and shiny odds ----------
+  // The streak is still alive if its last day is today or yesterday.
+  const streakNow = (streak, today, yesterday) => (streak.lastDay === today || streak.lastDay === yesterday ? streak.count : 0);
+  // Base odds plus 0.1% per streak day, capped at +2%.
+  const shinyPct = (base, streakDays) => Number(base) + Math.min(C.SHINY_STREAK_MAX, streakDays * C.SHINY_STREAK_STEP);
+
+  // ---------- Formatting ----------
+  function fmtDur(ms) {
+    const m = Math.max(0, Math.round(ms / 60000));
+    return m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + 'm';
+  }
+  const clamp = (v) => Math.max(0, Math.min(100, v));
+  const xpNeed = (lv) => 15 + 5 * lv;
+
+  // Rules that need the species data (window.DEX) and a random source.
+  function create(dex, random) {
+    random = random || Math.random;
+    const raw = (id) => (dex && dex[id - 1]) || { r: 0, f: 0, e: [], t: [] };
+    const rarity = (id) => (C.STARTER_LINES.some(([a, b]) => id >= a && id <= b) ? 0 : raw(id).r);
+    // Gen III typing: Fairy did not exist yet (pure Fairy species were Normal).
+    function types(id) {
+      const t = (raw(id).t || []).filter((x) => x !== 18);
+      return t.length ? t : [1];
+    }
+    const pickOne = (a) => a[Math.floor(random() * a.length)];
+    // Pick a key from {key: weight}; weights do not need to add up to anything.
+    function pickWeighted(weights, keys) {
+      keys = keys || Object.keys(weights);
+      let x = random() * keys.reduce((s, k) => s + weights[k], 0);
+      for (const k of keys) { x -= weights[k]; if (x <= 0) return k; }
+      return keys[0];
+    }
+
+    // Automatic growth interval: base by rarity × (1 + level/10).
+    // Common: 1.5 h at Lv. 5, 3 h at Lv. 20, 6 h at Lv. 50, 10 h at Lv. 90.
+    const autoEvery = (p) => C.AUTO_LEVEL_H[rarity(p.id)] * (1 + p.lv / 10) * HOUR;
+    const growing = (p) => p.food >= C.GROW_MIN && p.play >= C.GROW_MIN;
+
+    const owns = (pets, id, shiny, form) =>
+      pets.some((p) => p.id === id && p.shiny === !!shiny && normForm(id, p.form) === normForm(id, form));
+
+    // Evolutions. With several branches (e.g. Eevee) the species evolves at BRANCH_LEVEL into a random
+    // branch; branches you already own (same normal/shiny version) are excluded, and if you own all of
+    // them it does not evolve.
+    function evoInfo(p, pets) {
+      const list = raw(p.id).e;
+      const all = list.map((x) => [x[0], list.length > 1 ? C.BRANCH_LEVEL : x[1]]);
+      if (!all.length) return { level: null, all, open: [], blocked: [] };
+      const others = (to) => pets.some((q) => q !== p && q.id === to && q.shiny === p.shiny);
+      return {
+        level: Math.min.apply(null, all.map((x) => x[1])),
+        all,
+        open: all.filter((x) => !others(x[0])),
+        blocked: all.filter((x) => others(x[0])).map((x) => x[0]),
+      };
+    }
+    // The branch a pet evolves into right now, or null.
+    function readyEvolution(p, pets) {
+      if (!p || p.ko) return null;
+      const ready = evoInfo(p, pets).open.filter((x) => p.lv >= x[1]);
+      return ready.length ? pickOne(ready)[0] : null;
+    }
+
+    // ---------- Encounters ----------
+    // Draws a base form, weighted by rarity (and by type for weather and time of day).
+    let byRarity = null;
+    function rollSpecies(minRarity, onlyType, boost) {
+      if (!byRarity) {
+        byRarity = [[], [], [], []];
+        for (let id = 1; id <= C.MAX_ID; id++) if (!raw(id).f) byRarity[rarity(id)].push(id);
+      }
+      boost = onlyType ? [] : (boost || []);
+      const pool = byRarity.map((l) => (onlyType ? l.filter((id) => types(id).includes(onlyType)) : l));
+      const rs = [0, 1, 2, 3].filter((r) => r >= minRarity && pool[r].length);
+      if (!rs.length) return null;
+      let x = random() * rs.reduce((s, r) => s + C.DROP_WEIGHT[r], 0);
+      let r = rs[rs.length - 1];
+      for (const k of rs) { x -= C.DROP_WEIGHT[k]; if (x <= 0) { r = k; break; } }
+      const list = pool[r];
+      const w = list.map((id) => (types(id).some((t) => boost.includes(t)) ? C.TYPE_BOOST : 1));
+      let y = random() * w.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < list.length; i++) { y -= w[i]; if (y <= 0) return list[i]; }
+      return list[list.length - 1];
+    }
+    // Unown and Deoxys: once the species is drawn, the form is drawn too (all equally likely).
+    const rollForm = (id) => (FORMS[id] ? pickOne(FORMS[id]) : null);
+
+    // One draw: species and shiny. If you already own that version it is a duplicate (the app turns it
+    // into a Rare Candy). Only the Master Ball (onlyNew) keeps looking for something you are missing.
+    // opts: { minRarity, type, shinyPct, onlyNew, boost }
+    function findEncounter(opts, pets) {
+      opts = opts || {};
+      const pct = Math.max(0, Math.min(100, opts.shinyPct || 0));
+      if (opts.onlyNew) {
+        for (let i = 0; i < 2000; i++) {
+          const id = rollSpecies(opts.minRarity || 0, opts.type, opts.boost);
+          if (id == null) break;
+          const form = rollForm(id);
+          const shinyRoll = random() * 100 < pct;
+          if (!owns(pets, id, false, form)) return { id, form, shiny: shinyRoll && !owns(pets, id, true, form), dup: false };
+          if (shinyRoll && !owns(pets, id, true, form)) return { id, form, shiny: true, dup: false };
+        }
+      }
+      // If no species exists at that rarity/type, step one rarity down.
+      for (let m = opts.minRarity || 0; m >= 0; m--) {
+        const id = rollSpecies(m, opts.type, opts.boost);
+        if (id == null) continue;
+        const form = rollForm(id);
+        const shiny = random() * 100 < pct;
+        return { id, form, shiny, dup: owns(pets, id, shiny, form) };
+      }
+      return null;
+    }
+
+    return { raw, rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, rollForm, findEncounter };
+  }
+
+  return {
+    C, UNOWN, CASTFORM, DEOXYS, FORMS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
+    dayStr, restKey, streakNow, shinyPct, fmtDur, clamp, xpNeed, create,
+  };
+});

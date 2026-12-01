@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; }
   transition: transform 2s ease;
 }
 .col { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-/* Verticale: compagno a sinistra e orologio a destra in alto, obiettivi sotto */
+/* Portrait: companion top left, clock top right, goals below */
 .portrait #stage {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "pet left" "mid mid";
@@ -49,7 +49,7 @@ button { font: inherit; color: inherit; }
 .portrait #clock { font-size: 30px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 
-/* Sinistra */
+/* Left column */
 #clock { font-size: 40px; line-height: 1; margin-top: 6px; white-space: nowrap; }
 #date { margin: 6px 0 8px; color: var(--muted); text-transform: capitalize; }
 #weather { padding: 10px 12px; }
@@ -63,7 +63,7 @@ button { font: inherit; color: inherit; }
 #w-boost .type { width: 48px; height: 18px; }
 #w-boost.many .type, .portrait #w-boost .type { width: 38px; height: 14px; }
 .left-foot { margin-top: auto; padding-top: 12px; }
-/* Riquadri in basso a sinistra: serie, shiny, zaino, impostazioni */
+/* Bottom-left tiles: focus, streak, shiny odds, bag, settings */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tile { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px; min-width: 0; color: var(--text); }
 .tile img { width: 24px; height: 24px; flex: none; }
@@ -71,31 +71,31 @@ button { font: inherit; color: inherit; }
 .tile.big img { width: 40px; height: 40px; }
 .tile.big img.bag { width: 31px; height: 40px; }
 .tile.wide { grid-column: 1 / -1; gap: 10px; }
-/* Icona del menu (32 px) al doppio, ferma, e spostata per centrare Magnemite (nel riquadro sta in basso a destra) */
+/* Menu icon (32 px) at 2x, not animated, shifted to centre Magnemite (it sits bottom right in its box) */
 .tile.big img.icon { width: 64px; height: 64px; margin: -10px; animation: none; transform: translate(-3px, -10px); }
-/* Timer: icona, minuti e 4 Poké Ball (piene = sessioni già fatte verso il prossimo oggetto) */
+/* Focus timer: icon, minutes and 4 Poké Balls (filled = sessions done towards the next item) */
 #focus-time { font-size: 16px; line-height: 1; min-width: 5ch; }
 #focus-pips { display: flex; gap: 2px; }
 #focus-pips img { width: 16px; height: 16px; opacity: .25; filter: grayscale(1); }
 #focus-pips img.on { opacity: 1; filter: none; }
 #focus-btn.running { border-color: var(--xp); }
 #focus-btn.running #focus-time { color: var(--xp); }
-/* Colonna stretta (verticale): tutto più compatto per far stare le 4 Poké Ball */
+/* Narrow column (portrait): everything tighter so the 4 Poké Balls fit */
 .portrait .tile.wide { gap: 5px; padding: 5px 4px; }
 .portrait #focus-time { font-size: 13px; min-width: 0; }
 .portrait #focus-pips { gap: 1px; }
 .portrait #focus-pips img { width: 13px; height: 13px; }
-/* Numero dei giorni e probabilità shiny: stesso font pixel e stessa misura; l'etichetta "giorni" centrata sul numero */
+/* Streak days and shiny odds: same pixel font and size; the "days" label is centred on the number */
 #streak-days { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1; color: var(--accent); white-space: nowrap; }
 #streak-days b, #shiny-odds { font-size: 12px; font-weight: normal; line-height: 1; }
 #shiny-odds { color: var(--shiny); white-space: nowrap; }
 #emblems { display: flex; flex-wrap: wrap; gap: 4px; }
 #emblems span { font-size: 9px; padding: 2px 5px; border: 1px solid var(--accent); color: var(--accent); border-radius: 5px; }
-/* Numero di oggetti nello zaino, in un pallino */
+/* Number of items in the bag, in a dot */
 .count { position: absolute; right: 6px; top: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent); color: #1a1405; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 
-/* Zaino */
+/* Bag */
 #bag-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; align-content: start; }
 .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 48px 1fr auto; gap: 2px 10px; align-items: center; }
 .item.empty { opacity: .45; }
@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; }
 .branch { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; color: var(--text); font-size: 11px; }
 .branch img { width: 64px; height: 64px; }
 
-/* Centro: obiettivi */
+/* Middle column: goals */
 .mid-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 8px; }
 .mid-head h2 { font-size: 12px; margin: 0; color: var(--accent); }
 #goals { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
@@ -150,22 +150,22 @@ button { font: inherit; color: inherit; }
 .btn.small { padding: 6px 10px; font-size: 12px; }
 #add .btn { font-size: 18px; padding: 6px 13px; }
 
-/* Sprite frontali di Smeraldo: foglio 64x128 con 2 frame; il riquadro quadrato ne mostra uno.
-   Il frame 1 lo attiva lo script (object-position in basso) con i tempi del gioco. */
+/* Emerald front sprites: 64x128 sheet with 2 frames; the square box shows one of them.
+   The script switches to frame 1 (object-position at the bottom) with the game's timings. */
 #avatar, #night-avatar, #reward-img, .branch img { object-fit: cover; object-position: 50% 0; }
-/* Icone del menu (32x64, 2 frame): saltellano come nella squadra del gioco. */
+/* Menu icons (32x64, 2 frames): they hop like in the game's party screen. */
 img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s steps(1) infinite; }
 .cell.locked img.icon { animation: none; }
 @keyframes iconflip { 0% { object-position: 50% 0; } 50% { object-position: 50% 100%; } }
 
-/* Destra: compagno */
+/* Right column: companion */
 #pet { padding: 8px 12px 10px; align-items: stretch; }
 #pet-sprite-btn { background: none; border: 0; padding: 0; position: relative; align-self: center; }
 #avatar { width: 112px; height: 112px; display: block; animation: bob 2.4s steps(2) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; filter: brightness(.6); }
 #pet.ko #avatar { filter: grayscale(1) brightness(.35); animation: none; }
-/* Sonno: due "Z" di Smeraldo (animazione di stato Sonno) salgono a destra, la seconda mezzo secondo dopo. */
+/* Sleep: two Emerald "Z" letters (Sleep status animation) float up on the right, the second half a second later. */
 .zfx { position: absolute; right: -10px; top: -8px; width: 60px; height: 70px; pointer-events: none; }
 .zfx img { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; opacity: 0; transform-origin: 50% 50%;
   animation: sleepz 2.4s linear infinite; }
@@ -195,7 +195,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet-ko p { margin: 6px 0 8px; }
 #pet-ko .bar i { background: var(--accent); }
 
-/* Incontro spontaneo: fumetto bianco con "!" */
+/* Wild encounter: white speech bubble with "!" */
 #wild {
   position: fixed; right: 30px; bottom: 24px; z-index: 5;
   width: 46px; height: 50px; padding: 0;
@@ -211,7 +211,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 @keyframes wildpop { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 
 /* Overlay */
-/* Niente vw/vh: con lo zoom del layout verrebbero scalati due volte. */
+/* No vw/vh units: with the layout zoom they would be scaled twice. */
 .overlay { position: fixed; inset: 0; background: rgba(5,6,10,.88); display: grid; grid-template: 100% / 100%; place-items: center; z-index: 10; }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
 
@@ -256,7 +256,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #set-city { width: 100%; margin-top: 4px; }
 #set-odds, #set-night-from, #set-night-to { width: 80px; }
 
-/* Centrato; si sposta di pochi pixel ogni 2 minuti per non segnare l'AMOLED */
+/* Centred; it moves a few pixels every 2 minutes so it does not burn into AMOLED screens */
 #night { position: fixed; inset: 0; background: #000; z-index: 20; display: flex; align-items: center; justify-content: center; }
 #night-box { display: flex; flex-direction: column; align-items: center; gap: 10px; transition: transform 2s ease; }
 #night-clock { font-size: 36px; color: #3a3f4a; }

@@ -1,8 +1,8 @@
-"""Applica le palette JASC di pokeemerald alle icone oggetto (PNG indicizzate a 4 bit).
+"""Apply pokeemerald's JASC palettes to the item icons (4-bit indexed PNGs).
 
-Uso: python -I make_item_icons.py <cartella_sorgenti> <cartella_uscita> nome=icona[:palette] ...
-Per ogni voce legge <icona>.png e <palette>.pal (di default con lo stesso nome dell'icona)
-dalla cartella sorgenti e scrive <nome>.png, con il colore 0 trasparente come nel gioco.
+Usage: python -I make_item_icons.py <source_dir> <output_dir> name=icon[:palette] ...
+For each entry it reads <icon>.png and <palette>.pal (by default with the icon's name) from the
+source folder and writes <name>.png, with colour 0 transparent as in the game.
 """
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ from PIL import Image
 def read_pal(path):
     lines = path.read_text(encoding="ascii").split()
     if lines[0] != "JASC-PAL":
-        raise ValueError(f"{path}: non è una palette JASC")
+        raise ValueError(f"{path}: not a JASC palette")
     count = int(lines[2])
     nums = list(map(int, lines[3:3 + count * 3]))
     return [tuple(nums[i:i + 3]) for i in range(0, len(nums), 3)]
@@ -27,7 +27,7 @@ def main():
         stem, _, pal_name = spec.partition(":")
         img = Image.open(src / f"{stem}.png")
         if img.mode != "P":
-            raise ValueError(f"{stem}.png non è indicizzata")
+            raise ValueError(f"{stem}.png is not indexed")
         pal = read_pal(src / f"{pal_name or stem}.pal")
         idx = img.load()
         w, h = img.size

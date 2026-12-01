@@ -9,6 +9,18 @@ grows, evolves, sleeps at night and brings encounters to collect.
 This is a non-profit fan project. **This repository contains no game graphics or data**: a script
 downloads them to your own computer from the public sources listed below.
 
+![DeskDex in landscape](docs/main.png)
+
+<p>
+  <img src="docs/portrait.png" alt="DeskDex in portrait" width="32%">
+  <img src="docs/collection.png" alt="The collection" width="66%">
+</p>
+
+*In these screenshots every sprite is shown as a black silhouette; on your phone they are in full colour.*
+
+There is no ready-made APK and no online demo on purpose: both would have to include the game's
+graphics. Building your own takes the three commands below.
+
 ## What you need
 
 - an **Android 7.0+** phone or tablet (any brand, stock ROM is fine), or just a web browser;
@@ -111,6 +123,9 @@ and to the `#set-lang` list in `index.html`.
 
 ```
 web/                 the dashboard (HTML, CSS, dependency-free JavaScript)
+  core.js            game rules, with no DOM access (unit-tested)
+  app.js             state, timers and the page
+  i18n.js            UI text in every language
 android/             minimal Android app: a full-screen WebView
 tools/
   fetch_sprites.py   downloads and prepares sprites, icons and data (web/sprites/)
@@ -118,7 +133,21 @@ tools/
   build_apk.py       builds the APK without Gradle
   device_setup.py    sets up the phone over adb
 device/              app lists to disable for specific ROMs
+tests/               unit tests for core.js
+docs/                README screenshots
 ```
+
+## Development
+
+The game rules in `web/core.js` are covered by unit tests that use a small fake species table, so
+they run without downloading anything:
+
+```sh
+node --test
+```
+
+GitHub Actions runs them on every push, together with a syntax check of the JavaScript and Python
+files (`.github/workflows/ci.yml`).
 
 ## Sources and credits
 

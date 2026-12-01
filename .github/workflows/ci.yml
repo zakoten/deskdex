@@ -1,0 +1,28 @@
+# Runs on every push and pull request: game-rule tests and a syntax check of the scripts.
+# No sprites are downloaded here: the tests use a fake species table.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Game rule tests
+        run: node --test
+      - name: JavaScript syntax
+        run: for f in web/*.js; do node --check "$f"; done
+      - name: Python syntax
+        run: python -m py_compile tools/*.py

@@ -11,6 +11,18 @@ da collezionare.
 grafiche né dati di gioco**: gli sprite si scaricano sul proprio computer con uno script, dalle
 fonti pubbliche indicate più sotto.
 
+![DeskDex in orizzontale](docs/main.png)
+
+<p>
+  <img src="docs/portrait.png" alt="DeskDex in verticale" width="32%">
+  <img src="docs/collection.png" alt="La collezione" width="66%">
+</p>
+
+*In queste schermate ogni sprite è una silhouette nera; sul telefono sono a colori.*
+
+Non ci sono un APK già pronto né una demo online, ed è voluto: entrambi dovrebbero contenere le
+grafiche del gioco. Per crearsi il proprio bastano i tre comandi qui sotto.
+
 ## Cosa serve
 
 - un telefono o tablet **Android 7.0 o successivo** (qualsiasi marca, anche con la ROM originale),
@@ -118,6 +130,9 @@ all'elenco `#set-lang` in `index.html`.
 
 ```
 web/                 la dashboard (HTML, CSS, JavaScript senza dipendenze)
+  core.js            regole del gioco, senza accesso alla pagina (con test)
+  app.js             stato, timer e pagina
+  i18n.js            testi dell'interfaccia in ogni lingua
 android/             app Android minima: un WebView a schermo intero
 tools/
   fetch_sprites.py   scarica e prepara sprite, icone e dati (web/sprites/)
@@ -125,7 +140,21 @@ tools/
   build_apk.py       compila l'APK senza Gradle
   device_setup.py    prepara il telefono via adb
 device/              liste di app da togliere per ROM specifiche
+tests/               test di core.js
+docs/                schermate del README
 ```
+
+## Sviluppo
+
+Le regole del gioco in `web/core.js` sono coperte da test che usano una piccola tabella di specie
+finta, quindi girano senza scaricare niente:
+
+```sh
+node --test
+```
+
+GitHub Actions li esegue a ogni push, insieme a un controllo della sintassi dei file JavaScript e
+Python (`.github/workflows/ci.yml`).
 
 ## Fonti e diritti
 

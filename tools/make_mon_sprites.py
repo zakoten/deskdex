@@ -1,14 +1,14 @@
-"""Sprite dei Pokémon da pret/pokeemerald: fronte a 2 frame (normale e shiny), icone a 2 frame e tempi.
+"""Pokémon sprites from pret/pokeemerald: two-frame fronts (normal and shiny), two-frame icons and timings.
 
-Uso: python -I make_mon_sprites.py <cartella_cache> <cartella_sprites>  (di solito lo chiama tools/fetch_sprites.py)
+Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir>  (usually called by tools/fetch_sprites.py)
 
-Scarica (una volta sola, nella cache) i PNG indicizzati e le palette JASC del gioco e scrive:
-  normal/<chiave>.png, shiny/<chiave>.png  fronte 64x128: frame 0 sopra, frame 1 sotto
-  icons/<chiave>.png                       icona 32x64 con la palette del menu
-  anims.js                                 window.ANIMS = {chiave: [[frame, durata in 1/60 s], ...]}
-La chiave è il numero nazionale (1-386) oppure "numero-forma": Unown (201-a … 201-z, 201-em, 201-qm),
-Deoxys (386-speed) e Castform (351-sunny, 351-rainy, 351-snowy).
-Gli sprite sono (c) Nintendo / Creatures Inc. / GAME FREAK inc.: restano fuori da git.
+Downloads (once, into the cache) the game's indexed PNGs and JASC palettes and writes:
+  normal/<key>.png, shiny/<key>.png  64x128 front: frame 0 on top, frame 1 below
+  icons/<key>.png                    32x64 icon with the menu palette
+  anims.js                           window.ANIMS = {key: [[frame, duration in 1/60 s], ...]}
+The key is the national number (1-386) or "number-form": Unown (201-a … 201-z, 201-em, 201-qm),
+Deoxys (386-speed) and Castform (351-sunny, 351-rainy, 351-snowy).
+The sprites are (c) Nintendo / Creatures Inc. / GAME FREAK inc.: they stay out of git.
 """
 import re
 import sys
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image
 
-EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # commit bloccato, uguale a fetch_sprites.py
+EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # pinned commit, same as in fetch_sprites.py
 RAW = f"https://raw.githubusercontent.com/pret/pokeemerald/{EMERALD_REV}/"
 UNOWN = [chr(c) for c in range(ord("a"), ord("z") + 1)] + ["exclamation_mark", "question_mark"]
 UNOWN_KEY = {"exclamation_mark": "em", "question_mark": "qm"}
@@ -46,16 +46,16 @@ def fetch_all(cache, paths):
 def read_pal(path):
     w = path.read_text(encoding="ascii").split()
     if w[0] != "JASC-PAL":
-        raise ValueError(f"{path}: non è una palette JASC")
+        raise ValueError(f"{path}: not a JASC palette")
     n = int(w[2])
     nums = list(map(int, w[3:3 + n * 3]))
     return [tuple(nums[i:i + 3]) for i in range(0, len(nums), 3)]
 
 
 def paint(img, pal):
-    """PNG indicizzata + palette -> RGBA, colore 0 trasparente come nel gioco."""
+    """Indexed PNG + palette -> RGBA, colour 0 transparent as in the game."""
     if img.mode != "P":
-        raise ValueError("immagine non indicizzata")
+        raise ValueError("image is not indexed")
     idx = img.load()
     w, h = img.size
     out = Image.new("RGBA", (w, h))
@@ -69,7 +69,7 @@ def paint(img, pal):
 
 
 def two_frames(img):
-    """Fronte 64x64 o 64x128 -> foglio 64x128 (se c'è un solo frame lo ripete)."""
+    """64x64 or 64x128 front -> 64x128 sheet (a single frame is repeated)."""
     if img.height >= 128:
         return img.crop((0, 0, 64, 128))
     sheet = Image.new(img.mode, (64, 128))
@@ -89,20 +89,20 @@ def main():
     head += [f"graphics/pokemon/icon_palettes/icon_palette_{i}.pal" for i in range(3)]
     ok = fetch_all(cache, head)
     if not all(ok.values()):
-        raise SystemExit("download non riuscito: " + ", ".join(p for p, v in ok.items() if not v))
+        raise SystemExit("download failed: " + ", ".join(p for p, v in ok.items() if not v))
 
-    # Ordine nazionale -> nome della costante (NATIONAL_DEX_BULBASAUR -> BULBASAUR).
+    # National order -> constant name (NATIONAL_DEX_BULBASAUR -> BULBASAUR).
     dex_h = (cache / head[0]).read_text(encoding="utf-8")
     names = re.findall(r"^\s*NATIONAL_DEX_(\w+)\s*,", dex_h, re.M)
     names = [n for n in names if n != "NONE"][:386]
     if len(names) != 386:
-        raise SystemExit(f"pokedex.h: trovate {len(names)} specie invece di 386")
+        raise SystemExit(f"pokedex.h: found {len(names)} species instead of 386")
 
     icon_c = (cache / head[2]).read_text(encoding="utf-8")
     pal_idx = {m[0]: int(m[1]) for m in re.findall(r"\[SPECIES_(\w+)\]\s*=\s*(\d)\s*,", icon_c)}
     icon_pals = [read_pal(cache / f"graphics/pokemon/icon_palettes/icon_palette_{i}.pal") for i in range(3)]
 
-    # Tempi: sAnim_X_N = sequenza di ANIMCMD_FRAME; sAnims_X = elenco; tabella specie -> sAnims_X.
+    # Timings: sAnim_X_N = ANIMCMD_FRAME sequence; sAnims_X = list; species table -> sAnims_X.
     anim_h = (cache / head[1]).read_text(encoding="utf-8")
     seqs = {}
     for name, body in re.findall(r"sAnim_(\w+)\[\]\s*=\s*\{(.*?)\};", anim_h, re.S):
@@ -112,12 +112,12 @@ def main():
     table = dict(re.findall(r"\[SPECIES_(\w+)\]\s*=\s*sAnims_(\w+)", anim_h))
 
     def seq_for(const):
-        # SINGLE_ANIMATION(X) definisce sAnims_X = {sAnim_GeneralFrame0, sAnim_X_1}: conta il secondo.
+        # SINGLE_ANIMATION(X) defines sAnims_X = {sAnim_GeneralFrame0, sAnim_X_1}: the second one counts.
         name = table.get(const, "")
         lst = lists.get(name) or ["GeneralFrame0", name + "_1"]
         return seqs.get(lst[1] if len(lst) > 1 else "", [])
 
-    # Elenco delle voci: (chiave, cartella fronte, cartella palette, icona, costante per tempi/palette icona, frame).
+    # Entries: (key, front folder, palette folder, icon, constant for timings/icon palette, frame).
     entries = []
     for num, const in enumerate(names, 1):
         folder = "graphics/pokemon/" + const.lower()
@@ -148,10 +148,10 @@ def main():
             missing.append(key)
             continue
         img = Image.open(cache / src)
-        if only is not None:            # Deoxys: frame 0 forma Normale, frame 1 forma Velocità
+        if only is not None:            # Deoxys: frame 0 Normal form, frame 1 Speed form
             img = img.crop((0, 64 * only, 64, 64 * only + 64))
         elif img.height >= 128 and img.crop((0, 64, 64, 128)).getbbox() is None:
-            img = img.crop((0, 0, 64, 64))  # secondo frame vuoto (Unown, Spinda, Castform): frame unico
+            img = img.crop((0, 0, 64, 64))  # empty second frame (Unown, Spinda, Castform): single frame
         sheet = two_frames(img)
         paint(sheet, read_pal(cache / f"{pal}/normal.pal")).save(out / "normal" / f"{key}.png")
         if ok.get(f"{pal}/shiny.pal"):
@@ -160,19 +160,19 @@ def main():
             ic = Image.open(cache / icon)
             paint(ic.crop((0, 0, 32, 64)), icon_pals[pal_idx.get(const, pal_idx.get(const.split("_")[0], 0))]).save(out / "icons" / f"{key}.png")
         else:
-            missing.append(key + " (icona)")
+            missing.append(key + " (icon)")
         if only is None and img.height >= 128:
             s = seq_for(const)
             if s:
                 anims[key] = s
 
-    # Grafiche dell'interfaccia: la "Z" dell'animazione di stato Sonno, l'etichetta SLP della squadra
-    # e lo zaino di Brendan (primo frame del menu Borsa). Palette nel PNG o in un file .pal; colore 0 trasparente.
+    # UI graphics: the "Z" of the Sleep status animation, the party's SLP tag and Brendan's bag
+    # (first frame of the Bag menu). Palette in the PNG or in a .pal file; colour 0 transparent.
     fx = {"z": ("graphics/battle_anims/sprites/letter_z.png", None, None),
-          "slp": ("graphics/interface/status_icons.png", (0, 16, 32, 24), None),   # 3a etichetta da 8 px
+          "slp": ("graphics/interface/status_icons.png", (0, 16, 32, 24), None),   # 3rd 8-px tag
           "bag": ("graphics/bag/bag_male.png", (0, 0, 64, 64), "graphics/bag/bag.pal"),
-          "up": ("graphics/interface/scroll_indicator.png", (0, 16, 16, 32), None)}     # freccia "^" dei menu
-    # Etichette colorate dei tipi (32x12) da menu_info.png: id tipo di PokeAPI -> (riga, colonna) nella griglia.
+          "up": ("graphics/interface/scroll_indicator.png", (0, 16, 16, 32), None)}     # the "^" arrow of the menus
+    # Coloured type tags (32x12) from menu_info.png: PokeAPI type id -> (row, column) in the grid.
     type_cells = {1: (0, 0), 10: (0, 1), 11: (0, 2), 12: (0, 3), 13: (1, 0), 6: (1, 1), 5: (1, 2), 15: (1, 3),
                   3: (2, 0), 2: (2, 1), 8: (2, 2), 7: (2, 3), 4: (3, 0), 14: (3, 1), 9: (3, 2), 17: (3, 3), 16: (4, 0)}
     for tid, (r, c) in type_cells.items():
@@ -191,11 +191,11 @@ def main():
             pal = [tuple(raw_pal[i:i + 3]) for i in range(0, 48, 3)]
         img = img.crop(box) if box else img
         rgba = paint(img, pal)
-        (rgba.crop(rgba.getbbox()) if key == "bag" else rgba).save(out / "fx" / f"{key}.png")   # zaino senza bordi vuoti
+        (rgba.crop(rgba.getbbox()) if key == "bag" else rgba).save(out / "fx" / f"{key}.png")   # bag without empty borders
 
     import json
     (out / "anims.js").write_text("window.ANIMS = " + json.dumps(anims, separators=(",", ":")) + ";\n", encoding="utf-8")
-    print(f"voci: {len(entries)}, animate: {len(anims)}, mancanti: {missing or 'nessuna'}")
+    print(f"entries: {len(entries)}, animated: {len(anims)}, missing: {missing or 'none'}")
 
 
 if __name__ == "__main__":

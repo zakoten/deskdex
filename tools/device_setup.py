@@ -1,17 +1,17 @@
-"""Prepara un telefono Android come schermo fisso da scrivania, via adb (debug USB attivo).
+"""Set up an Android phone as an always-on desk screen, over adb (USB debugging on).
 
-Uso:
-  python tools/device_setup.py                      installa DeskDex.apk e tiene lo schermo acceso in carica
-  python tools/device_setup.py --landscape          blocca anche la rotazione in orizzontale
-  python tools/device_setup.py --no-lock            toglie il blocco schermo (solo se non c'è un PIN)
+Usage:
+  python tools/device_setup.py                      install DeskDex.apk and keep the screen on while charging
+  python tools/device_setup.py --landscape          also lock rotation to landscape
+  python tools/device_setup.py --no-lock            remove the lock screen (only if there is no PIN)
   python tools/device_setup.py --debloat device/eos-debloat.txt
-                                                    rimuove per l'utente le app elencate nel file (reversibile)
+                                                    remove, for the current user, the apps listed in the file (reversible)
   python tools/device_setup.py --restore foundation.e.camera ...
-                                                    rimette app rimosse con --debloat
+                                                    bring back apps removed with --debloat
 
-Funziona con qualsiasi telefono Android 7+, anche con la ROM originale. Per usare DeskDex come
-schermata Home, dopo l'installazione premi Home e scegli DeskDex come predefinita; in alternativa
-usa la funzione "Blocca app" / "Fissa schermata" del telefono.
+Works with any Android 7+ phone, stock ROM included. To use DeskDex as the Home screen, press Home
+after installing and pick DeskDex as the default; otherwise use the phone's "App pinning" /
+"Screen pinning" feature.
 """
 import argparse
 import shutil
@@ -31,19 +31,19 @@ def adb(*args, check=True):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Prepara un telefono Android per DeskDex.")
-    p.add_argument("--landscape", action="store_true", help="blocca la rotazione in orizzontale")
-    p.add_argument("--no-lock", action="store_true", help="disattiva il blocco schermo (solo senza PIN)")
-    p.add_argument("--debloat", metavar="FILE", help="file con i pacchetti da rimuovere per l'utente")
-    p.add_argument("--restore", nargs="+", metavar="PACCHETTO", help="rimette app rimosse con --debloat")
-    p.add_argument("--skip-install", action="store_true", help="non installare DeskDex.apk")
+    p = argparse.ArgumentParser(description="Set up an Android phone for DeskDex.")
+    p.add_argument("--landscape", action="store_true", help="lock rotation to landscape")
+    p.add_argument("--no-lock", action="store_true", help="turn off the lock screen (only without a PIN)")
+    p.add_argument("--debloat", metavar="FILE", help="file listing the packages to remove for the current user")
+    p.add_argument("--restore", nargs="+", metavar="PACKAGE", help="bring back apps removed with --debloat")
+    p.add_argument("--skip-install", action="store_true", help="do not install DeskDex.apk")
     a = p.parse_args()
 
     if not shutil.which("adb"):
-        sys.exit("adb non trovato: installa le Android platform-tools e aggiungile al PATH.")
+        sys.exit("adb not found: install the Android platform-tools and add them to the PATH.")
     devices = [l for l in adb("devices").splitlines()[1:] if l.strip().endswith("device")]
     if len(devices) != 1:
-        sys.exit("Collega un solo telefono con il debug USB attivo e autorizza questo computer.")
+        sys.exit("Connect exactly one phone with USB debugging on and authorise this computer.")
 
     if a.restore:
         for pkg in a.restore:
@@ -53,8 +53,8 @@ def main():
     if not a.skip_install:
         apk = ROOT / "DeskDex.apk"
         if not apk.exists():
-            sys.exit("Manca DeskDex.apk: esegui prima  python tools/build_apk.py")
-        print("Installo DeskDex:", adb("install", "-r", str(apk)))
+            sys.exit("DeskDex.apk is missing: run  python tools/build_apk.py  first")
+        print("Installing DeskDex:", adb("install", "-r", str(apk)))
 
     if a.debloat:
         for line in Path(a.debloat).read_text(encoding="utf-8").splitlines():
@@ -62,11 +62,11 @@ def main():
             if pkg:
                 print(f"{pkg:45} {adb('shell', 'pm', 'uninstall', '--user', '0', pkg, check=False)}")
 
-    # Schermo sempre acceso in carica (AC + USB + wireless = 7); fuori carica si spegne dopo 30 minuti.
+    # Screen always on while charging (AC + USB + wireless = 7); off charge it turns off after 30 minutes.
     adb("shell", "settings", "put", "global", "stay_on_while_plugged_in", "7")
     adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000")
     adb("shell", "settings", "put", "system", "screen_brightness_mode", "1")
-    # Animazioni di sistema più rapide.
+    # Faster system animations.
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         adb("shell", "settings", "put", "global", k, "0.5")
 
@@ -75,10 +75,10 @@ def main():
         adb("shell", "settings", "put", "system", "user_rotation", "1")
         adb("shell", "cmd", "window", "fixed-to-user-rotation", "enabled", check=False)
     if a.no_lock:
-        print("Blocco schermo:", adb("shell", "locksettings", "set-disabled", "true", check=False) or "disattivato")
+        print("Lock screen:", adb("shell", "locksettings", "set-disabled", "true", check=False) or "disabled")
 
     adb("shell", "am", "start", "-n", "app.deskdex/.MainActivity", check=False)
-    print("Fatto. DeskDex è aperta sul telefono.")
+    print("Done. DeskDex is open on the phone.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,178 @@
+// Unit tests for the game rules in web/core.js. Run with:  node --test tests/
+// They use a small fake species table, so they need no downloaded sprites or data.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const K = require('../web/core.js');
+
+// A random source that returns the given values in order (then repeats the last one).
+function seq(...values) {
+  let i = 0;
+  return () => values[Math.min(i++, values.length - 1)];
+}
+
+// Fake dex: 386 common Normal species with no evolutions, plus a few hand-made ones.
+function fakeDex() {
+  const dex = Array.from({ length: K.C.MAX_ID }, () => ({ r: 0, f: 0, e: [], t: [1] }));
+  const set = (id, v) => { dex[id - 1] = Object.assign({ r: 0, f: 0, e: [], t: [1] }, v); };
+  set(10, { r: 1, e: [[11, 7]], t: [7] });                       // single evolution at level 7
+  set(11, { r: 1, f: 10, t: [7] });
+  set(133, { r: 2, e: [[134, 28], [135, 28], [136, 28]] });       // three branches
+  set(134, { r: 2, f: 133, t: [11] });
+  set(135, { r: 2, f: 133, t: [13] });
+  set(136, { r: 2, f: 133, t: [10] });
+  set(144, { r: 3, t: [15, 3] });                                // legendary
+  set(35, { r: 1, t: [18] });                                    // pure Fairy
+  return dex;
+}
+const pet = (id, extra) => Object.assign({ uid: 'p' + id, id, shiny: false, lv: 5, food: 70, play: 70, ko: false }, extra);
+
+test('the collection has 414 entries: 386 species, 27 extra Unown and Deoxys Speed', () => {
+  assert.equal(K.ENTRIES.length, 414);
+  assert.equal(K.ENTRIES.filter((e) => e.id === K.UNOWN).length, 28);
+  assert.deepEqual(K.formsOf(K.DEOXYS), [null, 'speed']);
+});
+
+test('entry keys and normalised forms', () => {
+  assert.equal(K.entryKey(25), '25');
+  assert.equal(K.entryKey(201, 'qm'), '201-qm');
+  assert.equal(K.normForm(201, undefined), 'a');
+  assert.equal(K.normForm(25, 'x'), null);
+});
+
+test('Castform follows the weather code and the time of day', () => {
+  assert.equal(K.castformForm(null, 12), null);
+  assert.equal(K.castformForm(0, 12), 'sunny');
+  assert.equal(K.castformForm(0, 22), null);            // clear but night: normal form
+  assert.equal(K.castformForm(63, 12), 'rainy');
+  assert.equal(K.castformForm(95, 3), 'rainy');
+  assert.equal(K.castformForm(73, 12), 'snowy');
+  assert.equal(K.castformForm(3, 12), null);
+});
+
+test('weather and night favour types', () => {
+  assert.deepEqual(K.boostTypes(0, 12), [10, 12]);
+  assert.deepEqual(K.boostTypes(61, 12), [11]);
+  assert.deepEqual(K.boostTypes(96, 12), [13, 11]);
+  assert.deepEqual(K.boostTypes(45, 22), [8, 14, 17]);  // fog at night: Ghost is not repeated
+  assert.deepEqual(K.boostTypes(null, 12), []);
+});
+
+test('night hours wrap around midnight', () => {
+  const s = { nightFrom: 23, nightTo: 7 };
+  assert.ok(K.isNightHour(s, 23));
+  assert.ok(K.isNightHour(s, 3));
+  assert.ok(!K.isNightHour(s, 7));
+  assert.ok(!K.isNightHour(s, 12));
+  assert.ok(K.isNightHour({ nightFrom: 1, nightTo: 5 }, 2));
+  assert.ok(!K.isNightHour({ nightFrom: 5, nightTo: 5 }, 5));   // same hour: never night
+});
+
+test('a rest day runs from noon to noon', () => {
+  const morning = new Date(2026, 5, 10, 9, 0).getTime();
+  const evening = new Date(2026, 5, 9, 22, 0).getTime();
+  const noon = new Date(2026, 5, 10, 12, 0).getTime();
+  assert.equal(K.restKey(morning), K.restKey(evening));
+  assert.notEqual(K.restKey(noon), K.restKey(morning));
+});
+
+test('streak and shiny odds', () => {
+  const s = { count: 5, lastDay: '2026-06-09' };
+  assert.equal(K.streakNow(s, '2026-06-10', '2026-06-09'), 5);
+  assert.equal(K.streakNow(s, '2026-06-11', '2026-06-10'), 0);
+  assert.equal(K.shinyPct(2, 0), 2);
+  assert.ok(Math.abs(K.shinyPct(2, 5) - 2.5) < 1e-9);
+  assert.equal(K.shinyPct(2, 100), 4);                  // capped at +2%
+});
+
+test('formatting and levels', () => {
+  assert.equal(K.fmtDur(45 * 60000), '45m');
+  assert.equal(K.fmtDur(125 * 60000), '2h 05m');
+  assert.equal(K.fmtDur(-1), '0m');
+  assert.equal(K.xpNeed(5), 40);
+  assert.equal(K.clamp(140), 100);
+  assert.equal(K.clamp(-3), 0);
+});
+
+test('rarity: starter lines count as common; Fairy becomes Normal', () => {
+  const R = K.create(fakeDex());
+  assert.equal(R.rarity(133), 2);
+  assert.equal(R.rarity(4), 0);
+  assert.deepEqual(R.types(35), [1]);
+  assert.deepEqual(R.types(144), [15, 3]);
+});
+
+test('automatic growth gets slower with level and rarity', () => {
+  const R = K.create(fakeDex());
+  assert.equal(R.autoEvery(pet(1, { lv: 5 })), 1.5 * K.C.HOUR);
+  assert.equal(R.autoEvery(pet(1, { lv: 20 })), 3 * K.C.HOUR);
+  assert.equal(R.autoEvery(pet(133, { lv: 20 })), 9 * K.C.HOUR);   // rare: base 3 h
+  assert.ok(R.growing(pet(1)));
+  assert.ok(!R.growing(pet(1, { food: 10 })));
+});
+
+test('single evolution happens at its level', () => {
+  const R = K.create(fakeDex());
+  const p = pet(10, { lv: 6 });
+  assert.equal(R.readyEvolution(p, [p]), null);
+  p.lv = 7;
+  assert.equal(R.readyEvolution(p, [p]), 11);
+  p.ko = true;
+  assert.equal(R.readyEvolution(p, [p]), null);          // fainted pets do not evolve
+});
+
+test('branching evolutions skip branches you already own', () => {
+  const R = K.create(fakeDex(), seq(0));
+  const p = pet(133, { lv: 20 });
+  const owned = pet(134);
+  const info = R.evoInfo(p, [p, owned]);
+  assert.equal(info.level, K.C.BRANCH_LEVEL);
+  assert.deepEqual(info.open.map((x) => x[0]), [135, 136]);
+  assert.deepEqual(info.blocked, [134]);
+  assert.equal(R.readyEvolution(p, [p, owned]), 135);
+  const all = [p, pet(134), pet(135), pet(136)];
+  assert.equal(R.readyEvolution(p, all), null);
+  // A shiny version of a branch does not block the normal one.
+  assert.equal(R.evoInfo(p, [p, pet(134, { shiny: true })]).open.length, 3);
+});
+
+test('encounters: duplicates and shiny rolls', () => {
+  // random: rarity roll, species roll, shiny roll
+  const R = K.create(fakeDex(), seq(0, 0, 0.5));
+  const found = R.findEncounter({ shinyPct: 2 }, [pet(1)]);
+  assert.equal(found.id, 1);
+  assert.equal(found.shiny, false);
+  assert.equal(found.dup, true);                          // already owned
+
+  const R2 = K.create(fakeDex(), seq(0, 0, 0.001));
+  const shiny = R2.findEncounter({ shinyPct: 2 }, [pet(1)]);
+  assert.equal(shiny.shiny, true);
+  assert.equal(shiny.dup, false);                         // owned only as non-shiny
+});
+
+test('encounters: minimum rarity and type filters', () => {
+  const R = K.create(fakeDex(), seq(0.5));
+  assert.equal(R.findEncounter({ minRarity: 3 }, []).id, 144);
+  assert.equal(R.rollSpecies(0, 15), 144);                // the only Ice species
+  assert.equal(R.rollSpecies(0, 16), null);               // no Dragon species in the fake dex
+  // Evolved species never show up in the wild.
+  for (let i = 0; i < 200; i++) assert.notEqual(K.create(fakeDex()).rollSpecies(1, 7), 11);
+});
+
+test('Master Ball (onlyNew) finds something you do not own', () => {
+  const R = K.create(fakeDex());
+  const found = R.findEncounter({ minRarity: 3, onlyNew: true }, []);
+  assert.equal(found.id, 144);
+  assert.equal(found.dup, false);
+  const again = R.findEncounter({ minRarity: 3, onlyNew: true, shinyPct: 0 }, [pet(144)]);
+  assert.equal(again.dup, true);                          // nothing new left at that rarity
+});
+
+test('weighted picks respect the weights', () => {
+  const R = K.create(fakeDex(), seq(0.99));
+  assert.equal(R.pickWeighted({ a: 1, b: 1, c: 98 }), 'c');
+  const R2 = K.create(fakeDex(), seq(0));
+  assert.equal(R2.pickWeighted(K.C.ITEM_WEIGHTS, ['master', 'candy']), 'master');
+  const total = Object.values(K.C.GIFT_ODDS).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 100) < 1e-9);                // morning gift odds add up to 100%
+});
