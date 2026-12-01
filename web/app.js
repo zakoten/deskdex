@@ -12,8 +12,6 @@
   const { rarity, types, pickOne, evoInfo: evoOf, growing, autoEvery } = R;
 
   const KEY = 'deskdex.v2';
-  // Default weather city; it can be changed in the settings.
-  const DEFAULT_CITY = { city: 'Roma', lat: 41.8919, lon: 12.5113 };
   const $ = (s) => document.querySelector(s);
   const ANIM_EVERY = 12000;                       // the companion replays its animation every 12 s
 
@@ -58,7 +56,8 @@
       seen: { [C.START_SPECIES]: { n: 1, s: 0 } },
       sleep: { since: null, min: 0, key: K.restKey(Date.now()) },
       lastTick: Date.now(),
-      settings: Object.assign({ shinyPct: 2, nightFrom: 23, nightTo: 7, lang }, DEFAULT_CITY),
+      // No weather city until the user sets one: the weather card asks for it.
+      settings: { shinyPct: 2, nightFrom: 23, nightTo: 7, lang, city: '', lat: null, lon: null },
     };
   };
   function fillMissing(s) {
@@ -85,7 +84,6 @@
         // Saves from before the language setting: the app was Italian only.
         if (s.settings && !s.settings.lang) s.settings.lang = 'it';
         s.settings = Object.assign(d.settings, s.settings || {});
-        if (s.settings.lat == null) Object.assign(s.settings, DEFAULT_CITY);
         s.pets = s.pets || [];
         s.seen = s.seen || {};
         s.goals = (s.goals || []).map((g) => Object.assign({ kind: 'food' }, g));
@@ -397,6 +395,14 @@
   }
   async function weather() {
     const s = state.settings;
+    if (s.lat == null) {
+      state.wx = null;
+      $('#w-temp').textContent = '--°';
+      $('#w-desc').textContent = t('wxNoCity');
+      $('#w-range').textContent = t('wxTapToSet');
+      renderSide();
+      return;
+    }
     try {
       const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + s.lat + '&longitude=' + s.lon +
         '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
@@ -905,6 +911,8 @@
   document.querySelectorAll('.overlay .close').forEach((b) => b.addEventListener('click', () => b.closest('.overlay').classList.add('hidden')));
 
   // ---------- Settings ----------
+  // Without a city, tapping the weather card opens the settings.
+  $('#weather').addEventListener('click', () => { if (state.settings.lat == null) $('#gear').click(); });
   $('#gear').addEventListener('click', () => {
     const s = state.settings;
     $('#set-lang').value = lang;

@@ -86,7 +86,7 @@ window.I18N = {
     rest: 'Riposo: {d} / 8h (fino alle 12)', wakeUp: 'Sveglialo', sleep: 'Metti a dormire',
     streakDays: (n) => (n === 1 ? 'giorno' : 'giorni'), shinyOdds: '{pct}', bag: 'Zaino', favTypes: 'Più frequenti: {list}',
     dexKo: 'Prima ritrova {who}', dexHint: 'Tocca un membro della squadra per sceglierlo come compagno',
-    searching: 'Cerco la città…', cityErr: 'Città non trovata o rete assente.',
+    searching: 'Cerco la città…', cityErr: 'Città non trovata o rete assente.', wxNoCity: 'Nessuna città', wxTapToSet: 'Tocca per impostarla',
   },
 
   en: {
@@ -171,6 +171,6 @@ window.I18N = {
     rest: 'Rest: {d} / 8h (until 12:00)', wakeUp: 'Wake it up', sleep: 'Put to sleep',
     streakDays: (n) => (n === 1 ? 'day' : 'days'), shinyOdds: '{pct}', bag: 'Bag', favTypes: 'More frequent: {list}',
     dexKo: 'First find {who}', dexHint: 'Tap a team member to make it your companion',
-    searching: 'Looking up the city…', cityErr: 'City not found or no connection.',
+    searching: 'Looking up the city…', cityErr: 'City not found or no connection.', wxNoCity: 'No city set', wxTapToSet: 'Tap to set one',
   },
 };

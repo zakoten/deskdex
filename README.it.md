@@ -104,7 +104,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 
 Il layout è disegnato per 845×411 (orizzontale) e 411×740 (verticale) e si scala da solo: va bene
 su telefoni piccoli e grandi e su tablet, in entrambi gli orientamenti. Il meteo arriva da
-[Open-Meteo](https://open-meteo.com/) (senza chiave API).
+[Open-Meteo](https://open-meteo.com/) (senza chiave API). Finché non scegli una città, il riquadro
+del meteo te la chiede: toccalo per aprire le impostazioni.
 
 ## Lingue
 

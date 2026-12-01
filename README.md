@@ -98,7 +98,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
 
 The layout is designed for 845×411 (landscape) and 411×740 (portrait) and scales itself, so it
 works on small and large phones and on tablets, in both orientations. Weather comes from
-[Open-Meteo](https://open-meteo.com/) (no API key).
+[Open-Meteo](https://open-meteo.com/) (no API key). Until you choose a city the weather card asks
+for one: tap it to open the settings.
 
 ## Languages
 
