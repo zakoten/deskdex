@@ -23,9 +23,9 @@ OUT = ROOT / "web" / "sprites"
 CACHE = ROOT / "cache"
 # Pinned versions: the same commit is always downloaded, so an upstream change cannot break this script.
 # To update them: git ls-remote https://github.com/PokeAPI/pokeapi refs/heads/master (same for pokeemerald),
-# then delete cache/ and run this script again.
+# then run this script again (each revision has its own cache folder).
 POKEAPI_REV = "de6760be38b60a3024f1d9054330ff265f0dc619"
-EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # must match the one in make_mon_sprites.py
+EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"
 POKEAPI_CSV = f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{POKEAPI_REV}/data/v2/csv/"
 EMERALD_ITEMS = f"https://raw.githubusercontent.com/pret/pokeemerald/{EMERALD_REV}/graphics/items/"
 LANGS = {"it": "8", "en": "9"}   # app language -> PokeAPI language id (to add one, e.g. "fr": "5")
@@ -58,7 +58,7 @@ def download(url, dst):
 
 
 def read_csv(name):
-    path = download(POKEAPI_CSV + name, CACHE / "pokeapi" / name)
+    path = download(POKEAPI_CSV + name, CACHE / f"pokeapi-{POKEAPI_REV[:12]}" / name)
     return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
 
 
@@ -111,7 +111,7 @@ def species_data():
 
 
 def item_icons():
-    src = CACHE / "items"
+    src = CACHE / f"items-{EMERALD_REV[:12]}"
     pairs = dict(ITEMS)
     pairs.update({f"type-{k}": v for k, v in TYPE_ITEMS.items()})
     for spec in pairs.values():
@@ -124,7 +124,7 @@ def item_icons():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     # Two-frame fronts (normal/shiny), menu icons, animation timings and sleep effects.
-    run("make_mon_sprites.py", CACHE / "pokeemerald", OUT)
+    run("make_mon_sprites.py", CACHE / f"pokeemerald-{EMERALD_REV[:12]}", OUT, EMERALD_REV)
     species_data()
     item_icons()
     n = len(list((OUT / "normal").glob("*.png")))

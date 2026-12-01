@@ -5,7 +5,7 @@ window.I18N = {
   it: {
     locale: 'it-IT', decimal: ',', geoLang: 'it',
     types: { 1: 'Normale', 2: 'Lotta', 3: 'Volante', 4: 'Veleno', 5: 'Terra', 6: 'Roccia', 7: 'Coleottero', 8: 'Spettro', 9: 'Acciaio',
-      10: 'Fuoco', 11: 'Acqua', 12: 'Erba', 13: 'Elettro', 14: 'Psico', 15: 'Ghiaccio', 16: 'Drago', 17: 'Buio', 18: 'Folletto' },
+      10: 'Fuoco', 11: 'Acqua', 12: 'Erba', 13: 'Elettro', 14: 'Psico', 15: 'Ghiaccio', 16: 'Drago', 17: 'Buio' },
     rarity: ['comune', 'non comune', 'raro', 'leggendario'],
     items: {
       candy: ['Caramella Rara', '+1 livello subito al compagno, senza attese.'],
@@ -92,7 +92,7 @@ window.I18N = {
   en: {
     locale: 'en-GB', decimal: '.', geoLang: 'en',
     types: { 1: 'Normal', 2: 'Fighting', 3: 'Flying', 4: 'Poison', 5: 'Ground', 6: 'Rock', 7: 'Bug', 8: 'Ghost', 9: 'Steel',
-      10: 'Fire', 11: 'Water', 12: 'Grass', 13: 'Electric', 14: 'Psychic', 15: 'Ice', 16: 'Dragon', 17: 'Dark', 18: 'Fairy' },
+      10: 'Fire', 11: 'Water', 12: 'Grass', 13: 'Electric', 14: 'Psychic', 15: 'Ice', 16: 'Dragon', 17: 'Dark' },
     rarity: ['common', 'uncommon', 'rare', 'legendary'],
     items: {
       candy: ['Rare Candy', '+1 level for your companion right away.'],

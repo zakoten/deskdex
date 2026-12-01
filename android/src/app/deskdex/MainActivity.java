@@ -9,6 +9,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,17 +29,28 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        // Fonts and sprites live in file:///android_asset: without this the pixel font is blocked.
-        s.setAllowFileAccessFromFileURLs(true);
+        // file:///android_asset is always readable; any other file access stays off (the default).
         // Ignore the system text size: the layout scales itself to the screen (see index.html).
         s.setTextZoom(100);
-        s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient());
+        // Without a WebChromeClient the WebView cancels confirm() dialogs without showing them.
+        web.setWebChromeClient(new WebChromeClient());
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        web.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
     }
 
     @Override
@@ -83,8 +95,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Kiosk: the Back key only closes the panels open in the page.
-        web.evaluateJavascript(
-            "document.querySelectorAll('.overlay:not(.hidden)').forEach(function(o){o.classList.add('hidden')})", null);
+        // Kiosk: the Back key only closes what is open in the page (see deskdexBack in app.js).
+        web.evaluateJavascript("window.deskdexBack && window.deskdexBack()", null);
     }
 }

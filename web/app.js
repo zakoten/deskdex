@@ -41,7 +41,8 @@
   // ---------- State ----------
   function uid() { return Math.random().toString(36).slice(2, 10); }
   const today = () => K.dayStr(Date.now());
-  const yesterday = () => K.dayStr(Date.now() - 24 * HOUR);
+  // Calendar arithmetic, not "now minus 24 hours": days are 23 or 25 hours long when the clocks change.
+  const yesterday = () => { const d = new Date(); return K.dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime()); };
   function newPet(id, shiny, form) {
     const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, health: 100, ko: false, find: 0 };
     if (form) p.form = form;
@@ -103,7 +104,8 @@
   lang = state.settings.lang;
 
   // ---------- Helpers bound to the state ----------
-  const wxCode = () => (state.wx ? state.wx.code : null);
+  // Weather older than 3 hours (offline for a while) no longer counts for Castform and type boosts.
+  const wxCode = () => (state.wx && Date.now() - (state.wx.at || 0) < 3 * HOUR ? state.wx.code : null);
   const castformForm = () => K.castformForm(wxCode(), new Date().getHours());
   const boostTypes = () => K.boostTypes(wxCode(), new Date().getHours());
   // Form to show (Castform's depends on the current weather).
@@ -111,10 +113,10 @@
   const sprite = (id, shiny, form) => 'sprites/' + (shiny ? 'shiny' : 'normal') + '/' + entryKey(id, form) + '.png';
   const monSprite = (m) => sprite(m.id, m.shiny, shownForm(m));
   const monIcon = (id, form) => 'sprites/icons/' + entryKey(id, id === CASTFORM ? null : normForm(id, form)) + '.png';
-  // names.js: { it: [...], en: [...] } (older versions held a single Italian list).
+  // names.js: { it: [...], en: [...] }; English when a language has no names yet.
   function baseName(id) {
     const sp = window.SPECIES;
-    const list = Array.isArray(sp) ? sp : sp && (sp[lang] || sp.it);
+    const list = sp && (sp[lang] || sp.en);
     return (list && list[id - 1]) || ('#' + id);
   }
   function name(id, form) {
@@ -165,6 +167,11 @@
     if (showing && showing.offer) setCompanion(showing.offer);
     nextCard();
   });
+  // Android Back key (called by MainActivity): dismisses the current card, otherwise closes the panels.
+  window.deskdexBack = () => {
+    if (showing) { nextCard(); return; }
+    document.querySelectorAll('.overlay:not(.hidden)').forEach((o) => o.classList.add('hidden'));
+  };
 
   // ---------- Clock ----------
   let lastDay = today();
@@ -180,7 +187,8 @@
   // ---------- Companion simulation ----------
   function simulate() {
     const now = Date.now();
-    const dtH = Math.min((now - state.lastTick) / HOUR, 24 * 14);
+    // Clamped at 0: if the clock moves backwards the simulation waits instead of running in reverse.
+    const dtH = Math.max(0, Math.min((now - state.lastTick) / HOUR, 24 * 14));
     state.lastTick = now;
     const sleeping = !!state.sleep.since;
     if (sleeping) state.sleep.min += dtH * 60;
@@ -436,10 +444,13 @@
     for (const g of state.goals) {
       const li = document.createElement('li');
       if (isDone(g)) li.classList.add('done');
-      li.innerHTML = '<span class="box"></span><span class="txt"></span>' +
-        '<span class="tag ' + g.kind + '">' + (g.kind === 'play' ? t('kindPlay') : t('kindFood')) + '</span>' +
-        (g.daily ? '<span class="tag">' + t('daily') + '</span>' : '') + '<button class="del" aria-label="' + t('del') + '">×</button>';
+      const kind = g.kind === 'play' ? 'play' : 'food';
+      li.innerHTML = '<span class="box"></span><span class="txt"></span><span class="tag ' + kind + '"></span>' +
+        (g.daily ? '<span class="tag daily"></span>' : '') + '<button class="del">×</button>';
       li.querySelector('.txt').textContent = g.text;
+      li.querySelector('.tag').textContent = kind === 'play' ? t('kindPlay') : t('kindFood');
+      if (g.daily) li.querySelector('.daily').textContent = t('daily');
+      li.querySelector('.del').setAttribute('aria-label', t('del'));
       li.addEventListener('click', (ev) => {
         if (ev.target.classList.contains('del')) {
           if (confirm(t('confirmDel', { text: g.text }))) { state.goals = state.goals.filter((x) => x !== g); save(); renderGoals(); }
@@ -461,7 +472,8 @@
       return;
     }
     g.doneOn = today();
-    const firstTime = g.rewardedOn !== today();
+    // Daily goals pay out once a day; the others only once ever, even if unticked and ticked again.
+    const firstTime = g.daily ? g.rewardedOn !== today() : !g.rewardedOn;
     g.rewardedOn = today();
     renderGoals();
     if (!firstTime) return;
@@ -528,13 +540,20 @@
   function encounter(title, opts) {
     title = title || t('goalTitle');
     opts = Object.assign({}, opts);
-    // Lure and Charm are used up by the next encounter.
+    // Lure and Charm are used up by the next encounter they improve.
     const used = [];
-    if (state.next.minRarity > (opts.minRarity || 0)) { opts.minRarity = state.next.minRarity; used.push(itemName('lure')); }
+    if (state.next.minRarity > (opts.minRarity || 0)) {
+      opts.minRarity = state.next.minRarity;
+      state.next.minRarity = 0;
+      used.push(itemName('lure'));
+    }
     let pct = opts.shinyPct != null ? Math.max(opts.shinyPct, shinyPctNow()) : shinyPctNow();
-    if (state.next.shinyMult > 1) { pct = Math.min(100, pct * state.next.shinyMult); used.push(itemName('charm')); }
+    if (state.next.shinyMult > 1) {
+      pct = Math.min(100, pct * state.next.shinyMult);
+      state.next.shinyMult = 1;
+      used.push(itemName('charm'));
+    }
     opts.shinyPct = pct;
-    state.next = { minRarity: 0, shinyMult: 1 };
 
     const found = findEncounter(opts);
     if (!found || found.dup) {
@@ -545,7 +564,7 @@
       notify({ title, img: found ? monSprite(found) : itemIcon('candy'), cls: found && found.shiny ? 'shiny' : '',
         name: who + (found ? ' #' + pad3(found.id) : ''),
         note: t('dupNote', who, used.join(' + ')) });
-      return true;
+      return;
     }
     const p = newPet(found.id, found.shiny, found.form);
     state.pets.push(p);
@@ -562,7 +581,6 @@
       note: notes.join(' · '),
       offer: cur && cur.ko ? null : p.uid,
     });
-    return true;
   }
 
   // Type items: one per type. A guaranteed encounter of that type with better shiny odds;
@@ -575,7 +593,8 @@
   function useTypeItem(ty) {
     if (state.tbag[ty] <= 0) return;
     $('#bag').classList.add('hidden');
-    if (encounter(typeItem(ty).toUpperCase() + '!', { type: ty, shinyPct: typeShinyPct() })) state.tbag[ty] -= 1;
+    state.tbag[ty] -= 1;
+    encounter(typeItem(ty).toUpperCase() + '!', { type: ty, shinyPct: typeShinyPct() });
     save();
     renderPet();
     renderSide();
@@ -646,7 +665,12 @@
     el.className = 'item' + (qty ? '' : ' empty');
     el.innerHTML = '<img alt=""><b></b><button class="btn small"></button><p></p>';
     el.querySelector('img').src = icon;
-    el.querySelector('b').innerHTML = title + '<span class="qty">×' + qty + '</span>';
+    const b = el.querySelector('b');
+    b.textContent = title;
+    const q = document.createElement('span');
+    q.className = 'qty';
+    q.textContent = '×' + qty;
+    b.appendChild(q);
     el.querySelector('p').textContent = desc;
     const btn = el.querySelector('button');
     btn.textContent = t('use');

@@ -54,14 +54,15 @@ Data stays in that browser's `localStorage`.
 3. **adb**: install [platform-tools](https://developer.android.com/tools/releases/platform-tools),
    plug in the phone, run `adb devices` and accept the prompt on the phone. The device should be
    listed as `device`, not `unauthorized`.
-4. **Install**: run `python tools/device_setup.py`. It installs DeskDex and keeps the screen on
-   while charging. Useful options:
+4. **Install**: run `python tools/device_setup.py`. It installs DeskDex and changes a few display
+   settings: screen always on while charging, off after 30 minutes on battery, automatic
+   brightness, system animations at half length. Useful options:
 
    | option | what it does |
    | --- | --- |
    | `--landscape` | locks rotation to landscape |
    | `--no-lock` | removes the lock screen (only if there is no PIN) |
-   | `--debloat FILE` | disables, for the current user, the apps listed in the file; undo with `--restore` |
+   | `--debloat FILE` | uninstalls for the main user the apps listed in the file (they stay on the system); undo with `--restore` |
    | `--restore PACKAGE…` | brings back apps removed with `--debloat` |
    | `--skip-install` | only changes settings, does not install the APK |
 
@@ -119,6 +120,12 @@ and to the `#set-lang` list in `index.html`.
 | the screen turns off | the phone must be charging; re-run `device_setup.py --skip-install` |
 | "Weather unavailable" | check the network, or set the city again in settings |
 | old layout in the browser after an update | hard refresh (Ctrl+F5) |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | the APK was signed with a different key (see below) |
+
+**Keep `deskdex-debug.keystore`.** `build_apk.py` creates it on the first run and signs every APK
+with it. An APK signed with another key (a new computer, a deleted keystore) cannot update the
+installed app, and uninstalling DeskDex erases its progress. Copy the file along with the repo
+if you move to another computer.
 
 ## Project layout
 

@@ -210,11 +210,11 @@
       return null;
     }
 
-    return { raw, rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, rollForm, findEncounter };
+    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter };
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, FORMS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
     dayStr, restKey, streakNow, shinyPct, fmtDur, clamp, xpNeed, create,
   };
 });

@@ -5,7 +5,8 @@ Usage: python tools/build_apk.py
 Works on Windows, macOS and Linux. It looks for the SDK in ANDROID_HOME / ANDROID_SDK_ROOT or in Android
 Studio's default folder, and for the JDK in JAVA_HOME, in the JDK bundled with Android Studio or on the PATH.
 Download the sprites first with tools/fetch_sprites.py: the APK bundles them, so it must not be
-distributed. The first run creates a local signing key (deskdex-debug.keystore, ignored by git).
+distributed. The first run creates a local signing key (deskdex-debug.keystore, ignored by git): keep it.
+An APK signed with a different key cannot update the installed app, and uninstalling it erases its data.
 """
 import base64
 import os
@@ -30,7 +31,10 @@ def fail(msg):
 
 
 def version_key(p):
-    return [int(x) if x.isdigit() else 0 for x in p.name.replace("android-", "").replace("-", ".").split(".")]
+    """Sort key for build-tools / platform folders: final releases before previews (35.0.0 > 35.0.0-rc1)."""
+    name = p.name.replace("android-", "")
+    base, _, pre = name.partition("-")
+    return [int(x) if x.isdigit() else 0 for x in base.split(".")], not pre
 
 
 def find_sdk():
@@ -115,16 +119,18 @@ def main():
     web = ROOT / "web"
     font = base64.b64encode((web / "fonts" / "PressStart2P-Regular.ttf").read_bytes()).decode()
     css = (web / "style.css").read_text(encoding="utf-8")
-    css = css.replace('url("fonts/PressStart2P-Regular.ttf")', f"url(data:font/ttf;base64,{font})")
+    font_url = 'url("fonts/PressStart2P-Regular.ttf")'
+    if font_url not in css:
+        fail(f"style.css no longer contains {font_url}: update build_apk.py")
+    css = css.replace(font_url, f"url(data:font/ttf;base64,{font})")
+    # Only what the page uses: the font is already inside the CSS, and stray files in web/ stay out.
+    files = [web / "index.html", web / "fonts" / "OFL.txt", *sorted(web.glob("*.js")),
+             *sorted(p for p in (web / "sprites").rglob("*") if p.is_file())]
     with zipfile.ZipFile(OUT / "unsigned.apk", "a", zipfile.ZIP_DEFLATED) as z:
         z.write(OUT / "dex" / "classes.dex", "classes.dex")
-        for f in sorted(web.rglob("*")):
-            if f.is_file():
-                rel = f.relative_to(web).as_posix()
-                if rel == "style.css":
-                    z.writestr("assets/style.css", css)
-                else:
-                    z.write(f, "assets/" + rel)
+        z.writestr("assets/style.css", css)
+        for f in files:
+            z.write(f, "assets/" + f.relative_to(web).as_posix())
 
     run(tool(bt, "zipalign"), "-f", "-p", "4", OUT / "unsigned.apk", OUT / "aligned.apk")
     if not KEYSTORE.exists():

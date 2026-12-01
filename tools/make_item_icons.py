@@ -9,14 +9,8 @@ from pathlib import Path
 
 from PIL import Image
 
-
-def read_pal(path):
-    lines = path.read_text(encoding="ascii").split()
-    if lines[0] != "JASC-PAL":
-        raise ValueError(f"{path}: not a JASC palette")
-    count = int(lines[2])
-    nums = list(map(int, lines[3:3 + count * 3]))
-    return [tuple(nums[i:i + 3]) for i in range(0, len(nums), 3)]
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script folder out of the path
+from palette import paint, read_pal  # noqa: E402
 
 
 def main():
@@ -25,21 +19,9 @@ def main():
     for pair in sys.argv[3:]:
         key, spec = pair.split("=", 1)
         stem, _, pal_name = spec.partition(":")
-        img = Image.open(src / f"{stem}.png")
-        if img.mode != "P":
-            raise ValueError(f"{stem}.png is not indexed")
-        pal = read_pal(src / f"{pal_name or stem}.pal")
-        idx = img.load()
-        w, h = img.size
-        rgba = Image.new("RGBA", (w, h))
-        px = rgba.load()
-        for y in range(h):
-            for x in range(w):
-                i = idx[x, y]
-                r, g, b = pal[i] if i < len(pal) else (0, 0, 0)
-                px[x, y] = (r, g, b, 0 if i == 0 else 255)
+        rgba = paint(Image.open(src / f"{stem}.png"), read_pal(src / f"{pal_name or stem}.pal"))
         rgba.save(out / f"{key}.png")
-        print(f"{key}: {w}x{h}")
+        print(f"{key}: {rgba.width}x{rgba.height}")
 
 
 if __name__ == "__main__":

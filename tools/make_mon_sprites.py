@@ -1,6 +1,6 @@
 """Pokémon sprites from pret/pokeemerald: two-frame fronts (normal and shiny), two-frame icons and timings.
 
-Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir>  (usually called by tools/fetch_sprites.py)
+Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir> <pokeemerald_commit>  (called by tools/fetch_sprites.py)
 
 Downloads (once, into the cache) the game's indexed PNGs and JASC palettes and writes:
   normal/<key>.png, shiny/<key>.png  64x128 front: frame 0 on top, frame 1 below
@@ -10,6 +10,7 @@ The key is the national number (1-386) or "number-form": Unown (201-a … 201-z,
 Deoxys (386-speed) and Castform (351-sunny, 351-rainy, 351-snowy).
 The sprites are (c) Nintendo / Creatures Inc. / GAME FREAK inc.: they stay out of git.
 """
+import json
 import re
 import sys
 import urllib.request
@@ -18,8 +19,10 @@ from pathlib import Path
 
 from PIL import Image
 
-EMERALD_REV = "3dfc6a03000c10c66923850a0e8b38539349a284"   # pinned commit, same as in fetch_sprites.py
-RAW = f"https://raw.githubusercontent.com/pret/pokeemerald/{EMERALD_REV}/"
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script folder out of the path
+from palette import paint, read_pal  # noqa: E402
+
+RAW = "https://raw.githubusercontent.com/pret/pokeemerald/{rev}/"   # the commit comes from fetch_sprites.py
 UNOWN = [chr(c) for c in range(ord("a"), ord("z") + 1)] + ["exclamation_mark", "question_mark"]
 UNOWN_KEY = {"exclamation_mark": "em", "question_mark": "qm"}
 CASTFORM = ["sunny", "rainy", "snowy"]
@@ -43,31 +46,6 @@ def fetch_all(cache, paths):
         return {p: ok for p, ok in ex.map(get, paths)}
 
 
-def read_pal(path):
-    w = path.read_text(encoding="ascii").split()
-    if w[0] != "JASC-PAL":
-        raise ValueError(f"{path}: not a JASC palette")
-    n = int(w[2])
-    nums = list(map(int, w[3:3 + n * 3]))
-    return [tuple(nums[i:i + 3]) for i in range(0, len(nums), 3)]
-
-
-def paint(img, pal):
-    """Indexed PNG + palette -> RGBA, colour 0 transparent as in the game."""
-    if img.mode != "P":
-        raise ValueError("image is not indexed")
-    idx = img.load()
-    w, h = img.size
-    out = Image.new("RGBA", (w, h))
-    px = out.load()
-    for y in range(h):
-        for x in range(w):
-            i = idx[x, y]
-            r, g, b = pal[i] if i < len(pal) else (0, 0, 0)
-            px[x, y] = (r, g, b, 0 if i == 0 else 255)
-    return out
-
-
 def two_frames(img):
     """64x64 or 64x128 front -> 64x128 sheet (a single frame is repeated)."""
     if img.height >= 128:
@@ -81,7 +59,9 @@ def two_frames(img):
 
 
 def main():
+    global RAW
     cache, out = Path(sys.argv[1]), Path(sys.argv[2])
+    RAW = RAW.format(rev=sys.argv[3])
     for d in ("normal", "shiny", "icons"):
         (out / d).mkdir(parents=True, exist_ok=True)
 
@@ -193,7 +173,6 @@ def main():
         rgba = paint(img, pal)
         (rgba.crop(rgba.getbbox()) if key == "bag" else rgba).save(out / "fx" / f"{key}.png")   # bag without empty borders
 
-    import json
     (out / "anims.js").write_text("window.ANIMS = " + json.dumps(anims, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"entries: {len(entries)}, animated: {len(anims)}, missing: {missing or 'none'}")
 

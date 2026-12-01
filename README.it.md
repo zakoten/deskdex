@@ -57,14 +57,15 @@ I dati restano nel `localStorage` del browser.
 3. **adb**: installa i [platform-tools](https://developer.android.com/tools/releases/platform-tools),
    collega il telefono, lancia `adb devices` e accetta la richiesta sul telefono. Deve comparire
    come `device`, non `unauthorized`.
-4. **Installazione**: lancia `python tools/device_setup.py`. Installa DeskDex e tiene lo schermo
-   acceso quando il telefono è in carica. Opzioni utili:
+4. **Installazione**: lancia `python tools/device_setup.py`. Installa DeskDex e cambia alcune
+   impostazioni dello schermo: sempre acceso in carica, spento dopo 30 minuti a batteria,
+   luminosità automatica, animazioni di sistema dimezzate. Opzioni utili:
 
    | opzione | cosa fa |
    | --- | --- |
    | `--landscape` | blocca la rotazione in orizzontale |
    | `--no-lock` | toglie il blocco schermo (solo se non c'è un PIN) |
-   | `--debloat FILE` | disattiva per l'utente le app elencate nel file; reversibile con `--restore` |
+   | `--debloat FILE` | disinstalla per l'utente principale le app elencate nel file (restano nel sistema); reversibile con `--restore` |
    | `--restore PACCHETTO…` | rimette le app tolte con `--debloat` |
    | `--skip-install` | cambia solo le impostazioni, senza installare l'APK |
 
@@ -126,6 +127,12 @@ all'elenco `#set-lang` in `index.html`.
 | lo schermo si spegne | il telefono deve essere in carica; rilancia `device_setup.py --skip-install` |
 | "Meteo non disponibile" | controlla la rete, o reimposta la città nelle impostazioni |
 | nel browser vedi il layout vecchio dopo un aggiornamento | ricarica forzata (Ctrl+F5) |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | l'APK è firmato con un'altra chiave (vedi sotto) |
+
+**Conserva `deskdex-debug.keystore`.** `build_apk.py` lo crea al primo avvio e firma ogni APK con
+quella chiave. Un APK firmato con un'altra chiave (un altro computer, il file cancellato) non può
+aggiornare l'app installata, e disinstallare DeskDex cancella i progressi. Se cambi computer,
+copia il file insieme al repo.
 
 ## Struttura
 
