@@ -1,0 +1,40 @@
+# App di sistema di /e/OS (provato su Galaxy S8, /e/OS 4.5) che una dashboard non usa.
+# Le rimuove solo per l'utente: si possono rimettere con  python tools/device_setup.py --restore <pacchetto>
+# Su un altro telefono o un'altra ROM fai una lista tua: una riga per pacchetto, # per i commenti.
+app.talkbackfoss
+com.android.calculator2
+com.android.contacts
+com.android.dialer
+com.android.gallery3d
+com.android.egg
+com.android.dreams.phototable
+com.android.bips
+com.android.printservice.recommendation
+com.android.wallpaper.livepicker
+com.android.deskclock
+com.svox.pico
+com.generalmagic.magicearth
+com.stevesoltys.seedvault
+org.calyxos.backup.contacts
+org.sufficientlysecure.keychain
+org.lineageos.eleven
+org.lineageos.recorder
+foundation.e.apk_preinstaller
+foundation.e.blissweather
+foundation.e.calendar
+foundation.e.camera
+foundation.e.drive
+foundation.e.mail
+foundation.e.message
+foundation.e.notes
+foundation.e.ntfy
+foundation.e.parentalcontrol
+foundation.e.passwords
+foundation.e.pdfviewer
+foundation.e.pwaplayer
+foundation.e.stt.offline
+foundation.e.tasks
+foundation.e.webapk_murenaio
+foundation.e.webcalendarmanager
+foundation.e.findmydevice
+foundation.e.mapsoverlay

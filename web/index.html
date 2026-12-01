@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DeskDex</title>
+<link rel="stylesheet" href="style.css">
+<script>
+// Il layout è disegnato per 845x411 (orizzontale) e 411x740 (verticale):
+// si scala per riempire lo schermo, così va bene su telefoni piccoli e grandi e su tablet.
+(function () {
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight, portrait = h > w * 1.15;
+    var s = portrait ? Math.min(w / 411, h / 740) : Math.min(w / 845, h / 411);
+    var root = document.documentElement;
+    root.style.zoom = Math.max(0.7, Math.min(s, 3));
+    root.classList.toggle('portrait', portrait);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</head>
+<body>
+<div id="stage">
+  <section class="col left">
+    <div id="clock" class="pixel">--:--</div>
+    <div id="date">&nbsp;</div>
+    <div id="weather" class="card">
+      <!-- Il meteo lo mostra Castform, nella forma del tempo di adesso -->
+      <div class="w-row"><img id="w-icon" alt=""><div><span id="w-temp" class="pixel">--°</span><div id="w-desc" data-i18n="weatherLoading">Meteo…</div></div></div>
+      <div id="w-range" class="muted">&nbsp;</div>
+      <div id="w-boost"></div>
+    </div>
+    <div class="left-foot">
+      <!-- Riquadri con grafiche di Smeraldo: timer (Fascia Focus, con una Poké Ball per sessione verso il
+           prossimo oggetto), serie (Pietrafocaia), shiny (Pezzo Stella), zaino (lo zaino di Brendan dal menu
+           Borsa), impostazioni (l'icona di Magnemite) -->
+      <div class="tiles">
+        <button id="focus-btn" class="tile card big wide" aria-label="Focus" data-i18n-aria="focusAria"><img src="sprites/items/ui-focus.png" alt=""><span id="focus-time" class="pixel"></span><span id="focus-pips"></span></button>
+        <div class="tile card"><img src="sprites/items/ui-streak.png" alt=""><span id="streak-days"></span></div>
+        <div class="tile card"><img src="sprites/items/ui-shiny.png" alt=""><span id="shiny-odds" class="pixel"></span></div>
+        <button id="bag-btn" class="tile card big" aria-label="Zaino" data-i18n-aria="bag"><img class="bag" src="sprites/fx/bag.png" alt=""><span id="bag-count" class="count hidden"></span></button>
+        <button id="gear" class="tile card big" aria-label="Impostazioni" data-i18n-aria="settingsLink"><img class="icon" src="sprites/icons/81.png" alt=""></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="col mid">
+    <header class="mid-head">
+      <h2 class="pixel" data-i18n="goalsTitle">OBIETTIVI</h2>
+      <span id="progress" class="muted"></span>
+    </header>
+    <ul id="goals"></ul>
+    <form id="add" autocomplete="off">
+      <input id="add-text" maxlength="60" placeholder="Nuovo obiettivo…" data-i18n-ph="newGoal">
+      <select id="add-kind" aria-label="Tipo" data-i18n-aria="kindAria">
+        <option value="food" data-i18n="kindFood">cibo</option>
+        <option value="play" data-i18n="kindPlay">gioco</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="add-daily" checked><span data-i18n="daily">ogni giorno</span></label>
+      <button type="submit" class="btn">+</button>
+    </form>
+  </section>
+
+  <section class="col right card" id="pet">
+    <button id="pet-sprite-btn" aria-label="Cambia compagno" data-i18n-aria="changeCompanion">
+      <img id="avatar" alt="">
+      <!-- Sonno: le "Z" dell'animazione di stato Sonno di Smeraldo -->
+      <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
+    </button>
+    <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
+    <div id="pet-level" class="muted"></div>
+    <div id="pet-buffs" class="tiny"></div>
+    <div id="pet-alive">
+      <div class="stat"><span data-i18n="statFood">Sazietà</span><div class="bar"><i id="b-food"></i></div></div>
+      <div class="stat"><span data-i18n="statPlay">Felicità</span><div class="bar"><i id="b-play"></i></div></div>
+      <div class="stat"><span data-i18n="statHealth">Salute</span><div class="bar"><i id="b-health"></i></div></div>
+      <div class="stat"><span data-i18n="statXp">Esp.</span><div class="bar xp"><i id="b-xp"></i></div></div>
+      <div id="pet-cool" class="muted tiny"></div>
+      <div id="pet-evo" class="muted tiny"></div>
+      <div id="pet-rest" class="muted tiny"></div>
+      <button id="sleep-btn" class="btn ghost small">Metti a dormire</button>
+    </div>
+    <div id="pet-ko" class="hidden">
+      <p id="pet-ko-text"></p>
+      <div class="bar"><i id="b-find"></i></div>
+    </div>
+  </section>
+</div>
+
+<!-- Incontro spontaneo: compare ogni 3 ore -->
+<button id="wild" class="hidden pixel" aria-label="Incontro!" data-i18n-aria="wildAria">!</button>
+
+<!-- Avvisi: ricompense, evoluzioni, KO -->
+<div id="reward" class="overlay hidden">
+  <div class="reward-card">
+    <div id="reward-title" class="pixel"></div>
+    <div class="reveal"><img id="reward-img" alt=""></div>
+    <div id="reward-name" class="pixel"></div>
+    <div id="reward-note" class="muted"></div>
+    <div class="row">
+      <button id="reward-avatar" class="btn" data-i18n="makeCompanion">Fallo diventare il compagno</button>
+      <button id="reward-ok" class="btn ghost" data-i18n="ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Zaino -->
+<div id="bag" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="bagTitle">ZAINO</h2>
+      <div class="tabs">
+        <button class="tab active" data-tab="tools" data-i18n="tabTools">Strumenti</button>
+        <button class="tab" data-tab="types">Incontri</button>
+      </div>
+      <span id="bag-hint" class="muted"></span>
+      <button class="btn ghost close" data-i18n="close">Chiudi</button>
+    </header>
+    <div id="bag-list"></div>
+  </div>
+</div>
+
+<!-- Collezione -->
+<div id="dex" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="dexTitle">COLLEZIONE</h2>
+      <span id="dex-hint" class="muted"></span>
+      <div id="emblems"></div>
+      <button class="btn ghost close" data-i18n="close">Chiudi</button>
+    </header>
+    <div id="dex-scroll">
+      <h3 class="sec"><span data-i18n="team">Squadra</span> <span id="team-count" class="muted"></span></h3>
+      <div id="team-grid" class="grid"></div>
+      <h3 class="sec"><span data-i18n="seen">Visti</span> <span id="seen-count" class="muted"></span></h3>
+      <div id="dex-grid" class="grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Impostazioni -->
+<div id="settings" class="overlay hidden">
+  <div class="panel small">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="settingsTitle">IMPOSTAZIONI</h2>
+      <button class="btn ghost close" data-i18n="close">Chiudi</button>
+    </header>
+    <form id="settings-form" autocomplete="off">
+      <label><span data-i18n="setLang">Lingua</span> <select id="set-lang"><option value="it">Italiano</option><option value="en">English</option></select></label>
+      <label><span data-i18n="setCity">Città per il meteo</span> <input id="set-city" placeholder="es. Milano" data-i18n-ph="setCityPh"></label>
+      <label><span data-i18n="setOdds">Probabilità shiny base per incontro:</span> <input id="set-odds" type="number" min="0" max="100" step="0.1"> %</label>
+      <label><span data-i18n="setNightFrom">Schermo notte dalle</span> <input id="set-night-from" type="number" min="0" max="23"> <span data-i18n="setNightTo">alle</span> <input id="set-night-to" type="number" min="0" max="23"></label>
+      <div id="set-msg" class="muted"></div>
+      <div class="row"><button type="submit" class="btn" data-i18n="save">Salva</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Notte / sonno: quasi tutto nero per l'AMOLED -->
+<div id="night" class="hidden">
+  <div id="night-box">
+    <div id="night-clock" class="pixel">--:--</div>
+    <div id="night-mon"><img id="night-avatar" alt=""><span id="night-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span></div>
+    <div id="night-hint" class="muted"></div>
+  </div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="sprites/names.js"></script>
+<script src="sprites/dex.js"></script>
+<script src="sprites/anims.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

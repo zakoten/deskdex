@@ -1,0 +1,147 @@
+# DeskDex
+
+[English](README.md) · **Italiano**
+
+Un vecchio telefono Android diventa uno schermo fisso da scrivania: orologio, meteo, timer di
+concentrazione e una lista di obiettivi del giorno. Ogni obiettivo completato sfama e fa giocare un
+piccolo compagno in pixel art da accudire, che cresce, si evolve, dorme di notte e porta incontri
+da collezionare.
+
+È un progetto personale fatto da un fan, senza scopo di lucro. **Questo repository non contiene
+grafiche né dati di gioco**: gli sprite si scaricano sul proprio computer con uno script, dalle
+fonti pubbliche indicate più sotto.
+
+## Cosa serve
+
+- un telefono o tablet **Android 7.0 o successivo** (qualsiasi marca, anche con la ROM originale),
+  oppure un browser qualsiasi;
+- un computer Windows, macOS o Linux con **Python 3** e Pillow (`pip install pillow`);
+- per creare l'APK: **Android Studio** (servono solo l'SDK e il JDK incluso) e `adb`
+  (platform-tools).
+
+## Installazione rapida
+
+```sh
+# 1. Scarica sprite, icone e dati delle specie in web/sprites/ (cartella esclusa da git)
+python tools/fetch_sprites.py
+
+# 2. Crea l'APK (DeskDex.apk)
+python tools/build_apk.py
+
+# 3. Con il telefono collegato e il debug USB attivo: installa e tieni lo schermo acceso in carica
+python tools/device_setup.py
+```
+
+### Senza APK, in un browser
+
+La cartella `web/` è una pagina statica: dopo il passo 1 basta servirla, per esempio con
+`python -m http.server 8765 --directory web`, e aprirla da qualsiasi dispositivo della rete locale.
+I dati restano nel `localStorage` del browser.
+
+## Preparare il telefono, passo per passo
+
+1. **Opzioni sviluppatore**: Impostazioni → Info sul telefono → tocca 7 volte *Numero build*.
+2. **Debug USB**: Impostazioni → Sistema → Opzioni sviluppatore → attiva *Debug USB*.
+3. **adb**: installa i [platform-tools](https://developer.android.com/tools/releases/platform-tools),
+   collega il telefono, lancia `adb devices` e accetta la richiesta sul telefono. Deve comparire
+   come `device`, non `unauthorized`.
+4. **Installazione**: lancia `python tools/device_setup.py`. Installa DeskDex e tiene lo schermo
+   acceso quando il telefono è in carica. Opzioni utili:
+
+   | opzione | cosa fa |
+   | --- | --- |
+   | `--landscape` | blocca la rotazione in orizzontale |
+   | `--no-lock` | toglie il blocco schermo (solo se non c'è un PIN) |
+   | `--debloat FILE` | disattiva per l'utente le app elencate nel file; reversibile con `--restore` |
+   | `--restore PACCHETTO…` | rimette le app tolte con `--debloat` |
+   | `--skip-install` | cambia solo le impostazioni, senza installare l'APK |
+
+   `device/eos-debloat.txt` è la lista usata su un Galaxy S8 con /e/OS: per altre ROM conviene
+   farne una propria. Nessuna app viene disinstallata davvero, e un ripristino di fabbrica rimette
+   tutto com'era.
+5. **Tenerla in primo piano**: premi Home e scegli DeskDex come schermata Home predefinita, oppure
+   usa la funzione *Fissa app* / *Blocco schermata* del telefono.
+6. **Attenzione alla batteria**: un telefono vecchio in carica giorno e notte si può gonfiare. Se la
+   ROM ha un limite di carica (per esempio 85%) attivalo, tieni la luminosità bassa e il telefono
+   lontano dal sole. Lo schermo notturno è quasi nero, per non consumare gli schermi AMOLED.
+
+Una ROM alternativa (come /e/OS usata qui) non serve. Se la vuoi comunque, segui la guida ufficiale
+per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
+
+## Come funziona
+
+- **Obiettivi**: si aggiungono in fondo alla lista, come *cibo* o *gioco*, e *ogni giorno* se si
+  ripetono. Completarne uno sfama o rallegra il compagno, dà esperienza e può far partire un
+  incontro.
+- **Compagno**: se lo trascuri ha fame ed è triste, e se arriva a zero si allontana (perde livelli;
+  per ritrovarlo completa qualche obiettivo o usa un Revitalizzante). Sale di livello, si evolve e
+  di notte dorme: mettilo a letto, e 8 ore di riposo danno esperienza in più.
+- **Incontri e collezione**: le specie nuove entrano in squadra, i doppioni diventano Caramelle
+  Rare. Nella collezione tocca un membro della squadra per farlo diventare il compagno. Il meteo
+  favorisce alcuni tipi.
+- **Serie**: i giorni di fila con tutti gli obiettivi *ogni giorno* completati. A 3, 7 e 30 giorni
+  arriva un incontro migliore, e ogni giorno alza un po' la probabilità shiny (accanto alla stella).
+- **Focus**: un timer di 25 minuti. Ogni sessione dà esperienza e felicità; ogni 4 sessioni trovi
+  un oggetto.
+- **Zaino**: gli oggetti trovati per strada (Caramella Rara, Revitalizzante, Exp Boost, Master
+  Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo.
+- **Impostazioni** (icona di Magnemite): lingua, città del meteo, probabilità shiny di base, orari
+  dello schermo notturno.
+
+## Schermi
+
+Il layout è disegnato per 845×411 (orizzontale) e 411×740 (verticale) e si scala da solo: va bene
+su telefoni piccoli e grandi e su tablet, in entrambi gli orientamenti. Il meteo arriva da
+[Open-Meteo](https://open-meteo.com/) (senza chiave API).
+
+## Lingue
+
+Italiano e inglese, da scegliere nelle impostazioni; alla prima apertura vale la lingua del
+dispositivo. I testi sono in `web/i18n.js` e i nomi delle specie in `web/sprites/names.js`, che lo
+script genera per ogni lingua elencata in `LANGS` dentro `tools/fetch_sprites.py`. Per aggiungere
+una lingua: copia un blocco di `i18n.js`, aggiungila a `LANGS` (con il suo
+[id lingua di PokeAPI](https://github.com/PokeAPI/pokeapi/blob/de6760be38b60a3024f1d9054330ff265f0dc619/data/v2/csv/languages.csv)) e
+all'elenco `#set-lang` in `index.html`.
+
+## Problemi comuni
+
+| problema | soluzione |
+| --- | --- |
+| quadrati vuoti al posto degli sprite | lancia `python tools/fetch_sprites.py` e ricrea l'APK |
+| `build_apk.py` non trova l'SDK o il JDK | installa Android Studio e aprilo una volta perché scarichi l'SDK, oppure imposta `ANDROID_HOME` / `JAVA_HOME` |
+| `adb devices` mostra `unauthorized` | sblocca il telefono e accetta la richiesta di debug USB |
+| lo schermo si spegne | il telefono deve essere in carica; rilancia `device_setup.py --skip-install` |
+| "Meteo non disponibile" | controlla la rete, o reimposta la città nelle impostazioni |
+| nel browser vedi il layout vecchio dopo un aggiornamento | ricarica forzata (Ctrl+F5) |
+
+## Struttura
+
+```
+web/                 la dashboard (HTML, CSS, JavaScript senza dipendenze)
+android/             app Android minima: un WebView a schermo intero
+tools/
+  fetch_sprites.py   scarica e prepara sprite, icone e dati (web/sprites/)
+  make_mon_sprites.py, make_item_icons.py   convertono la grafica indicizzata del gioco
+  build_apk.py       compila l'APK senza Gradle
+  device_setup.py    prepara il telefono via adb
+device/              liste di app da togliere per ROM specifiche
+```
+
+## Fonti e diritti
+
+- Grafiche: [pret/pokeemerald](https://github.com/pret/pokeemerald), la decompilazione di
+  Pokémon Smeraldo.
+- Nomi, rarità, evoluzioni e tipi: [PokeAPI](https://github.com/PokeAPI/pokeapi), dai suoi file CSV
+  (`data/v2/csv`). Li scarica una volta sola `fetch_sprites.py` e restano in `cache/`; l'app non
+  contatta mai PokeAPI.
+- Meteo: [Open-Meteo](https://open-meteo.com/).
+- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), SIL Open Font License
+  (`web/fonts/OFL.txt`).
+
+## Licenza
+
+Codice: [MIT](LICENSE). La licenza non copre i contenuti Pokémon.
+
+Pokémon e i relativi nomi e grafiche sono © Nintendo / Creatures Inc. / GAME FREAK inc. Questo
+progetto non è affiliato né approvato da loro. Lo script scarica le grafiche solo per uso
+personale: non pubblicare la cartella `web/sprites/` né l'APK, perché la contiene.

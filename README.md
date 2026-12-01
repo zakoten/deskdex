@@ -1,0 +1,140 @@
+# DeskDex
+
+**English** · [Italiano](README.it.md)
+
+Turn an old Android phone into an always-on desk screen: clock, weather, a focus timer and a short
+list of daily goals. Every goal you complete feeds and plays with a small pixel-art companion that
+grows, evolves, sleeps at night and brings encounters to collect.
+
+This is a non-profit fan project. **This repository contains no game graphics or data**: a script
+downloads them to your own computer from the public sources listed below.
+
+## What you need
+
+- an **Android 7.0+** phone or tablet (any brand, stock ROM is fine), or just a web browser;
+- a Windows, macOS or Linux computer with **Python 3** and Pillow (`pip install pillow`);
+- to build the APK: **Android Studio** (only its SDK and bundled JDK are used) and `adb`
+  (Android platform-tools).
+
+## Quick start
+
+```sh
+# 1. Download sprites, icons and species data into web/sprites/ (ignored by git)
+python tools/fetch_sprites.py
+
+# 2. Build the APK (DeskDex.apk)
+python tools/build_apk.py
+
+# 3. With the phone plugged in and USB debugging on: install it and keep the screen on while charging
+python tools/device_setup.py
+```
+
+### Without an APK, in a browser
+
+`web/` is a static page. After step 1, serve it with
+`python -m http.server 8765 --directory web` and open it from any device on your network.
+Data stays in that browser's `localStorage`.
+
+## Preparing the phone, step by step
+
+1. **Developer options**: Settings → About phone → tap *Build number* 7 times.
+2. **USB debugging**: Settings → System → Developer options → turn on *USB debugging*.
+3. **adb**: install [platform-tools](https://developer.android.com/tools/releases/platform-tools),
+   plug in the phone, run `adb devices` and accept the prompt on the phone. The device should be
+   listed as `device`, not `unauthorized`.
+4. **Install**: run `python tools/device_setup.py`. It installs DeskDex and keeps the screen on
+   while charging. Useful options:
+
+   | option | what it does |
+   | --- | --- |
+   | `--landscape` | locks rotation to landscape |
+   | `--no-lock` | removes the lock screen (only if there is no PIN) |
+   | `--debloat FILE` | disables, for the current user, the apps listed in the file; undo with `--restore` |
+   | `--restore PACKAGE…` | brings back apps removed with `--debloat` |
+   | `--skip-install` | only changes settings, does not install the APK |
+
+   `device/eos-debloat.txt` is the list used on a Galaxy S8 running /e/OS: make your own for other
+   ROMs. Nothing is uninstalled for good; a factory reset also brings everything back.
+5. **Keep it in front**: press Home and pick DeskDex as the default Home app, or use the phone's
+   *App pinning* / *Screen pinning* feature.
+6. **Look after the battery**: an old phone on charge 24/7 can swell. If the ROM has a charge
+   limit (e.g. 85%), turn it on; keep the brightness low and the phone out of direct sun. The night
+   screen is almost black to save AMOLED panels.
+
+Custom ROMs (like the /e/OS used here) are not needed. If you want one anyway, follow the official
+guide for your exact model: unlocking the bootloader erases the phone.
+
+## How it works
+
+- **Goals**: add them at the bottom of the list, mark them *food* or *play*, and as *every day* if
+  they repeat. Completing one feeds or cheers up your companion, gives experience and can trigger
+  an encounter.
+- **Companion**: it gets hungry and sad if you neglect it, and if it runs out it wanders off (it
+  loses levels; complete a few goals or use a Revive to get it back). It levels up, evolves, and
+  sleeps at night: put it to bed, and 8 hours of rest give bonus experience.
+- **Encounters and collection**: new species join your team; duplicates turn into Rare Candy. Tap a
+  team member in the collection to make it your companion. The weather favours some types.
+- **Streak**: consecutive days with all the *every day* goals done. Every 3, 7 and 30 days you get a better
+  encounter, and each day raises the shiny odds a little (shown next to the star).
+- **Focus**: a 25-minute timer. Each session gives experience and happiness; every 4 sessions you
+  find an item.
+- **Bag**: items found along the way (Rare Candy, Revive, Exp Boost, Master Ball…) and type items
+  that guarantee an encounter of that type.
+- **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours.
+
+## Screens
+
+The layout is designed for 845×411 (landscape) and 411×740 (portrait) and scales itself, so it
+works on small and large phones and on tablets, in both orientations. Weather comes from
+[Open-Meteo](https://open-meteo.com/) (no API key).
+
+## Languages
+
+English and Italian, chosen in settings; on first launch the device language is used. UI strings
+are in `web/i18n.js`, species names in `web/sprites/names.js`, which the script generates for every
+language in `LANGS` inside `tools/fetch_sprites.py`. To add a language: copy a block of `i18n.js`,
+add it to `LANGS` (with its [PokeAPI language id](https://github.com/PokeAPI/pokeapi/blob/de6760be38b60a3024f1d9054330ff265f0dc619/data/v2/csv/languages.csv))
+and to the `#set-lang` list in `index.html`.
+
+## Troubleshooting
+
+| problem | fix |
+| --- | --- |
+| blank squares instead of sprites | run `python tools/fetch_sprites.py`, then rebuild the APK |
+| `build_apk.py` can't find the SDK or JDK | install Android Studio, open it once so it downloads the SDK, or set `ANDROID_HOME` / `JAVA_HOME` |
+| `adb devices` shows `unauthorized` | unlock the phone and accept the USB debugging prompt |
+| the screen turns off | the phone must be charging; re-run `device_setup.py --skip-install` |
+| "Weather unavailable" | check the network, or set the city again in settings |
+| old layout in the browser after an update | hard refresh (Ctrl+F5) |
+
+## Project layout
+
+```
+web/                 the dashboard (HTML, CSS, dependency-free JavaScript)
+android/             minimal Android app: a full-screen WebView
+tools/
+  fetch_sprites.py   downloads and prepares sprites, icons and data (web/sprites/)
+  make_mon_sprites.py, make_item_icons.py   convert the game's indexed graphics
+  build_apk.py       builds the APK without Gradle
+  device_setup.py    sets up the phone over adb
+device/              app lists to disable for specific ROMs
+```
+
+## Sources and credits
+
+- Graphics: [pret/pokeemerald](https://github.com/pret/pokeemerald), the Pokémon Emerald
+  decompilation.
+- Names, rarity, evolutions and types: [PokeAPI](https://github.com/PokeAPI/pokeapi), from its CSV
+  files (`data/v2/csv`). They are downloaded once by `fetch_sprites.py` and cached in `cache/`;
+  the app itself never calls PokeAPI.
+- Weather: [Open-Meteo](https://open-meteo.com/).
+- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), SIL Open Font License
+  (`web/fonts/OFL.txt`).
+
+## License
+
+Code: [MIT](LICENSE). The license does not cover Pokémon content.
+
+Pokémon and its names and graphics are © Nintendo / Creatures Inc. / GAME FREAK inc. This project
+is not affiliated with or endorsed by them. The script downloads the graphics for personal use
+only: do not publish the `web/sprites/` folder or the APK, which contains it.
