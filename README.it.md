@@ -174,3 +174,28 @@ Codice: [MIT](LICENSE). La licenza non copre i contenuti Pokémon.
 Pokémon e i relativi nomi e grafiche sono © Nintendo / Creatures Inc. / GAME FREAK inc. Questo
 progetto non è affiliato né approvato da loro. Lo script scarica le grafiche solo per uso
 personale: non pubblicare la cartella `web/sprites/` né l'APK, perché la contiene.
+
+## Installarla con Claude Code
+
+Se preferisci non eseguire i passi a mano, [Claude Code](https://code.claude.com/docs/en/overview)
+può farlo al posto tuo: legge questo README, controlla cosa manca sul computer, lancia gli script
+e risolve i problemi lungo la strada.
+
+1. Installa Claude Code seguendo la [guida ufficiale](https://code.claude.com/docs/en/overview).
+2. Collega il telefono con il debug USB attivo (vedi [Preparare il telefono](#preparare-il-telefono-passo-per-passo), passi 1-3).
+3. Apri un terminale in una cartella vuota, avvia `claude` e incolla questo prompt:
+
+```text
+Clona https://github.com/zakoten/deskdex e installa DeskDex seguendo il suo README.
+1. Controlla che ci siano Python 3 con Pillow, l'SDK Android, un JDK e adb. Se manca qualcosa,
+   dimmi cosa e come installarlo prima di andare avanti.
+2. Lancia tools/fetch_sprites.py e poi tools/build_apk.py.
+3. Controlla con `adb devices` che ci sia un solo telefono collegato e autorizzato, poi lancia
+   tools/device_setup.py. Chiedimi prima se voglio --landscape. Non usare --no-lock né --debloat
+   se non te lo chiedo io.
+4. Chiedimi quale città usare per il meteo e quale lingua preferisco, e dimmi dove cambiarle
+   nelle impostazioni dell'app.
+Non pubblicare né caricare da nessuna parte l'APK o la cartella web/sprites/: contengono le grafiche del gioco.
+```
+
+Claude Code chiede il permesso prima di eseguire i comandi, quindi puoi seguire e approvare ogni passo.
