@@ -85,6 +85,19 @@ test('streak and shiny odds', () => {
   assert.equal(K.shinyPct(2, 100), 4);                  // capped at +2%
 });
 
+test('focus rewards grow with the minutes', () => {
+  assert.deepEqual(K.focusReward(4.9, 0), { minutes: 0, xp: 0, play: 0, items: 0 });   // too short
+  const r = K.focusReward(25.7, 0);
+  assert.equal(r.minutes, 25);
+  assert.ok(Math.abs(r.xp - 0.4) < 1e-9);                // 25 minutes = 40% of a level, as before
+  assert.equal(r.play, 20);
+  assert.equal(r.items, 0);
+  assert.equal(K.focusReward(30, 80).items, 1);           // 80 + 30 crosses 100
+  assert.equal(K.focusReward(100, 0).items, 1);
+  assert.equal(K.focusReward(150, 60).items, 2);          // 60 -> 210
+  assert.equal(K.focusReward(600, 0).minutes, 180);       // capped at 3 hours
+});
+
 test('formatting and levels', () => {
   assert.equal(K.fmtDur(45 * 60000), '45m');
   assert.equal(K.fmtDur(125 * 60000), '2h 05m');

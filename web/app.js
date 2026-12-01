@@ -6,7 +6,7 @@
 
   const K = window.DeskDexCore;
   const C = K.C;
-  const { HOUR, FOCUS_MIN } = C;
+  const { HOUR } = C;
   const { CASTFORM, UNOWN, ENTRIES, formsOf, normForm, entryKey, clamp, xpNeed, fmtDur } = K;
   const R = K.create(window.DEX, Math.random);
   const { rarity, types, pickOne, evoInfo: evoOf, growing, autoEvery } = R;
@@ -70,7 +70,13 @@
     s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
-    s.focus = s.focus || { endsAt: null, done: 0 };
+    s.focus = s.focus || { startedAt: null, total: 0 };
+    // Saves from the fixed 25-minute timer: finished sessions become minutes, a running one keeps going.
+    if (s.focus.total == null) s.focus.total = (s.focus.done || 0) * C.FOCUS_LAP_MIN;
+    if (s.focus.endsAt) s.focus.startedAt = s.focus.endsAt - C.FOCUS_LAP_MIN * 60000;
+    if (s.focus.startedAt === undefined) s.focus.startedAt = null;
+    delete s.focus.endsAt;
+    delete s.focus.done;
     s.wx = s.wx || null;
     // Saves from before forms existed: an Unown seen without a letter counts as Unown A.
     if (s.seen && s.seen[UNOWN]) { s.seen[UNOWN + '-a'] = s.seen[UNOWN + '-a'] || s.seen[UNOWN]; delete s.seen[UNOWN]; }
@@ -766,39 +772,46 @@
   }
   $('#bag-btn').addEventListener('click', () => { renderBag(); $('#bag').classList.remove('hidden'); });
 
-  // ---------- Focus timer ----------
-  // Tap: the timer starts; if it is already running, it asks whether to cancel it.
+  // ---------- Focus timer (flowtime) ----------
+  // Tap: the timer starts counting up. Tap again: the session ends and pays out by the minute.
+  // Under 5 minutes it asks first, since such a short session gives nothing.
+  const focusMinutes = () => (state.focus.startedAt ? (Date.now() - state.focus.startedAt) / 60000 : 0);
   $('#focus-btn').addEventListener('click', () => {
-    if (state.focus.endsAt && !confirm(t('focusCancelAsk'))) return;
-    state.focus.endsAt = state.focus.endsAt ? null : Date.now() + FOCUS_MIN * 60 * 1000;
+    const f = state.focus;
+    if (!f.startedAt) f.startedAt = Date.now();
+    else if (focusMinutes() >= C.FOCUS_MIN_MIN) { finishFocus(focusMinutes()); return; }
+    else if (confirm(t('focusShortAsk', { n: C.FOCUS_MIN_MIN }))) f.startedAt = null;
     save();
     renderFocus();
   });
   function renderFocus() {
     const f = state.focus;
     const box = $('#focus-btn');
-    if (f.endsAt && Date.now() >= f.endsAt) finishFocus();
-    box.classList.toggle('running', !!f.endsAt);
-    if (f.endsAt) {
-      const s = Math.max(0, Math.ceil((f.endsAt - Date.now()) / 1000));
-      $('#focus-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    } else {
-      $('#focus-time').textContent = FOCUS_MIN + "'";
-    }
-    // One ball per finished session; the fourth one gives an item.
-    const done = f.done % 4;
-    $('#focus-pips').innerHTML = [0, 1, 2, 3].map((i) => '<img src="sprites/items/ui-ball.png" alt=""' + (i < done ? ' class="on"' : '') + '>').join('');
-    box.title = t('focusToNext', { n: 4 - done });
+    if (f.startedAt && focusMinutes() >= C.FOCUS_MAX_MIN) { finishFocus(C.FOCUS_MAX_MIN); return; }
+    const min = focusMinutes();
+    box.classList.toggle('running', !!f.startedAt);
+    // For half a minute after every 25 minutes the tile pulses: a classic pomodoro, without stopping.
+    box.classList.toggle('lap', min >= C.FOCUS_LAP_MIN && min % C.FOCUS_LAP_MIN < 0.5);
+    const s = Math.floor(min * 60);
+    $('#focus-time').textContent = s >= 3600
+      ? Math.floor(s / 3600) + 'h' + String(Math.floor(s / 60) % 60).padStart(2, '0')
+      : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    // The balls fill every 25 minutes, live; four of them (100 minutes) give an item.
+    const towards = (f.total + Math.floor(min)) % C.FOCUS_ITEM_MIN;
+    const balls = Math.floor(towards / C.FOCUS_LAP_MIN);
+    $('#focus-pips').innerHTML = [0, 1, 2, 3].map((i) => '<img src="sprites/items/ui-ball.png" alt=""' + (i < balls ? ' class="on"' : '') + '>').join('');
+    box.title = t('focusToNext', { n: C.FOCUS_ITEM_MIN - towards });
   }
-  function finishFocus() {
+  function finishFocus(minutes) {
     const f = state.focus;
-    f.endsAt = null;
-    f.done += 1;
+    const r = K.focusReward(minutes, f.total);
+    f.startedAt = null;
+    f.total += r.minutes;
     const p = pet();
-    if (p && !p.ko) { p.play = clamp(p.play + 20); gainXp(p, C.GOAL_XP.focus); }
-    notify({ title: t('focusTitle'), img: p ? monSprite(p) : null, name: t('focusName', { m: FOCUS_MIN }),
-      note: p && !p.ko ? t('focusNote', { who: label(p), pct: Math.round(C.GOAL_XP.focus * 100) }) : '' });
-    if (f.done % 4 === 0) giveItem(pickItem(), t('focusItemTitle'), t('focusItemWhy'));
+    if (p && !p.ko) { p.play = clamp(p.play + r.play); gainXp(p, r.xp); }
+    notify({ title: t('focusTitle'), img: p ? monSprite(p) : null, name: t('focusName', { m: r.minutes }),
+      note: p && !p.ko ? t('focusNote', { who: label(p), pct: Math.round(r.xp * 100), play: Math.round(r.play) }) : '' });
+    for (let i = 0; i < r.items; i++) giveItem(pickItem(), t('focusItemTitle'), t('focusItemWhy', { n: C.FOCUS_ITEM_MIN }));
     save();
     renderPet();
     renderSide();
@@ -1008,7 +1021,7 @@
   weather();
   setInterval(tickClock, 10 * 1000);
   setInterval(simulate, 30 * 1000);
-  setInterval(() => { if (state.focus.endsAt) renderFocus(); }, 1000);
+  setInterval(() => { if (state.focus.startedAt) renderFocus(); }, 1000);
   setInterval(pixelShift, 2 * 60 * 1000);
   setInterval(weather, 30 * 60 * 1000);
   // Debug handle for the browser console.

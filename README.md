@@ -89,8 +89,10 @@ guide for your exact model: unlocking the bootloader erases the phone.
   team member in the collection to make it your companion. The weather favours some types.
 - **Streak**: consecutive days with all the *every day* goals done. Every 3, 7 and 30 days you get a better
   encounter, and each day raises the shiny odds a little (shown next to the star).
-- **Focus**: a 25-minute timer. Each session gives experience and happiness; every 4 sessions you
-  find an item.
+- **Focus**: tap to start, tap again when you are done. Every minute gives 1.6% of a level and a
+  little happiness (25 minutes = 40% of a level), from 5 minutes up to 3 hours, when a forgotten
+  timer stops by itself. Every 25 minutes the tile pulses and a Poké Ball fills up; every 100
+  minutes, across sessions, you find an item.
 - **Bag**: items found along the way (Rare Candy, Revive, Exp Boost, Master Ball…) and type items
   that guarantee an encounter of that type.
 - **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours.

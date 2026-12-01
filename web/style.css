@@ -80,6 +80,8 @@ button { font: inherit; color: inherit; }
 #focus-pips img.on { opacity: 1; filter: none; }
 #focus-btn.running { border-color: var(--xp); }
 #focus-btn.running #focus-time { color: var(--xp); }
+#focus-btn.lap { animation: lap 1.2s ease-in-out infinite; }
+@keyframes lap { 50% { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 200, 66, .25); } }
 /* Narrow column (portrait): everything tighter so the 4 Poké Balls fit */
 .portrait .tile.wide { gap: 5px; padding: 5px 4px; }
 .portrait #focus-time { font-size: 13px; min-width: 0; }

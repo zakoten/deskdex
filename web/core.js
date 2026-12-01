@@ -13,7 +13,13 @@
     REST_TARGET_MIN: 8 * 60,              // 8 hours of sleep per rest day
     FIND_GOALS: 3,                        // goals needed to find a fainted companion
     WILD_EVERY: 3 * HOUR,                 // a "!" encounter shows up every 3 hours
-    FOCUS_MIN: 25,                        // focus timer length
+    // Focus (flowtime): the timer counts up until you stop it. Rewards grow with the minutes.
+    FOCUS_MIN_MIN: 5,                     // shorter sessions give nothing
+    FOCUS_MAX_MIN: 180,                   // a forgotten timer stops by itself after 3 hours
+    FOCUS_LAP_MIN: 25,                    // one Poké Ball and a short signal every 25 minutes
+    FOCUS_ITEM_MIN: 100,                  // an item every 100 minutes, counted across sessions
+    FOCUS_XP_PER_MIN: 0.016,              // 1.6% of the current level per minute (25 min = 40%)
+    FOCUS_PLAY_PER_MIN: 0.8,              // happiness per minute (25 min = +20)
     START_SPECIES: 1,
     // Automatic growth: every N hours (by rarity) the companion gets 100% of the current level's
     // experience; whatever it already had carries over to the next level.
@@ -24,7 +30,7 @@
     SHINY_STREAK_STEP: 0.1,               // +0.1% shiny odds per streak day…
     SHINY_STREAK_MAX: 2,                  // …up to +2%
     TYPE_SHINY_BONUS: 5,                  // type items: +5% on top of the current odds
-    GOAL_XP: { food: 0.3, play: 0.5, focus: 0.4 },   // share of the current level's experience
+    GOAL_XP: { food: 0.3, play: 0.5 },    // share of the current level's experience
     GROW_MIN: 30,                         // no automatic growth below 30% fullness or happiness
     GOAL_ENCOUNTER_CHANCE: 0.5,           // a goal gives an encounter half the time, an item otherwise
     KO_LEVEL_LOSS: 0.1,                   // fainting costs 10% of the levels (at least 1)
@@ -101,6 +107,15 @@
   const streakNow = (streak, today, yesterday) => (streak.lastDay === today || streak.lastDay === yesterday ? streak.count : 0);
   // Base odds plus 0.1% per streak day, capped at +2%.
   const shinyPct = (base, streakDays) => Number(base) + Math.min(C.SHINY_STREAK_MAX, streakDays * C.SHINY_STREAK_STEP);
+
+  // ---------- Focus ----------
+  // Rewards for a focus session of `minutes`, after `totalBefore` minutes already counted towards items.
+  function focusReward(minutes, totalBefore) {
+    const m = Math.min(C.FOCUS_MAX_MIN, Math.floor(Math.max(0, minutes)));
+    if (m < C.FOCUS_MIN_MIN) return { minutes: 0, xp: 0, play: 0, items: 0 };
+    const items = Math.floor((totalBefore + m) / C.FOCUS_ITEM_MIN) - Math.floor(totalBefore / C.FOCUS_ITEM_MIN);
+    return { minutes: m, xp: m * C.FOCUS_XP_PER_MIN, play: m * C.FOCUS_PLAY_PER_MIN, items };
+  }
 
   // ---------- Formatting ----------
   function fmtDur(ms) {
@@ -215,6 +230,6 @@
 
   return {
     C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
-    dayStr, restKey, streakNow, shinyPct, fmtDur, clamp, xpNeed, create,
+    dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, create,
   };
 });

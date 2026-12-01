@@ -94,8 +94,10 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   favorisce alcuni tipi.
 - **Serie**: i giorni di fila con tutti gli obiettivi *ogni giorno* completati. A 3, 7 e 30 giorni
   arriva un incontro migliore, e ogni giorno alza un po' la probabilità shiny (accanto alla stella).
-- **Focus**: un timer di 25 minuti. Ogni sessione dà esperienza e felicità; ogni 4 sessioni trovi
-  un oggetto.
+- **Focus**: tocca per iniziare e di nuovo quando hai finito. Ogni minuto dà l'1,6% di un livello
+  e un po' di felicità (25 minuti = 40% di un livello), da 5 minuti fino a 3 ore, quando un timer
+  dimenticato si ferma da solo. Ogni 25 minuti il riquadro pulsa e si riempie una Poké Ball; ogni
+  100 minuti, sommando le sessioni, trovi un oggetto.
 - **Zaino**: gli oggetti trovati per strada (Caramella Rara, Revitalizzante, Exp Boost, Master
   Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, probabilità shiny di base, orari
