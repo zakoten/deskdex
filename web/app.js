@@ -422,6 +422,7 @@
       $('#w-range').textContent = s.city + ' · ' + Math.round(j.daily.temperature_2m_min[0]) + '°/' + Math.round(j.daily.temperature_2m_max[0]) + '°';
       save();
     } catch (e) {
+      console.warn('weather: ' + e);
       $('#w-desc').textContent = t('wxUnavailable');
       $('#w-range').textContent = s.city;
     }
