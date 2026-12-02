@@ -200,8 +200,8 @@ Clona https://github.com/zakoten/deskdex e installa DeskDex seguendo il suo READ
 3. Controlla con `adb devices` che ci sia un solo telefono collegato e autorizzato, poi lancia
    tools/device_setup.py. Chiedimi prima se voglio --landscape. Non usare --no-lock né --debloat
    se non te lo chiedo io.
-4. Chiedimi quale città usare per il meteo e quale lingua preferisco, e dimmi dove cambiarle
-   nelle impostazioni dell'app.
+4. Alla fine ricordami che al primo avvio l'app chiede la città del meteo (basta toccare il
+   riquadro del meteo) e che la lingua si cambia nelle impostazioni.
 Non pubblicare né caricare da nessuna parte l'APK o la cartella web/sprites/: contengono le grafiche del gioco.
 ```
 
