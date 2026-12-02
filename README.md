@@ -11,10 +11,7 @@ downloads them to your own computer from the public sources listed below.
 
 ![DeskDex in landscape](docs/main.png)
 
-<p>
-  <img src="docs/portrait.png" alt="DeskDex in portrait" width="32%">
-  <img src="docs/collection.png" alt="The collection" width="66%">
-</p>
+![DeskDex in portrait, the collection and the bag](docs/views.png)
 
 *In these screenshots every sprite is shown as a black silhouette; on your phone they are in full colour.*
 

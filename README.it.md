@@ -13,10 +13,7 @@ fonti pubbliche indicate più sotto.
 
 ![DeskDex in orizzontale](docs/main.png)
 
-<p>
-  <img src="docs/portrait.png" alt="DeskDex in verticale" width="32%">
-  <img src="docs/collection.png" alt="La collezione" width="66%">
-</p>
+![DeskDex in verticale, la collezione e la borsa](docs/views.png)
 
 *In queste schermate ogni sprite è una silhouette nera; sul telefono sono a colori.*
 
