@@ -193,6 +193,8 @@ Clone https://github.com/zakoten/deskdex and set up DeskDex for me by following 
 3. Check with `adb devices` that exactly one phone is connected and authorised, then run
    tools/device_setup.py. Ask me first whether I want --landscape. Do not use --no-lock or
    --debloat unless I ask for them.
+4. At the end, tell me to keep `deskdex-debug.keystore` (without it, later updates mean uninstalling
+   the app and losing my data) and explain how to set DeskDex as the Home app or pin it.
 Do not publish or upload the APK or the web/sprites/ folder anywhere: they contain the game's graphics.
 ```
 

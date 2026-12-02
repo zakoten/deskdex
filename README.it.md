@@ -200,6 +200,8 @@ Clona https://github.com/zakoten/deskdex e installa DeskDex seguendo il suo READ
 3. Controlla con `adb devices` che ci sia un solo telefono collegato e autorizzato, poi lancia
    tools/device_setup.py. Chiedimi prima se voglio --landscape. Non usare --no-lock né --debloat
    se non te lo chiedo io.
+4. Alla fine dimmi di conservare `deskdex-debug.keystore` (senza, per aggiornare dovrei disinstallare
+   l'app e perdere i dati) e spiegami come impostare DeskDex come app Home o come fissarla.
 Non pubblicare né caricare da nessuna parte l'APK o la cartella web/sprites/: contengono le grafiche del gioco.
 ```
 
