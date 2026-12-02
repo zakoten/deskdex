@@ -193,8 +193,6 @@ Clone https://github.com/zakoten/deskdex and set up DeskDex for me by following 
 3. Check with `adb devices` that exactly one phone is connected and authorised, then run
    tools/device_setup.py. Ask me first whether I want --landscape. Do not use --no-lock or
    --debloat unless I ask for them.
-4. When it is done, remind me that the app asks for the weather city on first start (tap the
-   weather card) and that the language is in the settings.
 Do not publish or upload the APK or the web/sprites/ folder anywhere: they contain the game's graphics.
 ```
 
