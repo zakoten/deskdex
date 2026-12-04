@@ -407,7 +407,10 @@
     const g = j.results[0];
     return { city: g.name, lat: g.latitude, lon: g.longitude };
   }
+  // After a failure (for example right after a reboot, before the network is up) it retries in a minute.
+  let wxRetry = null;
   async function weather() {
+    clearTimeout(wxRetry);
     const s = state.settings;
     if (s.lat == null) {
       state.wx = null;
@@ -431,6 +434,7 @@
       console.warn('weather: ' + e);
       $('#w-desc').textContent = t('wxUnavailable');
       $('#w-range').textContent = s.city;
+      wxRetry = setTimeout(weather, 60 * 1000);
     }
     renderSide();
   }
@@ -958,6 +962,9 @@
     $('#set-odds').value = s.shinyPct;
     $('#set-night-from').value = s.nightFrom;
     $('#set-night-to').value = s.nightTo;
+    const android = window.DeskDexAndroid && window.DeskDexAndroid.getOrientation;
+    $('#set-orient-row').classList.toggle('hidden', !android);
+    if (android) $('#set-orient').value = window.DeskDexAndroid.getOrientation();
     $('#set-msg').textContent = '';
     $('#settings').classList.remove('hidden');
   });
@@ -969,6 +976,8 @@
     s.nightFrom = Math.min(23, Math.max(0, parseInt($('#set-night-from').value, 10) || 0));
     s.nightTo = Math.min(23, Math.max(0, parseInt($('#set-night-to').value, 10) || 0));
     if ($('#set-lang').value !== lang) { s.lang = lang = $('#set-lang').value; applyLang(); }
+    // The Android app keeps the orientation itself, so it applies before the page loads.
+    if (window.DeskDexAndroid && window.DeskDexAndroid.setOrientation) window.DeskDexAndroid.setOrientation($('#set-orient').value);
     const city = $('#set-city').value.trim();
     if (city && city !== s.city) {
       $('#set-msg').textContent = t('searching');

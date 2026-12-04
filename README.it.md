@@ -60,7 +60,7 @@ I dati restano nel `localStorage` del browser.
 
    | opzione | cosa fa |
    | --- | --- |
-   | `--landscape` | blocca la rotazione in orizzontale |
+   | `--landscape` | blocca in orizzontale tutto il telefono (alcune ROM lo annullano al riavvio: l'opzione *Schermo* dell'app invece resta) |
    | `--no-lock` | toglie il blocco schermo (solo se non c'è un PIN) |
    | `--debloat FILE` | disinstalla per l'utente principale le app elencate nel file (restano nel sistema); reversibile con `--restore` |
    | `--restore PACCHETTO…` | rimette le app tolte con `--debloat` |
@@ -98,7 +98,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 - **Zaino**: gli oggetti trovati per strada (Caramella Rara, Revitalizzante, Exp Boost, Master
   Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, probabilità shiny di base, orari
-  dello schermo notturno.
+  dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
+  o verticale), che resta anche dopo un riavvio.
 
 ## Schermi
 

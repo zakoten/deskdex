@@ -2,6 +2,8 @@ package app.deskdex;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,10 +23,14 @@ import android.webkit.WebViewClient;
 /** Full screen, without system bars, showing the dashboard from the assets. */
 public class MainActivity extends Activity {
     private WebView web;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The orientation is kept by the app, so it survives reboots whatever the system rotation setting.
+        prefs = getSharedPreferences("deskdex", MODE_PRIVATE);
+        applyOrientation(prefs.getString("orientation", "auto"));
         // Always-on dashboard: the screen never turns off while the app is in front.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
@@ -43,6 +49,12 @@ public class MainActivity extends Activity {
         setContentView(web);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    private void applyOrientation(String o) {
+        setRequestedOrientation("landscape".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            : "portrait".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            : ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
     }
 
     @Override
@@ -105,8 +117,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Called by the page: minimum brightness at night, the system brightness by day. */
+    /** Called by the page. */
     private class Bridge {
+        /** Minimum brightness at night, the system brightness by day. */
         @JavascriptInterface
         public void setNight(final boolean night) {
             runOnUiThread(() -> {
@@ -114,6 +127,20 @@ public class MainActivity extends Activity {
                 lp.screenBrightness = night ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                 getWindow().setAttributes(lp);
             });
+        }
+
+        /** Screen orientation: "auto" (follows the system), "landscape" or "portrait". */
+        @JavascriptInterface
+        public String getOrientation() {
+            return prefs.getString("orientation", "auto");
+        }
+
+        @JavascriptInterface
+        public void setOrientation(String o) {
+            if (!"landscape".equals(o) && !"portrait".equals(o)) o = "auto";
+            final String v = o;
+            prefs.edit().putString("orientation", v).apply();
+            runOnUiThread(() -> applyOrientation(v));
         }
     }
 

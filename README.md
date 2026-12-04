@@ -57,7 +57,7 @@ Data stays in that browser's `localStorage`.
 
    | option | what it does |
    | --- | --- |
-   | `--landscape` | locks rotation to landscape |
+   | `--landscape` | locks the whole phone to landscape (some ROMs undo it on reboot: the app's own *Screen* setting always holds) |
    | `--no-lock` | removes the lock screen (only if there is no PIN) |
    | `--debloat FILE` | uninstalls for the main user the apps listed in the file (they stay on the system); undo with `--restore` |
    | `--restore PACKAGE…` | brings back apps removed with `--debloat` |
@@ -92,7 +92,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
   minutes, across sessions, you find an item.
 - **Bag**: items found along the way (Rare Candy, Revive, Exp Boost, Master Ball…) and type items
   that guarantee an encounter of that type.
-- **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours.
+- **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours and,
+  in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 
 ## Screens
 

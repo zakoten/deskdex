@@ -152,6 +152,8 @@
       <label><span data-i18n="setCity">City for the weather</span> <input id="set-city" placeholder="e.g. London" data-i18n-ph="setCityPh"></label>
       <label><span data-i18n="setOdds">Base shiny odds per encounter:</span> <input id="set-odds" type="number" min="0" max="100" step="0.1"> %</label>
       <label><span data-i18n="setNightFrom">Night screen from</span> <input id="set-night-from" type="number" min="0" max="23"> <span data-i18n="setNightTo">to</span> <input id="set-night-to" type="number" min="0" max="23"></label>
+      <!-- Only in the Android app: the page cannot turn the screen by itself in a browser. -->
+      <label id="set-orient-row" class="hidden"><span data-i18n="setOrient">Screen</span> <select id="set-orient"><option value="auto" data-i18n="orientAuto">Automatic</option><option value="landscape" data-i18n="orientLand">Landscape</option><option value="portrait" data-i18n="orientPort">Portrait</option></select></label>
       <div id="set-msg" class="muted"></div>
       <div class="row"><button type="submit" class="btn" data-i18n="save">Save</button></div>
     </form>

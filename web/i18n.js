@@ -40,6 +40,7 @@ window.I18N = {
     close: 'Chiudi', dexTitle: 'COLLEZIONE', team: 'Squadra', seen: 'Visti', settingsTitle: 'IMPOSTAZIONI',
     setLang: 'Lingua', setCity: 'Città per il meteo', setCityPh: 'es. Milano', setOdds: 'Probabilità shiny base per incontro:',
     setNightFrom: 'Schermo notte dalle', setNightTo: 'alle', save: 'Salva',
+    setOrient: 'Schermo', orientAuto: 'Automatico', orientLand: 'Orizzontale', orientPort: 'Verticale',
 
     // Cards and panels
     encounterTitle: 'INCONTRO!', goalTitle: 'OBIETTIVO RAGGIUNTO!', itemFound: 'Oggetto trovato',
@@ -126,6 +127,7 @@ window.I18N = {
     close: 'Close', dexTitle: 'COLLECTION', team: 'Team', seen: 'Seen', settingsTitle: 'SETTINGS',
     setLang: 'Language', setCity: 'City for the weather', setCityPh: 'e.g. London', setOdds: 'Base shiny odds per encounter:',
     setNightFrom: 'Night screen from', setNightTo: 'to', save: 'Save',
+    setOrient: 'Screen', orientAuto: 'Automatic', orientLand: 'Landscape', orientPort: 'Portrait',
 
     encounterTitle: 'ENCOUNTER!', goalTitle: 'GOAL COMPLETE!', itemFound: 'Item found',
     wakeTitle: 'GOOD MORNING!', wakeNote: 'Slept at least 8 hours: +100% experience (Lv. {a} → {b}).',

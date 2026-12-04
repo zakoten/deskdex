@@ -2,7 +2,8 @@
 
 Usage:
   python tools/device_setup.py                      install DeskDex.apk and change the display settings below
-  python tools/device_setup.py --landscape          also lock rotation to landscape
+  python tools/device_setup.py --landscape          also lock the phone's rotation to landscape (some ROMs undo it
+                                                    on reboot: DeskDex's own Settings > Screen always holds)
   python tools/device_setup.py --no-lock            remove the lock screen (only if there is no PIN)
   python tools/device_setup.py --debloat device/eos-debloat.txt
                                                     uninstall for user 0 (the main user) the apps listed in the file;
@@ -86,7 +87,10 @@ def main():
     if a.landscape:
         adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
         adb("shell", "settings", "put", "system", "user_rotation", "1")
-        adb("shell", "cmd", "window", "fixed-to-user-rotation", "enabled", check=False)
+        # Older versions forced every app to the user rotation; that would override DeskDex's own setting.
+        adb("shell", "cmd", "window", "fixed-to-user-rotation", "default", check=False)
+        print("Rotation locked to landscape. To keep DeskDex in landscape even after a reboot, "
+              "choose Settings > Screen > Landscape in the app.")
     if a.no_lock:
         print("Lock screen:", adb("shell", "locksettings", "set-disabled", "true", check=False) or "disabled")
 
