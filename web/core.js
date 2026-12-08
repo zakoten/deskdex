@@ -125,6 +125,15 @@
   const clamp = (v) => Math.max(0, Math.min(100, v));
   const xpNeed = (lv) => 15 + 5 * lv;
 
+  // Counts rewards by key, so a batch of identical items shows as one row "name x total".
+  // `make` builds the entry the first time a key is seen; later calls only add to `n`.
+  function addTally(map, key, make, n) {
+    let e = map.get(key);
+    if (!e) { e = Object.assign({ n: 0 }, make()); map.set(key, e); }
+    e.n += n == null ? 1 : n;
+    return e;
+  }
+
   // Rules that need the species data (window.DEX) and a random source.
   function create(dex, random) {
     random = random || Math.random;
@@ -230,6 +239,6 @@
 
   return {
     C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
-    dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, create,
+    dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

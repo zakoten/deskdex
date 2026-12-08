@@ -96,7 +96,10 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   dimenticato si ferma da solo. Ogni 25 minuti il riquadro pulsa e si riempie una Poké Ball; ogni
   100 minuti, sommando le sessioni, trovi un oggetto.
 - **Zaino**: gli oggetti trovati per strada (Caramella Rara, Revitalizzante, Exp Boost, Master
-  Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo.
+  Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo. Se ne hai più copie scegli
+  quante usarne in una volta (tutte le Caramelle Rare insieme, per dire). Quello che ti dà una sola
+  azione, i livelli guadagnati e ogni oggetto con il suo totale ("Caramella Rara x5"), arriva in
+  un'unica scheda invece di una per copia.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, probabilità shiny di base, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.

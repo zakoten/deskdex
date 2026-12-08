@@ -98,6 +98,20 @@ test('focus rewards grow with the minutes', () => {
   assert.equal(K.focusReward(600, 0).minutes, 180);       // capped at 3 hours
 });
 
+test('rewards are counted by key', () => {
+  const map = new Map();
+  let built = 0;
+  const make = () => { built++; return { name: 'Rare Candy' }; };
+  K.addTally(map, 'item:candy', make);
+  K.addTally(map, 'item:candy', make, 4);
+  K.addTally(map, 'type:10', () => ({ name: 'Charcoal' }));
+  assert.equal(built, 1);                                 // the entry is built only once per key
+  assert.equal(map.get('item:candy').n, 5);
+  assert.equal(map.get('item:candy').name, 'Rare Candy');
+  assert.equal(map.get('type:10').n, 1);
+  assert.equal(map.size, 2);
+});
+
 test('formatting and levels', () => {
   assert.equal(K.fmtDur(45 * 60000), '45m');
   assert.equal(K.fmtDur(125 * 60000), '2h 05m');

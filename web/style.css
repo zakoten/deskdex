@@ -106,6 +106,12 @@ button { font: inherit; color: inherit; }
 .item .qty { color: var(--accent); font-family: "PressStart", monospace; font-size: 10px; margin-left: 6px; }
 .item p { grid-column: 2; margin: 0; font-size: 11px; color: var(--muted); }
 .item .btn { grid-row: 1 / span 2; grid-column: 3; }
+/* Quantity picker under an item: - n + All / Use n / cancel. */
+.item .pick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 6px; }
+.item .pick .btn { grid-row: auto; grid-column: auto; white-space: nowrap; }
+.item .pick .btn:disabled { opacity: .35; }
+.item .pick .num { min-width: 34px; text-align: center; font-size: 13px; color: var(--accent); }
+.item .pick .step { min-width: 38px; }
 #reward.is-item #reward-img { width: 96px; height: 96px; }
 .tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .tab { background: none; border: 0; border-radius: 7px; padding: 5px 12px; font-size: 12px; color: var(--muted); }
@@ -231,6 +237,12 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 @keyframes pop { 0% { transform: scale(0); filter: brightness(10); } 60% { filter: brightness(3); } 100% { transform: scale(1); filter: none; } }
 @keyframes evolve { 0% { filter: brightness(10); transform: scale(.7); } 25% { filter: brightness(10); transform: scale(1.1); } 50% { filter: brightness(10); transform: scale(.8); } 100% { filter: none; transform: scale(1); } }
 #reward-name { font-size: 13px; margin-top: 6px; }
+/* Card with several rewards: one row per item, "name xN". */
+#reward-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 18px; width: 340px; max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; margin: 10px auto 0; text-align: left; }
+.rrow { display: flex; align-items: center; gap: 8px; }
+.rrow img { width: 40px; height: 40px; flex: none; object-fit: cover; object-position: 50% 0; }
+.rrow span { flex: 1; min-width: 0; font-size: 12px; }
+.rrow b { color: var(--accent); font-family: "PressStart", monospace; font-size: 11px; }
 #reward.shiny #reward-name { color: var(--shiny); }
 
 .panel { width: calc(100% - 32px); height: calc(100% - 24px); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; }

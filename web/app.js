@@ -164,8 +164,20 @@
       if (c.swapTo) setTimeout(() => { if (showing === c) { img.src = c.swapTo; playFrames(img); } }, 1200);
       else setTimeout(() => { if (showing === c) playFrames(img); }, 700);
     }
-    $('#reward-name').textContent = c.name;
+    $('#reward-name').textContent = c.name || '';
     $('#reward-note').textContent = c.note || '';
+    const list = $('#reward-list');
+    list.classList.toggle('hidden', !c.list);
+    list.replaceChildren();
+    for (const r of c.list || []) {
+      const row = document.createElement('div');
+      row.className = 'rrow';
+      row.innerHTML = '<img alt=""><span></span><b></b>';
+      row.querySelector('img').src = r.img;
+      row.querySelector('span').textContent = r.name;
+      row.querySelector('b').textContent = '×' + r.n;
+      list.appendChild(row);
+    }
     $('#reward-avatar').classList.toggle('hidden', !c.offer);
   }
   $('#reward-ok').addEventListener('click', nextCard);
@@ -178,6 +190,45 @@
     if (showing) { nextCard(); return; }
     document.querySelectorAll('.overlay:not(.hidden)').forEach((o) => o.classList.add('hidden'));
   };
+
+  // ---------- Reward batching ----------
+  // Everything one action gives (a goal, a bag item, a long sleep, a focus session...) is gathered while
+  // it runs and shown at its end: one card for the levels gained, one list "name x total" for the items.
+  // A single item still gets its own detailed card.
+  const pending = { items: new Map(), dupCandy: 0, lv: null };
+  let flushQueued = false;
+  let quietLevels = 0;   // above 0 the caller shows the levels itself (the wake-up card)
+  function queueFlush() {
+    if (flushQueued) return;
+    flushQueued = true;
+    queueMicrotask(flushRewards);
+  }
+  function addReward(key, make, n) { K.addTally(pending.items, key, make, n); queueFlush(); }
+  function flushRewards() {
+    flushQueued = false;
+    const { items, dupCandy, lv } = pending;
+    pending.items = new Map();
+    pending.dupCandy = 0;
+    pending.lv = null;
+    if (lv) {
+      const total = lv.to - lv.from;
+      // A single level on its own stays quiet unless an item caused it; an evolution has its own card.
+      if ((lv.reasons.size || total > 1) && !(lv.evolved && total === 1)) {
+        const why = [...lv.reasons].map(([r, n]) => (n > 1 ? r + ' ×' + n : r));
+        if (lv.boosted) why.push(itemName('boost') + ' ×2');
+        notify({ title: total === 1 ? t('levelTitle', { lv: lv.to }) : t('levelsTitle', { a: lv.from, b: lv.to }),
+          img: monSprite(lv.p), cls: lv.p.shiny ? 'shiny' : '', name: label(lv.p), note: t('levelsNote', total, why.join(' · ')) });
+      }
+    }
+    const first = items.size === 1 ? items.values().next().value : null;
+    if (first && first.n === 1) { notify(first.card); return; }
+    // Duplicates turn into Rare Candies: those join the candy row.
+    if (dupCandy) K.addTally(items, 'item:candy', () => ({ img: itemIcon('candy'), name: itemName('candy') }), dupCandy);
+    if (items.size) {
+      notify({ title: t('rewardsTitle'), cls: 'is-item', note: t('rewardsNote'),
+        list: [...items.values()].map((e) => ({ img: e.img, name: e.name, n: e.n })) });
+    }
+  }
 
   // ---------- Clock ----------
   let lastDay = today();
@@ -255,7 +306,8 @@
       // 8 hours of sleep are worth a whole level (100% of its experience), on top of automatic growth.
       p.health = clamp(p.health + 10);
       const lvBefore = p.lv;
-      gainXp(p, 1);
+      quietLevels++;
+      try { gainXp(p, 1); } finally { quietLevels--; }
       notify({ title: t('wakeTitle'), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p),
         note: t('wakeNote', { a: lvBefore, b: p.lv }) });
       // Perfect day: every daily goal of that day + 8 hours of sleep.
@@ -319,6 +371,7 @@
   // Every level gained (experience, sleep, Rare Candy) counts double while Exp Boost is active.
   function levelUp(p, reason, auto) {
     const gain = boostActive() ? 2 : 1;
+    const from = p.lv;
     // For every level reached and every type of the species: a chance equal to the level
     // (6% at 6, 50% at 50, certain from 100) of getting that type's encounter item.
     // On automatic growth levels the chance is a quarter (12.5% at 50).
@@ -331,13 +384,17 @@
         }
       }
     }
-    if (gain > 1) reason = (reason ? reason + ' · ' : '') + itemName('boost') + ' ×2';
     const flash = $('#pet-level');
     flash.style.color = 'var(--accent)';
     setTimeout(() => { flash.style.color = ''; }, 3000);
-    if (!checkEvolution(p) && reason) {
-      notify({ title: t('levelTitle', { lv: p.lv }), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p), note: t('levelNote', reason, gain) });
-    }
+    const evolved = checkEvolution(p);
+    if (quietLevels) return;
+    const l = pending.lv || (pending.lv = { p, from, to: p.lv, reasons: new Map(), boosted: false, evolved: false });
+    l.to = p.lv;
+    if (gain > 1) l.boosted = true;
+    if (evolved) l.evolved = true;
+    if (reason) l.reasons.set(reason, (l.reasons.get(reason) || 0) + 1);
+    queueFlush();
   }
 
   // ---------- Evolutions ----------
@@ -572,9 +629,13 @@
       state.bag.candy += 1;
       if (found) markSeen(found.id, found.shiny, found.form);
       const who = found ? (found.shiny ? '★ ' : '') + name(found.id, found.form) : t('thisMon');
-      notify({ title, img: found ? monSprite(found) : itemIcon('candy'), cls: found && found.shiny ? 'shiny' : '',
+      const img = found ? monSprite(found) : itemIcon('candy');
+      const card = { title, img, cls: found && found.shiny ? 'shiny' : '',
         name: who + (found ? ' #' + pad3(found.id) : ''),
-        note: t('dupNote', who, used.join(' + ')) });
+        note: t('dupNote', who, used.join(' + ')) };
+      addReward('dup:' + (found ? found.id + ':' + (found.form || '') + ':' + (found.shiny ? 1 : 0) : 'none'),
+        () => ({ img, name: t('dupRow', { who }), card }));
+      pending.dupCandy += 1;
       return;
     }
     const p = newPet(found.id, found.shiny, found.form);
@@ -598,14 +659,16 @@
   // they come from evolutions, 7-day streaks and level-ups.
   function giveTypeItem(ty, title, why) {
     state.tbag[ty] += 1;
-    notify({ title, img: typeIcon(ty), cls: 'is-item', name: typeItem(ty),
-      note: (why ? why + ' · ' : '') + t('typeItemNote', { type: TYPES(ty), bonus: C.TYPE_SHINY_BONUS }) });
+    addReward('type:' + ty, () => ({ img: typeIcon(ty), name: typeItem(ty),
+      card: { title, img: typeIcon(ty), cls: 'is-item', name: typeItem(ty),
+        note: (why ? why + ' · ' : '') + t('typeItemNote', { type: TYPES(ty), bonus: C.TYPE_SHINY_BONUS }) } }));
   }
-  function useTypeItem(ty) {
+  function useTypeItem(ty, n) {
     if (state.tbag[ty] <= 0) return;
+    n = Math.max(1, Math.min(n || 1, state.tbag[ty]));
     $('#bag').classList.add('hidden');
-    state.tbag[ty] -= 1;
-    encounter(typeItem(ty).toUpperCase() + '!', { type: ty, shinyPct: typeShinyPct() });
+    state.tbag[ty] -= n;
+    for (let i = 0; i < n; i++) encounter(typeItem(ty).toUpperCase() + '!', { type: ty, shinyPct: typeShinyPct() });
     save();
     renderPet();
     renderSide();
@@ -636,7 +699,8 @@
   // ---------- Bag ----------
   function giveItem(k, title, why) {
     state.bag[k] += 1;
-    notify({ title, img: itemIcon(k), cls: 'is-item', name: itemName(k), note: (why ? why + ' · ' : '') + itemDesc(k) + ' ' + t('inBag') });
+    addReward('item:' + k, () => ({ img: itemIcon(k), name: itemName(k),
+      card: { title, img: itemIcon(k), cls: 'is-item', name: itemName(k), note: (why ? why + ' · ' : '') + itemDesc(k) + ' ' + t('inBag') } }));
   }
 
   // One gift a day, from 8:00 (if the phone was off it arrives as soon as it is back on).
@@ -671,7 +735,45 @@
   let bagTab = 'tools';
   document.querySelectorAll('#bag .tab').forEach((b) => b.addEventListener('click', () => { bagTab = b.dataset.tab; renderBag(); }));
 
-  function bagRow(icon, title, qty, desc, disabled, onUse) {
+  // Items that can be used several at a time (not the Revitalizer, the Lure, the Charm or the Everstone,
+  // which each work on one thing).
+  const MULTI_USE = new Set(['candy', 'boost', 'leftovers', 'whistle', 'master']);
+
+  // "- n +  All  Use n  x": lets you pick how many copies to use at once.
+  function quantityPicker(max, onUse, onCancel) {
+    let n = 1;
+    const box = document.createElement('div');
+    box.className = 'pick';
+    const add = (cls, text, aria, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn small ' + cls;
+      b.textContent = text;
+      if (aria) b.setAttribute('aria-label', aria);
+      b.addEventListener('click', fn);
+      box.appendChild(b);
+      return b;
+    };
+    const less = add('ghost step', '−', t('qtyLess'), () => set(n - 1));
+    const num = document.createElement('span');
+    num.className = 'pixel num';
+    box.appendChild(num);
+    const more = add('ghost step', '+', t('qtyMore'), () => set(n + 1));
+    add('ghost', t('useMax'), '', () => set(max));
+    const go = add('', '', '', () => onUse(n));
+    add('ghost', '✕', t('cancel'), onCancel);
+    function set(v) {
+      n = Math.max(1, Math.min(max, v));
+      num.textContent = n;
+      go.textContent = t('useN', { n });
+      less.disabled = n <= 1;
+      more.disabled = n >= max;
+    }
+    set(1);
+    return box;
+  }
+
+  // onUse(n) gets the quantity; with `multi` and more than one copy the button opens the picker first.
+  function bagRow(icon, title, qty, desc, disabled, onUse, multi) {
     const el = document.createElement('div');
     el.className = 'item' + (qty ? '' : ' empty');
     el.innerHTML = '<img alt=""><b></b><button class="btn small"></button><p></p>';
@@ -687,7 +789,12 @@
     btn.textContent = t('use');
     btn.disabled = disabled;
     if (disabled) btn.classList.add('ghost');
-    btn.addEventListener('click', onUse);
+    btn.addEventListener('click', () => {
+      if (!(multi && qty > 1)) { onUse(1); return; }
+      const box = quantityPicker(qty, onUse, () => { box.remove(); btn.classList.remove('hidden'); });
+      btn.classList.add('hidden');
+      el.appendChild(box);
+    });
     return el;
   }
 
@@ -703,7 +810,7 @@
     for (const k of Object.keys(C.ITEM_WEIGHTS)) {
       const why = itemUsable(k);
       list.appendChild(bagRow(itemIcon(k), itemName(k), state.bag[k], itemDesc(k) + (why && state.bag[k] ? ' (' + why + ')' : ''),
-        !!why, () => useItem(k)));
+        !!why, (n) => useItem(k, n), MULTI_USE.has(k)));
     }
   }
 
@@ -715,31 +822,32 @@
     const order = C.TYPE_IDS.slice().sort((a, b) => (state.tbag[b] > 0) - (state.tbag[a] > 0) || a - b);
     for (const ty of order) {
       const n = state.tbag[ty];
-      list.appendChild(bagRow(typeIcon(ty), typeItem(ty), n, t('typeItemDesc', { type: TYPES(ty) }), !n, () => useTypeItem(ty)));
+      list.appendChild(bagRow(typeIcon(ty), typeItem(ty), n, t('typeItemDesc', { type: TYPES(ty) }), !n, (q) => useTypeItem(ty, q), true));
     }
   }
 
-  function useItem(k) {
+  function useItem(k, n) {
     if (itemUsable(k)) return;
     const p = pet();
     if (k === 'stone') { chooseBranch(p); return; }
-    state.bag[k] -= 1;
+    n = MULTI_USE.has(k) ? Math.max(1, Math.min(n || 1, state.bag[k])) : 1;
+    state.bag[k] -= n;
     $('#bag').classList.add('hidden');
-    if (k === 'candy') levelUp(p, itemName('candy'));
+    if (k === 'candy') for (let i = 0; i < n; i++) levelUp(p, itemName('candy'));
     else if (k === 'medicine') {
       if (p.ko) revive(p, 80, t('reviveMedicine'));
       else { p.health = 100; p.food = Math.max(p.food, 80); }
     } else if (k === 'lure') state.next.minRarity = 1;
     else if (k === 'charm') state.next.shinyMult = 5;
-    else if (k === 'whistle') for (let i = 1; i <= 5; i++) encounter(t('ultraTitle', { i }));
-    else if (k === 'master') encounter(t('masterTitle'), { minRarity: 3, onlyNew: true });
+    else if (k === 'whistle') for (let i = 1; i <= 5 * n; i++) encounter(t('ultraTitle', { i, n: 5 * n }));
+    else if (k === 'master') for (let i = 0; i < n; i++) encounter(t('masterTitle'), { minRarity: 3, onlyNew: true });
     else if (k === 'leftovers') {
-      state.leftoversUntil = Math.max(Date.now(), state.leftoversUntil) + C.LEFTOVERS_MS;
+      state.leftoversUntil = Math.max(Date.now(), state.leftoversUntil) + n * C.LEFTOVERS_MS;
       notify({ title: t('leftTitle'), img: itemIcon('leftovers'), cls: 'is-item', name: t('leftName'),
         note: t('leftNote', { d: fmtDur(state.leftoversUntil - Date.now()) }) });
     } else if (k === 'boost') {
       // If it is already active, another 24 hours are added.
-      state.boostUntil = Math.max(Date.now(), state.boostUntil) + C.BOOST_MS;
+      state.boostUntil = Math.max(Date.now(), state.boostUntil) + n * C.BOOST_MS;
       notify({ title: t('boostTitle'), img: itemIcon('boost'), cls: 'is-item', name: t('boostName'),
         note: t('boostNote', { d: fmtDur(state.boostUntil - Date.now()) }) });
     }
