@@ -40,9 +40,12 @@
 
   // ---------- State ----------
   function uid() { return Math.random().toString(36).slice(2, 10); }
-  const today = () => K.dayStr(Date.now());
+  // After a flat battery the phone can boot with an old date until the network corrects it. Time never goes
+  // back for the game: days, streak and simulation wait at the last moment seen instead of running on the wrong date.
+  const clockNow = () => Math.max(Date.now(), (state && state.lastTick) || 0);
+  const today = () => K.dayStr(clockNow());
   // Calendar arithmetic, not "now minus 24 hours": days are 23 or 25 hours long when the clocks change.
-  const yesterday = () => { const d = new Date(); return K.dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime()); };
+  const yesterday = () => { const d = new Date(clockNow()); return K.dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime()); };
   function newPet(id, shiny, form) {
     const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, health: 100, ko: false, find: 0 };
     if (form) p.form = form;
@@ -257,8 +260,8 @@
 
   // ---------- Companion simulation ----------
   function simulate() {
-    const now = Date.now();
-    // Clamped at 0: if the clock moves backwards the simulation waits instead of running in reverse.
+    const now = clockNow();
+    // If the clock is behind the last moment seen, now equals lastTick: the simulation waits instead of running in reverse.
     const dtH = Math.max(0, Math.min((now - state.lastTick) / HOUR, 24 * 14));
     state.lastTick = now;
     const sleeping = !!state.sleep.since;
@@ -721,7 +724,7 @@
   // One gift a day, from 8:00 (if the phone was off it arrives as soon as it is back on).
   // On a first install after 8:00 the gifts start the next morning.
   function morningGift() {
-    const d = new Date();
+    const d = new Date(clockNow());
     if (d.getHours() < C.GIFT_HOUR || state.giftDay === today()) return;
     if (!state.giftDay) { state.giftDay = today(); return; }
     state.giftDay = today();
