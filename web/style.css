@@ -243,6 +243,9 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .rrow img { width: 40px; height: 40px; flex: none; object-fit: cover; object-position: 50% 0; }
 .rrow span { flex: 1; min-width: 0; font-size: 12px; }
 .rrow b { color: var(--accent); font-family: "PressStart", monospace; font-size: 11px; }
+button.rrow { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px 8px; color: inherit; font: inherit; text-align: left; }
+button.rrow.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245,200,66,.25); }
+button.rrow b { font-size: 9px; }
 #reward.shiny #reward-name { color: var(--shiny); }
 
 .panel { width: calc(100% - 32px); height: calc(100% - 24px); background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; }

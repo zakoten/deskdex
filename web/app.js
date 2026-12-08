@@ -170,12 +170,20 @@
     list.classList.toggle('hidden', !c.list);
     list.replaceChildren();
     for (const r of c.list || []) {
-      const row = document.createElement('div');
-      row.className = 'rrow';
+      // A new Pokémon you can still make your companion is a button; tapping it picks it.
+      const row = document.createElement(r.offer ? 'button' : 'div');
+      row.className = 'rrow' + (r.offer ? ' mon' : '');
       row.innerHTML = '<img alt=""><span></span><b></b>';
       row.querySelector('img').src = r.img;
       row.querySelector('span').textContent = r.name;
-      row.querySelector('b').textContent = '×' + r.n;
+      row.querySelector('b').textContent = r.tag || '×' + r.n;
+      if (r.offer) {
+        row.addEventListener('click', () => {
+          if (!setCompanion(r.offer)) return;
+          list.querySelectorAll('.mon.chosen').forEach((x) => x.classList.remove('chosen'));
+          row.classList.add('chosen');
+        });
+      }
       list.appendChild(row);
     }
     $('#reward-avatar').classList.toggle('hidden', !c.offer);
@@ -225,8 +233,14 @@
     // Duplicates turn into Rare Candies: those join the candy row.
     if (dupCandy) K.addTally(items, 'item:candy', () => ({ img: itemIcon('candy'), name: itemName('candy') }), dupCandy);
     if (items.size) {
-      notify({ title: t('rewardsTitle'), cls: 'is-item', note: t('rewardsNote'),
-        list: [...items.values()].map((e) => ({ img: e.img, name: e.name, n: e.n })) });
+      // New Pokémon first, then duplicates, then items.
+      const rank = (k) => (k.startsWith('new:') ? 0 : k.startsWith('dup:') ? 1 : 2);
+      const rows = [...items].sort((a, b) => rank(a[0]) - rank(b[0]))
+        .map(([k, e]) => ({ img: e.img, name: e.name, n: e.n, tag: e.tag, offer: e.offer, mon: rank(k) < 2 }));
+      const hasNew = rows.some((r) => r.tag);
+      const note = [rows.some((r) => r.offer) ? t('pickCompanion') : hasNew ? t('newJoin') : '',
+        rows.some((r) => !r.mon) ? t('rewardsNote') : ''].filter(Boolean).join(' ');
+      notify({ title: rows.some((r) => r.mon) ? t('encountersTitle') : t('rewardsTitle'), cls: 'is-item', note, list: rows });
     }
   }
 
@@ -647,12 +661,13 @@
     if (!opts.type && types(found.id).some((ty) => boostTypes().includes(ty))) notes.push(t('weatherFav'));
     if (used.length) notes.push(t('usedTag', { x: used.join(' + ') }));
     notes.push(t('joinsTeam'));
-    notify({
+    const card = {
       title, img: monSprite(found), cls: found.shiny ? 'shiny' : '',
       name: label(p) + ' #' + pad3(found.id),
       note: notes.join(' · '),
       offer: cur && cur.ko ? null : p.uid,
-    });
+    };
+    addReward('new:' + p.uid, () => ({ img: card.img, name: card.name, tag: t('newTag'), offer: card.offer, card }));
   }
 
   // Type items: one per type. A guaranteed encounter of that type with better shiny odds;

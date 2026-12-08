@@ -92,8 +92,9 @@ guide for your exact model: unlocking the bootloader erases the phone.
   minutes, across sessions, you find an item.
 - **Bag**: items found along the way (Rare Candy, Revive, Exp Boost, Master Ball…) and type items
   that guarantee an encounter of that type. With several copies you pick how many to use at once
-  (all the Rare Candies in one go, say). Whatever one action gives you, the levels gained and every
-  item with its total ("Rare Candy x5"), comes in a single card instead of one per copy.
+  (all the Rare Candies in one go, say). Whatever one action gives you comes in a single card: the
+  levels gained, and a grid with the new Pokémon (tap one to make it your companion), the duplicates
+  and every item with its total ("Rare Candy x5"). A lone Pokémon or item keeps its own card.
 - **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 
