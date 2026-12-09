@@ -372,7 +372,9 @@ button.rrow b { font-size: 9px; }
 .portrait #safari-scene { width: 100%; flex: none; align-self: auto; }
 
 /* Type battle */
-#battle-prep { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+#battle-prep { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#battle-pick { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+#battle-go { flex: none; padding: 12px; }
 #trainer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #trainer-team { display: flex; gap: 8px; }
 .foe-slot { position: relative; width: 56px; text-align: center; }
