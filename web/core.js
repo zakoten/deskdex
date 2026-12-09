@@ -43,7 +43,10 @@
     BERRY_FOOD: 25,                       // fullness from a berry (goals and focus laps give berries)
     TOY_PLAY: 15, TOY_COOLDOWN: 30 * 60 * 1000,
     CLEAN_PER_H: 100 / 48,                // a companion gets dirty in about 2 days
-    CLEAN_GROW_MIN: 20,                   // below this cleanliness automatic growth is halved
+    // Experience multiplier: from the average of fullness, happiness, cleanliness and health, and +20% on the
+    // companion when the weather favours one of its types.
+    CARE_HIGH: 75, CARE_LOW: 25, CARE_BONUS: 1.5, CARE_MALUS: 0.5, WEATHER_XP: 1.2,
+    COLD_BELOW: 5, WINDY_FROM: 30,        // Ice (and Steel) like the cold below 5 °C; Flying and Dragon like wind from 30 km/h
     RUB_PX_PER_POINT: 8,                  // washing: pixels of rubbing for each point of cleanliness
     // Medals in the collection (bronze, silver, gold) and the companion's perks, by level.
     MEDAL_LEVELS: [25, 50, 100],
@@ -95,20 +98,31 @@
     return null;
   }
 
-  // Types favoured by the weather (WMO code) and by the night.
-  function boostTypes(code, hour) {
+  // Types favoured by the weather (WMO code), the temperature (°C), the wind (km/h) and the night: every one of the
+  // 17 types is favoured by at least one condition.
+  function boostTypes(code, hour, temp, wind) {
     const out = [];
     if (code != null) {
-      if (code >= 95) out.push(13, 11);                                        // storm: Electric, Water
-      else if ((code >= 71 && code <= 77) || code === 85 || code === 86) out.push(15);   // snow: Ice
-      else if (code >= 51 && code <= 82) out.push(11);                         // rain: Water
+      if (code >= 95) out.push(13, 11, 7);                                     // storm: Electric, Water, Bug
+      else if ((code >= 71 && code <= 77) || code === 85 || code === 86) out.push(15, 9);   // snow: Ice, Steel
+      else if (code >= 51 && code <= 82) out.push(11, 13, 7);                  // rain: Water, Electric, Bug
       else if (code === 45 || code === 48) out.push(8, 14);                    // fog: Ghost, Psychic
-      else if (code <= 1) out.push(10, 12);                                    // clear: Fire, Grass
-      else out.push(1, 3);                                                     // cloudy: Normal, Flying
+      else if (code <= 1) out.push(10, 12, 5);                                 // clear: Fire, Grass, Ground
+      else if (code === 2) out.push(1, 6);                                     // partly cloudy: Normal, Rock
+      else out.push(2, 4);                                                     // overcast: Fighting, Poison
     }
+    if (temp != null && temp < C.COLD_BELOW) out.push(15, 9);                  // cold, even without snow: Ice, Steel
+    if (wind != null && wind >= C.WINDY_FROM) out.push(3, 16);                 // wind: Flying, Dragon
     if (hour >= 20 || hour < 6) out.push(8, 17);                               // night: Ghost, Dark
     return Array.from(new Set(out));
   }
+
+  // Experience multiplier from the average of the four bars: above 75 +50%, below 25 half, in between normal.
+  function careMult(p) {
+    const avg = (p.food + p.play + (p.clean == null ? 100 : p.clean) + p.health) / 4;
+    return avg > C.CARE_HIGH ? C.CARE_BONUS : avg < C.CARE_LOW ? C.CARE_MALUS : 1;
+  }
+  const xpMult = (p, weatherFavours) => careMult(p) * (weatherFavours ? C.WEATHER_XP : 1);
 
   // Collection medals: 0 none, 1 bronze (Lv. 25), 2 silver (Lv. 50), 3 gold (Lv. 100).
   const medalOf = (lv) => C.MEDAL_LEVELS.filter((m) => (lv || 0) >= m).length;
@@ -443,7 +457,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, battleHp, battleDamage, makeTrainer, battleStart, battleAct, battleReward,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, battleHp, battleDamage, makeTrainer, battleStart, battleAct, battleReward,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

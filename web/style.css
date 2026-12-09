@@ -70,9 +70,6 @@ button { font: inherit; color: inherit; }
 .portrait #dock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .portrait #focus-btn { order: 5; grid-column: span 3; }
 .portrait #dock > .tile:nth-child(3) { order: 6; grid-column: span 2; }
-/* Goals icon: the check box of the goal list */
-.goal-ico { position: relative; width: 28px; height: 28px; border: 3px solid var(--ok); border-radius: 8px; flex: none; }
-.goal-ico::after { content: ""; position: absolute; left: 4px; top: 5px; width: 11px; height: 6px; border: 3px solid var(--ok); border-top: 0; border-right: 0; transform: rotate(-45deg); }
 /* Menu icon (32 px) at 2x, not animated, shifted to centre Magnemite (it sits bottom right in its box) */
 .tile.big img.icon { width: 64px; height: 64px; margin: -10px; animation: none; transform: translate(-3px, -10px); }
 /* Focus timer: icon, minutes and 4 Poké Balls (filled = sessions done towards the next item) */
@@ -411,3 +408,7 @@ button.rrow b { font-size: 9px; }
 #pet-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .ptypes { display: inline-flex; gap: 4px; }
 .ptypes img { width: 40px; height: 15px; image-rendering: pixelated; }
+
+.chip.xp { padding: 1px 8px; cursor: pointer; }
+.chip.xp.good { color: var(--ok); border-color: var(--ok); }
+.chip.xp.bad { color: #e0405a; border-color: #e0405a; }

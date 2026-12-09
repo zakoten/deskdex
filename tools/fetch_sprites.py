@@ -41,6 +41,8 @@ ITEMS = {
     "rope": "escape_rope",
     # Safari Zone: the Safari Ball.
     "safari": "safari_ball",
+    # Goals (the Letter) and the care toy (the Poké Doll).
+    "letter": "letter:lava_cookie_and_letter", "doll": "poke_doll",
     # UI icons: Star Piece (shiny odds), Fire Stone (day streak), Focus Band (focus timer),
     # Poké Ball (sessions towards the next item).
     "ui-shiny": "star_piece:star", "ui-streak": "fire_stone", "ui-focus": "focus_band", "ui-ball": "poke_ball",

@@ -51,9 +51,9 @@ test('Castform follows the weather code and the time of day', () => {
 });
 
 test('weather and night favour types', () => {
-  assert.deepEqual(K.boostTypes(0, 12), [10, 12]);
-  assert.deepEqual(K.boostTypes(61, 12), [11]);
-  assert.deepEqual(K.boostTypes(96, 12), [13, 11]);
+  assert.deepEqual(K.boostTypes(0, 12), [10, 12, 5]);
+  assert.deepEqual(K.boostTypes(61, 12), [11, 13, 7]);
+  assert.deepEqual(K.boostTypes(96, 12), [13, 11, 7]);
   assert.deepEqual(K.boostTypes(45, 22), [8, 14, 17]);  // fog at night: Ghost is not repeated
   assert.deepEqual(K.boostTypes(null, 12), []);
 });
@@ -346,4 +346,36 @@ test('a battle turn by turn', () => {
   assert.equal(K.battleReward(true, 4).typeItem, false);
   assert.equal(K.battleReward(false, 0).item, false);
   assert.ok(K.battleReward(true, 40).xp <= 1);
+});
+
+test('every type is favoured by some weather condition', () => {
+  const seen = new Set();
+  const cases = [];
+  for (const code of [0, 1, 2, 3, 45, 61, 73, 95]) cases.push([code, 12, 15, 5]);
+  cases.push([2, 12, 2, 5], [2, 12, 15, 40], [2, 23, 15, 5]);   // cold, wind and night on their own
+  for (const [code, hour, temp, wind] of cases) for (const ty of K.boostTypes(code, hour, temp, wind)) seen.add(ty);
+  assert.equal(seen.size, 17);
+  // Rome never snows but gets cold: below 5 degrees Ice is favoured, at 5 it is not
+  assert.ok(K.boostTypes(3, 12, 4.9, 5).includes(15));
+  assert.ok(!K.boostTypes(3, 12, 5, 5).includes(15));
+  // Wind favours Flying and Dragon, a calm day does not
+  assert.deepEqual(K.boostTypes(3, 12, 15, 30).filter((x) => x === 3 || x === 16), [3, 16]);
+  assert.deepEqual(K.boostTypes(3, 12, 15, 29).filter((x) => x === 3 || x === 16), []);
+  // Old weather without temperature and wind still works
+  assert.deepEqual(K.boostTypes(0, 12, null, null), [10, 12, 5]);
+});
+
+test('experience multiplier from care and weather', () => {
+  const p = (a, b, c, d) => ({ food: a, play: b, clean: c, health: d });
+  assert.equal(K.careMult(p(100, 100, 100, 100)), 1.5);
+  assert.equal(K.careMult(p(76, 76, 76, 76)), 1.5);
+  assert.equal(K.careMult(p(75, 75, 75, 75)), 1);     // exactly 75 is still normal
+  assert.equal(K.careMult(p(50, 50, 50, 50)), 1);
+  assert.equal(K.careMult(p(25, 25, 25, 25)), 1);     // exactly 25 is still normal
+  assert.equal(K.careMult(p(24, 24, 24, 24)), 0.5);
+  assert.equal(K.careMult(p(100, 100, 100, 0)), 1);   // 75 on average
+  assert.equal(K.careMult({ food: 100, play: 100, health: 100 }), 1.5);   // old saves have no cleanliness: counts as clean
+  assert.equal(K.xpMult(p(50, 50, 50, 50), true), 1.2);
+  assert.ok(Math.abs(K.xpMult(p(100, 100, 100, 100), true) - 1.8) < 1e-9);
+  assert.equal(K.xpMult(p(10, 10, 10, 10), true), 0.6);
 });

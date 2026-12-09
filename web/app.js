@@ -123,9 +123,13 @@
 
   // ---------- Helpers bound to the state ----------
   // Weather older than 3 hours (offline for a while) no longer counts for Castform and type boosts.
-  const wxCode = () => (state.wx && Date.now() - (state.wx.at || 0) < 3 * HOUR ? state.wx.code : null);
+  const wxFresh = () => (state.wx && Date.now() - (state.wx.at || 0) < 3 * HOUR ? state.wx : null);
+  const wxCode = () => (wxFresh() ? wxFresh().code : null);
   const castformForm = () => K.castformForm(wxCode(), new Date().getHours());
-  const boostTypes = () => K.boostTypes(wxCode(), new Date().getHours());
+  const boostTypes = () => { const w = wxFresh(); return K.boostTypes(w ? w.code : null, new Date().getHours(), w ? w.temp : null, w ? w.wind : null); };
+  // Experience multiplier of a Pokémon: its care, and the weather if it is the companion and likes it.
+  const weatherFav = (p) => types(p.id).some((ty) => boostTypes().includes(ty));
+  const xpMultOf = (p) => K.xpMult(p, p.uid === state.companion && weatherFav(p));
   // Form to show (Castform's depends on the current weather).
   const shownForm = (m) => (m.id === CASTFORM ? castformForm() : normForm(m.id, m.form));
   const sprite = (id, shiny, form) => 'sprites/' + (shiny ? 'shiny' : 'normal') + '/' + entryKey(id, form) + '.png';
@@ -344,7 +348,7 @@
       p.health = clamp(p.health + 10);
       const lvBefore = p.lv;
       quietLevels++;
-      try { gainXp(p, 1); } finally { quietLevels--; }
+      try { gainXp(p, 1, true); } finally { quietLevels--; }
       notify({ title: t('wakeTitle'), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p),
         note: t('wakeNote', { a: lvBefore, b: p.lv }) });
       // Perfect day: every daily goal of that day + 8 hours of sleep.
@@ -384,7 +388,7 @@
     if (!growing(p)) return;
     let left = dtH * HOUR;
     for (let guard = 0; left > 0 && !p.ko && guard < 500; guard++) {
-      const need = xpNeed(p.lv), rate = need / autoEvery(p) * (p.clean < C.CLEAN_GROW_MIN ? 0.5 : 1);   // experience per millisecond
+      const need = xpNeed(p.lv), rate = need / autoEvery(p) * xpMultOf(p);   // experience per millisecond
       const toNext = Math.max(0, (need - p.xp) / rate);
       if (toNext > left) { p.xp += rate * left; return; }
       left -= toNext;
@@ -402,13 +406,14 @@
       levelUp(p, null, auto);
     }
   }
-  function gainXp(p, part) {
-    p.xp += Math.round(xpNeed(p.lv) * part);
+  // raw: a fixed amount that care and weather do not change (the whole level for 8 hours of sleep).
+  function gainXp(p, part, raw) {
+    p.xp += Math.round(xpNeed(p.lv) * part * (raw ? 1 : xpMultOf(p)));
     tryLevel();
   }
   // Same for any Pokémon of the team (battles): levels, medals and evolutions follow.
   function gainXpFor(p, part) {
-    p.xp += xpNeed(p.lv) * part;
+    p.xp += xpNeed(p.lv) * part * xpMultOf(p);
     for (let guard = 0; p.xp >= xpNeed(p.lv) && guard < 200; guard++) { p.xp -= xpNeed(p.lv); levelUp(p, null, false); }
   }
 
@@ -545,9 +550,9 @@
     }
     try {
       const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + s.lat + '&longitude=' + s.lon +
-        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
+        '&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
       const j = await (await fetch(url)).json();
-      state.wx = { code: j.current.weather_code, at: Date.now() };
+      state.wx = { code: j.current.weather_code, temp: j.current.temperature_2m, wind: j.current.wind_speed_10m, at: Date.now() };
       $('#w-temp').textContent = Math.round(j.current.temperature_2m) + '°';
       $('#w-icon').src = sprite(CASTFORM, false, castformForm());
       $('#w-desc').textContent = L().wmo[j.current.weather_code] || '—';
@@ -1065,6 +1070,11 @@
     const chip = (img, d) => '<span class="chip"><img src="sprites/items/' + img + '.png" alt="">' + fmtDur(d) + '</span>';
     $('#pet-buffs').innerHTML = (boostActive() ? chip('boost', state.boostUntil - Date.now()) : '') +
       (Date.now() < state.leftoversUntil ? chip('leftovers', state.leftoversUntil - Date.now()) : '');
+    const xm = xpMultOf(p);
+    if (xm !== 1) {
+      const txt = '×' + String(+xm.toFixed(2)).replace('.', lang === 'it' ? ',' : '.');
+      $('#pet-buffs').insertAdjacentHTML('beforeend', '<span class="chip xp ' + (xm > 1 ? 'good' : 'bad') + '">' + t('statXp') + ' ' + txt + '</span>');
+    }
     setScene(p);
     $('#pet-alive').classList.toggle('hidden', p.ko);
     const isAway = away(p);
@@ -1471,13 +1481,23 @@
   }
   function toyPlay() {
     const p = pet();
-    if (!p || p.ko || state.sleep.since || away(p) || Date.now() < state.care.toyAt) return;
+    if (!p || p.ko || state.sleep.since || away(p)) return;
+    if (Date.now() < state.care.toyAt) { hint(t('toyWait', { m: Math.ceil((state.care.toyAt - Date.now()) / 60000) })); return; }
+    hint(t('toyDone', { n: C.TOY_PLAY }));
     state.care.toyAt = Date.now() + C.TOY_COOLDOWN;
     p.play = clamp(p.play + C.TOY_PLAY);
     emote('heart', 2500); jump(); playFrames($('#avatar'));
     save(); renderPet();
   }
   $('#pet-sprite-btn').addEventListener('click', pat);
+  // Why the experience multiplier is what it is.
+  $('#pet-buffs').addEventListener('click', (ev) => {
+    if (!ev.target.closest('.xp')) return;
+    const p = pet(), m = K.careMult(p), parts = [];
+    if (m > 1) parts.push(t('xpCareHigh')); else if (m < 1) parts.push(t('xpCareLow'));
+    if (weatherFav(p)) parts.push(t('xpWeather'));
+    hint(parts.join(' · '));
+  });
   $('#pet-perks').addEventListener('click', (ev) => { const el = ev.target.closest('.perk'); if (el) hint(el.dataset.d); });
   $('#pet-sprite-btn').addEventListener('pointermove', rub);
   $('#pet-sprite-btn').addEventListener('pointerdown', (ev) => { lastPt = [ev.clientX, ev.clientY]; });
