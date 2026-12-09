@@ -388,7 +388,8 @@ button.rrow b { font-size: 9px; }
 #arena { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%; background-size: 100% 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 #arena img { position: absolute; display: block; image-rendering: pixelated; }
 #foe-img { width: 26.7%; aspect-ratio: 1; left: 73.3%; top: 41%; transform: translate(-50%, calc(-100% + var(--footp, 0%))); }
-#you-img { width: 33%; aspect-ratio: 1; left: 26.7%; top: 71%; transform: translate(-50%, calc(-100% + var(--footp, 0%))); }
+/* Like in Emerald the player's back sprite is cut by the bottom edge of the screen */
+#you-img { width: 40%; aspect-ratio: 1; left: 26.7%; bottom: -8%; transform: translateX(-50%); }
 .hpbox { position: absolute; width: 46%; background: rgba(10, 13, 20, .78); border-radius: 8px; padding: 3px 8px 5px; font-size: 11px; }
 .hpbox.foe { left: 4%; top: 6%; }
 .hpbox.you { right: 4%; bottom: 8%; }

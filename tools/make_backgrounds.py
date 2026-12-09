@@ -145,8 +145,8 @@ def render_battle(name):
     plat, box = clean(foe, True)
     if plat:
         back.alpha_composite(plat, (box[0], box[1]))
-    if plat:   # the player's platform: the same clean ellipse, at the bottom left (centre 64, 112)
-        back.alpha_composite(plat, (64 - plat.width // 2, 112 - plat.height // 2))
+    if plat:   # the player's platform: the same clean ellipse, at the bottom left (centre 64, 128)
+        back.alpha_composite(plat, (64 - plat.width // 2, 128 - plat.height // 2))
     return back
 
 
