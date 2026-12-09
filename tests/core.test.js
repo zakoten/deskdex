@@ -215,3 +215,14 @@ test('the companion shows its most urgent need', () => {
   assert.equal(K.needOf(p({ ko: true }), false, false), null);
   assert.equal(K.needOf({ food: 80, play: 80 }, false, false), null);   // old saves have no cleanliness yet
 });
+
+test('medals and companion perks follow the level', () => {
+  assert.deepEqual([0, 24, 25, 49, 50, 99, 100, 140].map(K.medalOf), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(K.medalOf(undefined), 0);
+  const p = K.companionPerks;
+  assert.deepEqual([p(24).affinity, p(25).affinity], [false, true]);
+  assert.deepEqual([p(49).wildEvery, p(50).wildEvery], [K.C.WILD_EVERY, 2 * 3600000]);
+  assert.deepEqual([p(74).forage, p(75).forage], [false, true]);
+  assert.deepEqual([p(99).shinyBonus, p(100).shinyBonus], [0, 1]);
+  assert.equal(p(100).affinity && p(100).insight && p(100).forage && p(100).luck, true);
+});

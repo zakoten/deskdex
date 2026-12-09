@@ -73,6 +73,9 @@
     s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
+    // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
+    s.best = s.best || {};
+    for (const p of s.pets) { const k = entryKey(p.id, normForm(p.id, p.form)); s.best[k] = Math.max(s.best[k] || 0, p.lv); }
     for (const p of s.pets) if (p.clean == null) p.clean = 100;
     s.berries = s.berries == null ? 3 : s.berries;   // a few to start with
     s.care = Object.assign({ petDay: null, petN: 0, toyAt: 0, greetDay: null, yawnDay: null }, s.care || {});
@@ -144,7 +147,9 @@
   const fmtPct = (v) => (Math.round(v * 100) / 100).toString().replace('.', L().decimal) + '%';
   const fmtOdds = (v) => (Math.round(v * 10) / 10).toString().replace('.', L().decimal) + '%';   // shiny odds: at most 1 decimal
   const streakNow = () => K.streakNow(state.streak, today(), yesterday());
-  const shinyPctNow = () => K.shinyPct(state.settings.shinyPct, streakNow());
+  // The companion's level unlocks perks (see core.js), except while it is fainted.
+  const perks = () => { const p = pet(); return K.companionPerks(p && !p.ko ? p.lv : 0); };
+  const shinyPctNow = () => Math.min(100, K.shinyPct(state.settings.shinyPct, streakNow()) + perks().shinyBonus);
   const typeShinyPct = () => shinyPctNow() + C.TYPE_SHINY_BONUS;
   const pickItem = (only) => R.pickWeighted(C.ITEM_WEIGHTS, only);
 
@@ -302,7 +307,8 @@
       }
     }
     morningGift();
-    if (!state.nextWildAt) state.nextWildAt = now + C.WILD_EVERY;
+    forage(now);
+    if (!state.nextWildAt) state.nextWildAt = now + perks().wildEvery;
     $('#wild').classList.toggle('hidden', now < state.nextWildAt);
     save();
     renderPet();
@@ -313,7 +319,7 @@
   // Tapping the "!": an encounter like after a goal, then the timer restarts.
   $('#wild').addEventListener('click', () => {
     if (Date.now() < state.nextWildAt) return;
-    state.nextWildAt = Date.now() + C.WILD_EVERY;
+    state.nextWildAt = Date.now() + perks().wildEvery;
     $('#wild').classList.add('hidden');
     encounter(t('encounterTitle'));
     save();
@@ -392,6 +398,27 @@
   }
 
   const boostActive = () => Date.now() < state.boostUntil;
+  // Medals: the best level of each entry; a card when a new medal is earned.
+  const MEDAL_NAMES = () => [null, t('medal1'), t('medal2'), t('medal3')];
+  function recordBest(p) {
+    const k = entryKey(p.id, normForm(p.id, p.form));
+    const before = state.best[k] || 0;
+    if (p.lv <= before) return;
+    state.best[k] = p.lv;
+    const m = K.medalOf(p.lv);
+    if (m > K.medalOf(before)) {
+      notify({ title: t('medalTitle', { m: MEDAL_NAMES()[m] }), img: monSprite(p), name: name(p.id, p.form), note: t('medalWhy', { who: label(p), lv: p.lv }) });
+    }
+  }
+  // Lv. 75 perk: the companion finds an item on its own every 12 hours.
+  function forage(now) {
+    const p = pet();
+    if (!p || p.ko || !K.companionPerks(p.lv).forage) return;
+    if (!state.forageAt) { state.forageAt = now + C.FORAGE_EVERY; return; }
+    if (now < state.forageAt || state.sleep.since) return;
+    state.forageAt = now + C.FORAGE_EVERY;
+    giveItem(pickItem(), t('forageTitle'), t('forageWhy', { who: label(p) }));
+  }
   // Every level gained (experience, sleep, Rare Candy) counts double while Exp Boost is active.
   function levelUp(p, reason, auto) {
     const gain = boostActive() ? 2 : 1;
@@ -412,7 +439,9 @@
     const flash = $('#pet-level');
     flash.style.color = 'var(--accent)';
     setTimeout(() => { flash.style.color = ''; }, 3000);
+    recordBest(p);
     const evolved = checkEvolution(p);
+    if (evolved) recordBest(p);
     if (quietLevels) return;
     const l = pending.lv || (pending.lv = { p, from, to: p.lv, reasons: new Map(), boosted: false, evolved: false });
     l.to = p.lv;
@@ -628,7 +657,8 @@
 
   // ---------- Encounters ----------
   function findEncounter(opts) {
-    opts = Object.assign({ boost: boostTypes() }, opts);
+    const own = perks().affinity ? types(pet().id) : [];
+    opts = Object.assign({ boost: Array.from(new Set(boostTypes().concat(own))) }, opts);
     if (opts.shinyPct == null) opts.shinyPct = shinyPctNow();
     return R.findEncounter(opts, state.pets);
   }
@@ -1038,6 +1068,12 @@
       !ev.open.length ? t('noEvoOwned', { list: ev.blocked.map((x) => name(x)).join(', ') }) :
       t('evoAt', { lv: Math.min.apply(null, ev.open.map((x) => x[1])) }) + (ev.open.length > 1 ? t('randomBranch') : '');
     $('#pet-rest').textContent = t('rest', { d: fmtDur(state.sleep.min * 60000) });
+    const pk = K.companionPerks(p.lv);
+    $('#pet-perks').innerHTML = ['affinity', 'insight', 'forage', 'luck'].map((k) => {
+      const nm = k[0].toUpperCase() + k.slice(1);
+      const lv = C.PERK_LEVELS[k];
+      return '<span class="perk' + (pk[k] ? ' on' : '') + '" data-d="' + t('perk' + nm + 'D', { lv }) + '">' + lv + ' ' + t('perk' + nm) + '</span>';
+    }).join('');
     $('#b-rest').style.width = Math.min(100, 100 * state.sleep.min / C.REST_TARGET_MIN) + '%';
     const sl = state.sleep.since ? t('wakeUp') : t('sleep');
     $('#sleep-btn').setAttribute('aria-label', sl);
@@ -1174,6 +1210,7 @@
     save(); renderPet();
   }
   $('#pet-sprite-btn').addEventListener('click', pat);
+  $('#pet-perks').addEventListener('click', (ev) => { const el = ev.target.closest('.perk'); if (el) hint(el.dataset.d); });
   $('#pet-sprite-btn').addEventListener('pointermove', rub);
   $('#pet-sprite-btn').addEventListener('pointerdown', (ev) => { lastPt = [ev.clientX, ev.clientY]; });
   $('#care-berry').addEventListener('click', () => { if (state.berries <= 0) { hint(t('noBerries')); return; } setTool('berry'); });
@@ -1199,7 +1236,17 @@
     if (top) c.querySelector('span').textContent = top;
     return c;
   }
+  function addMedal(c, id, form) {
+    const m = K.medalOf(state.best[entryKey(id, normForm(id, form))]);
+    if (!m) return;
+    const el = document.createElement('span');
+    el.className = 'medal m' + m;
+    c.appendChild(el);
+  }
   function renderDex() {
+    let medals = 0;
+    for (const { id, form } of ENTRIES) medals += K.medalOf(state.best[entryKey(id, form)]);
+    $('#medal-count').textContent = medals + '/' + ENTRIES.length * C.MEDAL_LEVELS.length;
     const cur = pet();
     $('#dex-hint').textContent = cur && cur.ko ? t('dexKo', { who: label(cur) }) : t('dexHint');
     const team = $('#team-grid');
@@ -1210,6 +1257,7 @@
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.ko ? ' ko' : '') + (p.uid === state.companion ? ' current' : ''),
         'Lv' + p.lv, 'lv');
       c.querySelector('div').textContent = label(p);
+      addMedal(c, p.id, p.form);
       c.addEventListener('click', () => { if (setCompanion(p.uid)) renderDex(); });
       team.appendChild(c);
     }
@@ -1223,6 +1271,7 @@
       if (e) seenN++;
       const c = cell(id, form, e ? 'seen' : 'locked', e && e.s ? '★' : '', 'badge');
       c.querySelector('div').textContent = e ? name(id, form) : '#' + pad3(id) + (form ? ' ' + (formName(form) || form.toUpperCase()) : '');
+      if (e) addMedal(c, id, form);
       frag.appendChild(c);
     }
     grid.appendChild(frag);

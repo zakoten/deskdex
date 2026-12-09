@@ -45,6 +45,12 @@
     CLEAN_PER_H: 100 / 48,                // a companion gets dirty in about 2 days
     CLEAN_GROW_MIN: 20,                   // below this cleanliness automatic growth is halved
     RUB_PX_PER_POINT: 8,                  // washing: pixels of rubbing for each point of cleanliness
+    // Medals in the collection (bronze, silver, gold) and the companion's perks, by level.
+    MEDAL_LEVELS: [25, 50, 100],
+    PERK_LEVELS: { affinity: 25, insight: 50, forage: 75, luck: 100 },
+    FORAGE_EVERY: 12 * HOUR,              // Lv. 75: the companion finds an item every 12 hours
+    LUCK_SHINY_BONUS: 1,                  // Lv. 100: +1% shiny odds
+    WILD_EVERY_INSIGHT: 2 * HOUR,         // Lv. 50: the "!" shows up every 2 hours
   };
   C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
 
@@ -93,6 +99,21 @@
     }
     if (hour >= 20 || hour < 6) out.push(8, 17);                               // night: Ghost, Dark
     return Array.from(new Set(out));
+  }
+
+  // Collection medals: 0 none, 1 bronze (Lv. 25), 2 silver (Lv. 50), 3 gold (Lv. 100).
+  const medalOf = (lv) => C.MEDAL_LEVELS.filter((m) => (lv || 0) >= m).length;
+  // What the companion's level unlocks.
+  function companionPerks(lv) {
+    lv = lv || 0;
+    return {
+      affinity: lv >= C.PERK_LEVELS.affinity,                       // its types join the types favoured by weather
+      insight: lv >= C.PERK_LEVELS.insight,
+      wildEvery: lv >= C.PERK_LEVELS.insight ? C.WILD_EVERY_INSIGHT : C.WILD_EVERY,
+      forage: lv >= C.PERK_LEVELS.forage,
+      luck: lv >= C.PERK_LEVELS.luck,
+      shinyBonus: lv >= C.PERK_LEVELS.luck ? C.LUCK_SHINY_BONUS : 0,
+    };
   }
 
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
@@ -254,7 +275,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

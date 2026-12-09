@@ -312,6 +312,13 @@ button.rrow b { font-size: 9px; }
 .cell .badge { position: absolute; top: 3px; right: 5px; font-size: 9px; color: var(--accent); }
 .cell.has-shiny .badge { color: var(--shiny); }
 .cell .lv { position: absolute; top: 3px; left: 5px; font-size: 9px; color: var(--xp); }
+.cell .medal { position: absolute; bottom: 4px; right: 5px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .55); }
+.cell .medal.m1 { background: #c8803a; }
+.cell .medal.m2 { background: #c9d3dd; }
+.cell .medal.m3 { background: #f5c842; box-shadow: 0 0 4px #f5c842; }
+#pet-perks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+#pet-perks .perk { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); opacity: .55; }
+#pet-perks .perk.on { opacity: 1; color: var(--accent); border-color: var(--accent); }
 .cell.ko img { filter: grayscale(1) brightness(.4); }
 .cell.current { outline: 2px solid var(--accent); }
 
