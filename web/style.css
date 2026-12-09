@@ -195,7 +195,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 }
 /* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
 @keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
-#info { padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }
+#info { position: relative; padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }
 .name-row { display: flex; align-items: center; gap: 8px; }
 #pet-slp { width: 48px; height: 12px; }
 #avatar-name { font-size: 14px; line-height: 1.2; }
@@ -217,8 +217,10 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .bar.xp i { background: var(--xp); }
 .bar.rest i { background: #9b8cff; }
 #pet-evo { margin-top: 2px; }
-#sleep-btn { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
-#sleep-btn img { width: 20px; height: 20px; }
+/* Sleep: just the Z icon, in the top right corner of the info card */
+#sleep-btn { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#sleep-btn img { width: 22px; height: 22px; }
+#pet.sleeping #sleep-btn { border-color: var(--xp); background: rgba(111, 168, 255, .15); }
 #pet-ko { text-align: center; font-size: 12px; color: var(--muted); }
 #pet-ko p { margin: 6px 0 8px; }
 #pet-ko .bar i { background: var(--accent); }

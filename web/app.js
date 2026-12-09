@@ -1010,6 +1010,7 @@
       (Date.now() < state.leftoversUntil ? chip('leftovers', state.leftoversUntil - Date.now()) : '');
     setScene(p);
     $('#pet-alive').classList.toggle('hidden', p.ko);
+    $('#sleep-btn').classList.toggle('hidden', p.ko);
     $('#pet-ko').classList.toggle('hidden', !p.ko);
     if (p.ko) {
       $('#pet-ko-text').textContent = t('koText', { f: p.find, n: C.FIND_GOALS });
@@ -1028,7 +1029,9 @@
       t('evoAt', { lv: Math.min.apply(null, ev.open.map((x) => x[1])) }) + (ev.open.length > 1 ? t('randomBranch') : '');
     $('#pet-rest').textContent = t('rest', { d: fmtDur(state.sleep.min * 60000) });
     $('#b-rest').style.width = Math.min(100, 100 * state.sleep.min / C.REST_TARGET_MIN) + '%';
-    $('#sleep-label').textContent = state.sleep.since ? t('wakeUp') : t('sleep');
+    const sl = state.sleep.since ? t('wakeUp') : t('sleep');
+    $('#sleep-btn').setAttribute('aria-label', sl);
+    $('#sleep-btn').title = sl;
   }
   function renderSide() {
     const n = streakNow();
