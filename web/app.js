@@ -546,7 +546,13 @@
       ul.appendChild(li);
     }
     const daily = state.goals.filter((g) => g.daily);
-    $('#progress').textContent = daily.length ? t('progress', { done: daily.filter(isDone).length, n: daily.length }) : '';
+    const doneN = daily.filter(isDone).length;
+    $('#progress').textContent = daily.length ? t('progress', { done: doneN, n: daily.length }) : '';
+    // Dock badge: today's daily goals (green when all are done).
+    const gc = $('#goals-count');
+    gc.textContent = doneN + '/' + daily.length;
+    gc.classList.toggle('hidden', !daily.length);
+    gc.classList.toggle('all', !!daily.length && doneN === daily.length);
     save();
   }
 
@@ -1075,7 +1081,10 @@
     grid.appendChild(frag);
     $('#seen-count').textContent = seenN + '/' + ENTRIES.length;
   }
-  $('#pet-sprite-btn').addEventListener('click', () => { renderDex(); $('#dex').classList.remove('hidden'); });
+  const openDex = () => { renderDex(); $('#dex').classList.remove('hidden'); };
+  $('#pet-sprite-btn').addEventListener('click', openDex);
+  $('#dex-btn').addEventListener('click', openDex);
+  $('#goals-btn').addEventListener('click', () => { renderGoals(); $('#goals-page').classList.remove('hidden'); });
   document.querySelectorAll('.overlay .close').forEach((b) => b.addEventListener('click', () => b.closest('.overlay').classList.add('hidden')));
 
   // ---------- Settings ----------

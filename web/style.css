@@ -34,43 +34,44 @@ button { font: inherit; color: inherit; }
 
 #stage {
   position: absolute; inset: 12px 16px;
-  display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 14px;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
   transition: transform 2s ease;
 }
-.col { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-/* Portrait: companion top left, clock top right, goals below */
-.portrait #stage {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "pet left" "mid mid";
-}
-.portrait .left { grid-area: left; }
-.portrait .mid { grid-area: mid; }
-.portrait #pet { grid-area: pet; }
+/* Portrait: clock and weather on top, companion in the middle, dock on two rows */
 .portrait #clock { font-size: 30px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 
-/* Left column */
+/* Top bar: clock left, weather (Castform) right */
+#top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 #clock { font-size: 40px; line-height: 1; margin-top: 6px; white-space: nowrap; }
-#date { margin: 6px 0 8px; color: var(--muted); text-transform: capitalize; }
-#weather { padding: 10px 12px; }
-.w-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+#date { margin: 6px 0 0; color: var(--muted); text-transform: capitalize; }
+#weather { padding: 6px 12px; display: grid; grid-template-columns: auto auto; grid-template-areas: "row range" "row boost"; align-items: center; gap: 0 14px; }
+.w-row { grid-area: row; display: flex; align-items: center; gap: 8px; }
+#w-range { grid-area: range; }
+#w-boost { grid-area: boost; }
 #w-icon { width: 60px; height: 60px; flex: none; object-fit: cover; object-position: 50% 0; margin: -10px -4px -8px -10px; }
 #w-icon:not([src]) { visibility: hidden; }
 #w-desc { font-size: 13px; line-height: 1.25; margin-top: 3px; }
 #w-temp { font-size: 18px; }
-#w-boost { margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 18px; }
+#w-boost { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 18px; }
 #w-boost .up { width: 16px; height: 16px; }
 #w-boost .type { width: 48px; height: 18px; }
 #w-boost.many .type, .portrait #w-boost .type { width: 38px; height: 14px; }
-.left-foot { margin-top: auto; padding-top: 12px; }
-/* Bottom-left tiles: focus, streak, shiny odds, bag, settings */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.tile { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px; min-width: 0; color: var(--text); }
+.portrait #weather { grid-template-columns: auto; grid-template-areas: "row" "range" "boost"; gap: 0; padding: 8px 12px; }
+/* Dock: goals, focus, streak, bag, collection, settings */
+#dock { display: flex; gap: 6px; }
+.tile { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px; min-width: 0; color: var(--text); flex: 1; }
 .tile img { width: 24px; height: 24px; flex: none; }
 .tile.big { position: relative; height: 54px; }
 .tile.big img { width: 40px; height: 40px; }
 .tile.big img.bag { width: 31px; height: 40px; }
-.tile.wide { grid-column: 1 / -1; gap: 10px; }
+.tile.wide { flex: 2.2; gap: 10px; }
+.portrait #dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.portrait #focus-btn { order: 5; grid-column: span 2; }
+.portrait #dock > .tile:nth-child(3) { order: 6; grid-column: span 2; }
+/* Goals icon: the check box of the goal list */
+.goal-ico { position: relative; width: 28px; height: 28px; border: 3px solid var(--ok); border-radius: 8px; flex: none; }
+.goal-ico::after { content: ""; position: absolute; left: 4px; top: 5px; width: 11px; height: 6px; border: 3px solid var(--ok); border-top: 0; border-right: 0; transform: rotate(-45deg); }
 /* Menu icon (32 px) at 2x, not animated, shifted to centre Magnemite (it sits bottom right in its box) */
 .tile.big img.icon { width: 64px; height: 64px; margin: -10px; animation: none; transform: translate(-3px, -10px); }
 /* Focus timer: icon, minutes and 4 Poké Balls (filled = sessions done towards the next item) */
@@ -91,9 +92,13 @@ button { font: inherit; color: inherit; }
 #streak-days { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1; color: var(--accent); white-space: nowrap; }
 #streak-days b, #shiny-odds { font-size: 12px; font-weight: normal; line-height: 1; }
 #shiny-odds { color: var(--shiny); white-space: nowrap; }
+.shiny-line { display: flex; align-items: center; gap: 6px; }
+.shiny-line img { width: 22px; height: 22px; }
+.grow { flex: 1; }
 #emblems { display: flex; flex-wrap: wrap; gap: 4px; }
 #emblems span { font-size: 9px; padding: 2px 5px; border: 1px solid var(--accent); color: var(--accent); border-radius: 5px; }
 /* Number of items in the bag, in a dot */
+.count.all { background: var(--ok); }
 .count { position: absolute; right: 6px; top: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--accent); color: #1a1405; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 
@@ -119,9 +124,7 @@ button { font: inherit; color: inherit; }
 .branch { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; color: var(--text); font-size: 11px; }
 .branch img { width: 64px; height: 64px; }
 
-/* Middle column: goals */
-.mid-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 8px; }
-.mid-head h2 { font-size: 12px; margin: 0; color: var(--accent); }
+/* Goals page */
 #goals { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 #goals li {
   display: flex; align-items: center; gap: 10px;
@@ -165,9 +168,29 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .cell.locked img.icon { animation: none; }
 @keyframes iconflip { 0% { object-position: 50% 0; } 50% { object-position: 50% 100%; } }
 
-/* Right column: companion */
-#pet { padding: 8px 12px 10px; align-items: stretch; }
-#pet-sprite-btn { background: none; border: 0; padding: 0; position: relative; align-self: center; }
+/* Companion in the middle: sprite, name and notes in the centre column, bars on both sides */
+#pet { display: grid; grid-template-columns: minmax(0, 1fr) 230px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; justify-items: center; align-content: center; min-height: 0; }
+#pet > *:not(#pet-alive), #pet-notes, #sleep-btn { grid-column: 2; }
+#pet-alive { display: contents; }
+#pet-sprite-btn { background: none; border: 0; padding: 0; position: relative; grid-row: 1; }
+.name-row { grid-row: 2; }
+#pet-level { grid-row: 3; }
+#pet-buffs { grid-row: 4; }
+#pet-notes { grid-row: 5; }
+#sleep-btn { grid-row: 6; margin-top: 6px; min-width: 150px; }
+#pet-ko { grid-column: 2; grid-row: 5 / span 2; }
+.stats { align-self: center; justify-self: stretch; grid-row: 1 / span 3; }
+.stats.sl { grid-column: 1; padding-right: 14px; }
+.stats.sr { grid-column: 3; padding-left: 14px; }
+.portrait #pet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
+.portrait #pet > *:not(#pet-alive), .portrait #pet-notes, .portrait #sleep-btn { grid-column: 1 / -1; }
+.portrait .stats { grid-row: 5; align-self: start; padding: 8px 0 0; }
+.portrait .stats.sl { grid-column: 1; padding-right: 8px; }
+.portrait .stats.sr { grid-column: 2; padding-left: 8px; }
+.portrait #pet-notes { grid-row: 6; }
+.portrait #sleep-btn { grid-row: 7; }
+.portrait #pet-ko { grid-row: 5 / span 2; }
+.portrait #avatar { width: 160px; height: 160px; }
 #avatar { width: 112px; height: 112px; display: block; animation: bob 2.4s steps(2) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; filter: brightness(.6); }
@@ -190,14 +213,14 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet.shiny #avatar-name { color: var(--shiny); }
 #pet-level { text-align: center; margin: 2px 0 2px; }
 #pet-buffs { text-align: center; color: var(--accent); min-height: 4px; margin-bottom: 4px; }
-.stat { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin: 3px 0; }
+.stat { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin: 5px 0; }
 .bar { height: 7px; background: #0e1119; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .6s; }
 .bar i.mid { background: var(--warn); }
 .bar i.low { background: var(--bad); }
 .bar.xp i { background: var(--xp); }
-#pet-cool, #pet-evo, #pet-rest { margin-top: 3px; text-align: center; }
-#sleep-btn { margin-top: 6px; width: 100%; }
+#pet-notes { text-align: center; }
+#pet-cool, #pet-evo, #pet-rest { margin-top: 1px; text-align: center; }
 #pet-ko { text-align: center; font-size: 12px; color: var(--muted); }
 #pet-ko p { margin: 6px 0 8px; }
 #pet-ko .bar i { background: var(--accent); }

@@ -23,33 +23,71 @@
 </head>
 <body>
 <div id="stage">
-  <section class="col left">
-    <div id="clock" class="pixel">--:--</div>
-    <div id="date">&nbsp;</div>
+  <header id="top">
+    <div class="clockbox">
+      <div id="clock" class="pixel">--:--</div>
+      <div id="date">&nbsp;</div>
+    </div>
     <div id="weather" class="card">
       <!-- The weather is shown by Castform, in the form of the current weather -->
       <div class="w-row"><img id="w-icon" alt=""><div><span id="w-temp" class="pixel">--°</span><div id="w-desc" data-i18n="weatherLoading">Weather…</div></div></div>
       <div id="w-range" class="muted">&nbsp;</div>
       <div id="w-boost"></div>
     </div>
-    <div class="left-foot">
-      <!-- Tiles with Emerald graphics: focus timer (Focus Band, one Poké Ball every 25 minutes towards
-           the next item), streak (Fire Stone), shiny odds (Star Piece), bag (Brendan's bag from the Bag
-           menu), settings (Magnemite's icon) -->
-      <div class="tiles">
-        <button id="focus-btn" class="tile card big wide" aria-label="Focus: tap to start or stop" data-i18n-aria="focusAria"><img src="sprites/items/ui-focus.png" alt=""><span id="focus-time" class="pixel"></span><span id="focus-pips"></span></button>
-        <div class="tile card"><img src="sprites/items/ui-streak.png" alt=""><span id="streak-days"></span></div>
-        <div class="tile card"><img src="sprites/items/ui-shiny.png" alt=""><span id="shiny-odds" class="pixel"></span></div>
-        <button id="bag-btn" class="tile card big" aria-label="Bag" data-i18n-aria="bag"><img class="bag" src="sprites/fx/bag.png" alt=""><span id="bag-count" class="count hidden"></span></button>
-        <button id="gear" class="tile card big" aria-label="settings" data-i18n-aria="settingsLink"><img class="icon" src="sprites/icons/81.png" alt=""></button>
+  </header>
+
+  <section id="pet">
+    <button id="pet-sprite-btn" aria-label="Change companion" data-i18n-aria="changeCompanion">
+      <img id="avatar" alt="">
+      <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
+      <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
+    </button>
+    <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
+    <div id="pet-level" class="muted"></div>
+    <div id="pet-buffs" class="tiny"></div>
+    <div id="pet-alive">
+      <div class="stats sl">
+        <div class="stat"><span data-i18n="statFood">Fullness</span><div class="bar"><i id="b-food"></i></div></div>
+        <div class="stat"><span data-i18n="statPlay">Happiness</span><div class="bar"><i id="b-play"></i></div></div>
       </div>
+      <div class="stats sr">
+        <div class="stat"><span data-i18n="statHealth">Health</span><div class="bar"><i id="b-health"></i></div></div>
+        <div class="stat"><span data-i18n="statXp">Exp.</span><div class="bar xp"><i id="b-xp"></i></div></div>
+      </div>
+      <div id="pet-notes">
+        <div id="pet-cool" class="muted tiny"></div>
+        <div id="pet-evo" class="muted tiny"></div>
+        <div id="pet-rest" class="muted tiny"></div>
+      </div>
+      <button id="sleep-btn" class="btn ghost small">Put to sleep</button>
+    </div>
+    <div id="pet-ko" class="hidden">
+      <p id="pet-ko-text"></p>
+      <div class="bar"><i id="b-find"></i></div>
     </div>
   </section>
 
-  <section class="col mid">
-    <header class="mid-head">
+  <!-- Dock with Emerald graphics: goals, focus timer (Focus Band, one Poké Ball every 25 minutes towards
+       the next item), streak (Fire Stone), bag (Brendan's bag from the Bag menu), collection (Poké Ball),
+       settings (Magnemite's icon) -->
+  <nav id="dock">
+    <button id="goals-btn" class="tile card big" aria-label="Goals" data-i18n-aria="goalsTitle"><span class="goal-ico"></span><span id="goals-count" class="count hidden"></span></button>
+    <button id="focus-btn" class="tile card big wide" aria-label="Focus: tap to start or stop" data-i18n-aria="focusAria"><img src="sprites/items/ui-focus.png" alt=""><span id="focus-time" class="pixel"></span><span id="focus-pips"></span></button>
+    <div class="tile card big"><img src="sprites/items/ui-streak.png" alt=""><span id="streak-days"></span></div>
+    <button id="bag-btn" class="tile card big" aria-label="Bag" data-i18n-aria="bag"><img class="bag" src="sprites/fx/bag.png" alt=""><span id="bag-count" class="count hidden"></span></button>
+    <button id="dex-btn" class="tile card big" aria-label="Collection" data-i18n-aria="dexTitle"><img src="sprites/items/ui-ball.png" alt=""></button>
+    <button id="gear" class="tile card big" aria-label="settings" data-i18n-aria="settingsLink"><img class="icon" src="sprites/icons/81.png" alt=""></button>
+  </nav>
+</div>
+
+<!-- Goals -->
+<div id="goals-page" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
       <h2 class="pixel" data-i18n="goalsTitle">GOALS</h2>
       <span id="progress" class="muted"></span>
+      <span class="grow"></span>
+      <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
     <ul id="goals"></ul>
     <form id="add" autocomplete="off">
@@ -61,32 +99,7 @@
       <label class="chk"><input type="checkbox" id="add-daily" checked><span data-i18n="daily">every day</span></label>
       <button type="submit" class="btn">+</button>
     </form>
-  </section>
-
-  <section class="col right card" id="pet">
-    <button id="pet-sprite-btn" aria-label="Change companion" data-i18n-aria="changeCompanion">
-      <img id="avatar" alt="">
-      <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
-      <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
-    </button>
-    <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
-    <div id="pet-level" class="muted"></div>
-    <div id="pet-buffs" class="tiny"></div>
-    <div id="pet-alive">
-      <div class="stat"><span data-i18n="statFood">Fullness</span><div class="bar"><i id="b-food"></i></div></div>
-      <div class="stat"><span data-i18n="statPlay">Happiness</span><div class="bar"><i id="b-play"></i></div></div>
-      <div class="stat"><span data-i18n="statHealth">Health</span><div class="bar"><i id="b-health"></i></div></div>
-      <div class="stat"><span data-i18n="statXp">Exp.</span><div class="bar xp"><i id="b-xp"></i></div></div>
-      <div id="pet-cool" class="muted tiny"></div>
-      <div id="pet-evo" class="muted tiny"></div>
-      <div id="pet-rest" class="muted tiny"></div>
-      <button id="sleep-btn" class="btn ghost small">Put to sleep</button>
-    </div>
-    <div id="pet-ko" class="hidden">
-      <p id="pet-ko-text"></p>
-      <div class="bar"><i id="b-find"></i></div>
-    </div>
-  </section>
+  </div>
 </div>
 
 <!-- Wild encounter: shows up every 3 hours -->
@@ -129,6 +142,7 @@
     <header class="panel-head">
       <h2 class="pixel" data-i18n="dexTitle">COLLECTION</h2>
       <span id="dex-hint" class="muted"></span>
+      <span class="shiny-line"><img src="sprites/items/ui-shiny.png" alt=""><span id="shiny-odds" class="pixel"></span></span>
       <div id="emblems"></div>
       <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
