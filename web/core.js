@@ -55,6 +55,10 @@
     EXP_HOURS: [1, 2, 4], EXP_MIN_NEED: 30,
     EXP_XP_PER_H: 0.5,                    // half a level of experience per hour
     EXP_CLEAN_LOSS: 30,
+    // Tokens pay for the minigames: one per goal ticked for the first time in the day.
+    TOKEN_MAX: 10, SAFARI_COST: 1,
+    // Safari Zone: Safari Balls, then catch and flee odds in % by rarity (common, uncommon, rare, legendary).
+    SAFARI_BALLS: 6, SAFARI_CATCH: [60, 40, 25, 10], SAFARI_FLEE: [10, 15, 25, 35],
   };
   C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
 
@@ -140,6 +144,34 @@
       minRarity: lv >= 60 ? (rng() < 0.3 ? 2 : 1) : lv >= 30 ? 1 : 0,
       cleanLoss: C.EXP_CLEAN_LOSS,
     };
+  }
+
+  // Safari Zone, turn by turn. Bait: harder to flee but a bit harder to catch. Rock: easier to catch but it flees
+  // more. Ball: a catch attempt. Run: leave. After every action but Run the Pokémon may flee.
+  const safariStart = (rarity) => ({ rarity, balls: C.SAFARI_BALLS, catchMult: 1, fleeMult: 1 });
+  function safariOdds(st) {
+    return {
+      catch: Math.min(95, Math.max(1, C.SAFARI_CATCH[st.rarity] * st.catchMult)),
+      flee: Math.min(90, Math.max(5, C.SAFARI_FLEE[st.rarity] * st.fleeMult)),
+    };
+  }
+  // Returns { st, outcome, event }: outcome is null while the encounter goes on, otherwise
+  // 'caught', 'fled', 'out' (no balls left) or 'run'; event says what happened for the message.
+  function safariTurn(st, action, rng) {
+    rng = rng || Math.random;
+    const n = Object.assign({}, st);
+    if (action === 'run') return { st: n, outcome: 'run', event: 'run' };
+    let event = action;
+    if (action === 'bait') { n.catchMult = Math.max(0.25, n.catchMult * 0.7); n.fleeMult = Math.max(0.25, n.fleeMult * 0.5); }
+    else if (action === 'rock') { n.catchMult = Math.min(4, n.catchMult * 1.6); n.fleeMult = Math.min(4, n.fleeMult * 2); }
+    else if (action === 'ball') {
+      n.balls -= 1;
+      if (rng() * 100 < safariOdds(st).catch) return { st: n, outcome: 'caught', event: 'caught' };
+      event = 'miss';
+      if (n.balls <= 0) return { st: n, outcome: 'out', event: 'out' };
+    } else return { st: n, outcome: null, event: 'none' };
+    if (rng() * 100 < safariOdds(n).flee) return { st: n, outcome: 'fled', event: 'fled' };
+    return { st: n, outcome: null, event };
   }
 
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
@@ -301,7 +333,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

@@ -89,6 +89,7 @@
     <div class="tile card big"><img src="sprites/items/ui-streak.png" alt=""><span id="streak-days"></span></div>
     <button id="bag-btn" class="tile card big" aria-label="Bag" data-i18n-aria="bag"><img class="bag" src="sprites/fx/bag.png" alt=""><span id="bag-count" class="count hidden"></span></button>
     <button id="dex-btn" class="tile card big" aria-label="Collection" data-i18n-aria="dexTitle"><img src="sprites/items/ui-ball.png" alt=""></button>
+    <button id="games-btn" class="tile card big" aria-label="Games" data-i18n-aria="gamesAria"><img src="sprites/items/safari.png" alt=""><span id="token-count" class="count hidden"></span></button>
     <button id="gear" class="tile card big" aria-label="settings" data-i18n-aria="settingsLink"><img class="icon" src="sprites/icons/81.png" alt=""></button>
   </nav>
 </div>
@@ -119,6 +120,49 @@
 <button id="wild" class="hidden pixel" aria-label="Encounter!" data-i18n-aria="wildAria">!</button>
 
 <!-- Cards: rewards, evolutions, fainting -->
+<!-- Games -->
+<div id="games-page" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="gamesTitle">GAMES</h2>
+      <span class="muted"><span data-i18n="tokens">Tokens</span> <b id="games-tokens" class="pixel"></b></span>
+      <span class="grow"></span>
+      <button class="btn ghost close" data-i18n="close">Close</button>
+    </header>
+    <p class="muted tiny" data-i18n="tokensHint"></p>
+    <div id="games-list">
+      <button id="play-safari" class="game card"><img src="sprites/items/safari.png" alt=""><span><b data-i18n="safariName">Safari Zone</b><small data-i18n="safariDesc"></small></span><em id="safari-cost"></em></button>
+      <button id="play-battle" class="game card" disabled><img src="sprites/items/type-2.png" alt=""><span><b data-i18n="battleName">Type battle</b></span><em data-i18n="soonTag">soon</em></button>
+    </div>
+  </div>
+</div>
+
+<!-- Safari Zone -->
+<div id="safari" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="safariTitle">SAFARI ZONE</h2>
+      <span id="safari-balls" class="muted"></span>
+      <span class="grow"></span>
+      <button id="safari-close" class="btn ghost" data-i18n="close">Close</button>
+    </header>
+    <div id="safari-body">
+      <div id="safari-scene"><div id="safari-spot"><img id="safari-mon" alt=""></div></div>
+      <div id="safari-side">
+        <p id="safari-msg"></p>
+        <div class="stat"><span data-i18n="sCatch">Catch</span><div class="bar xp"><i id="s-catch"></i></div><em id="s-catch-v"></em></div>
+        <div class="stat"><span data-i18n="sFlee">Flee</span><div class="bar"><i id="s-flee" class="bad"></i></div><em id="s-flee-v"></em></div>
+        <div id="safari-actions">
+          <button class="btn" data-a="ball"><img src="sprites/items/safari.png" alt=""><span data-i18n="sBall">Safari Ball</span></button>
+          <button class="btn" data-a="bait"><img src="sprites/items/berry.png" alt=""><span data-i18n="sBait">Bait</span></button>
+          <button class="btn" data-a="rock"><img src="sprites/items/stone.png" alt=""><span data-i18n="sRock">Rock</span></button>
+          <button class="btn ghost" data-a="run"><span data-i18n="sRun">Run</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="reward" class="overlay hidden">
   <div class="reward-card">
     <div id="reward-title" class="pixel"></div>

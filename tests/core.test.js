@@ -248,3 +248,35 @@ test('expeditions: destination, readiness and rewards', () => {
   assert.equal(K.expeditionReward(60, 1, low).minRarity, 2);
   assert.equal(K.expeditionReward(60, 1, high).minRarity, 1);
 });
+
+test('safari zone: odds, actions and outcomes', () => {
+  const seq = (...v) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
+  let st = K.safariStart(0);
+  assert.deepEqual(K.safariOdds(st), { catch: 60, flee: 10 });
+  assert.deepEqual(K.safariOdds(K.safariStart(3)), { catch: 10, flee: 35 });
+  // A ball that catches
+  let r = K.safariTurn(st, 'ball', seq(0.5));
+  assert.equal(r.outcome, 'caught'); assert.equal(r.st.balls, 5);
+  // A miss, then the Pokémon stays (flee roll above 10%)
+  r = K.safariTurn(st, 'ball', seq(0.9, 0.5));
+  assert.equal(r.outcome, null); assert.equal(r.event, 'miss'); assert.equal(r.st.balls, 5);
+  // A miss and it flees
+  assert.equal(K.safariTurn(st, 'ball', seq(0.9, 0.05)).outcome, 'fled');
+  // The last ball missed
+  assert.equal(K.safariTurn({ rarity: 0, balls: 1, catchMult: 1, fleeMult: 1 }, 'ball', seq(0.9)).outcome, 'out');
+  // Bait lowers both, rock raises both
+  const bait = K.safariTurn(st, 'bait', seq(0.99)).st;
+  assert.ok(bait.catchMult < 1 && bait.fleeMult < 1);
+  const rock = K.safariTurn(st, 'rock', seq(0.99)).st;
+  assert.ok(rock.catchMult > 1 && rock.fleeMult > 1);
+  // Rock can make it flee, run always leaves, the input state is not changed
+  assert.equal(K.safariTurn(st, 'rock', seq(0.0)).outcome, 'fled');
+  assert.equal(K.safariTurn(st, 'run').outcome, 'run');
+  assert.deepEqual(st, { rarity: 0, balls: 6, catchMult: 1, fleeMult: 1 });
+  // Odds stay inside their limits
+  let x = K.safariStart(3);
+  for (let i = 0; i < 12; i++) x = K.safariTurn(x, 'rock', seq(0.99)).st;
+  assert.ok(K.safariOdds(x).catch <= 95 && K.safariOdds(x).flee <= 90);
+  for (let i = 0; i < 20; i++) x = K.safariTurn(x, 'bait', seq(0.99)).st;
+  assert.ok(K.safariOdds(x).catch >= 1 && K.safariOdds(x).flee >= 5);
+});

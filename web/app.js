@@ -73,6 +73,7 @@
     s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
+    s.tokens = s.tokens || 0;
     s.exp = s.exp || null;   // { uid, biome, hours, startedAt, returnAt } while the companion is away
     // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
     s.best = s.best || {};
@@ -611,6 +612,7 @@
     renderGoals();
     if (!firstTime) return;
     state.berries += 1;
+    state.tokens = Math.min(C.TOKEN_MAX, state.tokens + 1);
     react('cheer');
 
     const p = pet();
@@ -678,20 +680,20 @@
     opts = Object.assign({}, opts);
     // Lure and Charm are used up by the next encounter they improve.
     const used = [];
-    if (state.next.minRarity > (opts.minRarity || 0)) {
+    if (!opts.found && state.next.minRarity > (opts.minRarity || 0)) {
       opts.minRarity = state.next.minRarity;
       state.next.minRarity = 0;
       used.push(itemName('lure'));
     }
     let pct = opts.shinyPct != null ? Math.max(opts.shinyPct, shinyPctNow()) : shinyPctNow();
-    if (state.next.shinyMult > 1) {
+    if (!opts.found && state.next.shinyMult > 1) {
       pct = Math.min(100, pct * state.next.shinyMult);
       state.next.shinyMult = 1;
       used.push(itemName('charm'));
     }
     opts.shinyPct = pct;
 
-    const found = findEncounter(opts);
+    const found = opts.found || findEncounter(opts);
     if (!found || found.dup) {
       // Duplicate: no new companion, a Rare Candy instead.
       state.bag.candy += 1;
@@ -1101,6 +1103,7 @@
     renderCare();
   }
   function renderSide() {
+    renderTokens();
     const n = streakNow();
     $('#streak-days').innerHTML = '<b class="pixel">' + n + '</b> ' + t('streakDays', n);
     $('#shiny-odds').textContent = t('shinyOdds', { pct: fmtOdds(shinyPctNow()) });
@@ -1156,6 +1159,73 @@
     menu.classList.remove('hidden');
   });
   $('#exp-hours').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) startExpedition(parseInt(b.dataset.h, 10)); });
+
+
+  // ---------- Games: tokens and the Safari Zone ----------
+  function renderTokens() {
+    const n = state.tokens, c = $('#token-count');
+    c.textContent = n;
+    c.classList.toggle('hidden', n <= 0);
+    $('#games-tokens').textContent = n + '/' + C.TOKEN_MAX;
+    $('#safari-cost').textContent = t('costTag', { n: C.SAFARI_COST });
+    $('#play-safari').disabled = n < C.SAFARI_COST;
+  }
+  let safari = null;   // { st, found, over }
+  function openGames() { renderTokens(); $('#games-page').classList.remove('hidden'); }
+  $('#games-btn').addEventListener('click', openGames);
+  function renderSafari() {
+    const o = K.safariOdds(safari.st);
+    $('#s-catch').style.width = o.catch + '%';
+    $('#s-flee').style.width = o.flee + '%';
+    $('#s-catch-v').textContent = Math.round(o.catch) + '%';
+    $('#s-flee-v').textContent = Math.round(o.flee) + '%';
+    $('#safari-balls').textContent = t('sBalls', { n: safari.st.balls });
+    $('#safari').classList.toggle('done', safari.over);
+  }
+  function startSafari() {
+    if (state.tokens < C.SAFARI_COST || safari) return;
+    state.tokens -= C.SAFARI_COST;
+    // Mostly uncommon, sometimes rare, rarely legendary.
+    const roll = Math.random();
+    const found = findEncounter({ minRarity: roll < 0.1 ? 3 : roll < 0.4 ? 2 : 1 });
+    if (!found) { state.tokens += C.SAFARI_COST; return; }
+    safari = { st: K.safariStart(rarity(found.id)), found, over: false };
+    const who = name(found.id, found.form);
+    $('#safari-mon').src = sprite(found.id, found.shiny, found.form);
+    playFrames($('#safari-mon'));
+    const foot = (window.FEET && window.FEET[entryKey(found.id, normForm(found.id, found.form))]) || 0;
+    $('#safari-spot').style.setProperty('--foot', Math.round(foot * 112 / 64) + 'px');
+    $('#safari-msg').textContent = (found.shiny ? '★ ' : '') + t('safariApp', { who });
+    $('#games-page').classList.add('hidden');
+    $('#safari').classList.remove('hidden');
+    renderSafari();
+    save(); renderTokens();
+  }
+  function safariAct(action) {
+    if (!safari || safari.over) return;
+    const who = name(safari.found.id, safari.found.form);
+    const r = K.safariTurn(safari.st, action);
+    safari.st = r.st;
+    const MSG = { bait: 'sMsgBait', rock: 'sMsgRock', miss: 'sMsgMiss', caught: 'sMsgCaught', fled: 'sMsgFled', out: 'sMsgOut', run: 'sMsgRun' };
+    $('#safari-msg').textContent = t(MSG[r.event], { who });
+    if (r.event === 'miss' || r.event === 'bait' || r.event === 'rock') playFrames($('#safari-mon'));
+    if (r.outcome) {
+      safari.over = true;
+      if (r.outcome === 'caught') encounter(t('safariTitle'), { found: safari.found });
+      if (r.outcome === 'fled' || r.outcome === 'out') $('#safari-mon').style.opacity = .35;
+      save(); renderPet();
+    }
+    renderSafari();
+  }
+  function closeSafari() {
+    $('#safari').classList.add('hidden');
+    $('#safari-mon').style.opacity = '';
+    safari = null;
+    renderTokens();
+  }
+  $('#play-safari').addEventListener('click', startSafari);
+  $('#safari-close').addEventListener('click', closeSafari);
+  $('#safari-actions').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) safariAct(b.dataset.a); });
 
   // ---------- Care ----------
   // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.
