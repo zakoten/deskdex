@@ -77,11 +77,30 @@ def render(name):
     top, bottom = palettes[0][1], palettes[0][2]
     back = Image.new("RGBA", out.size)
     back.putdata([(*blend(top, bottom, y / 159), 255) for y in range(160) for _ in range(240)])
-    back.alpha_composite(out)
+    # The game puts the opponent's platform at the top right; here it is moved to the middle of the picture
+    # (centre at 120, 100) because the companion stands on it.
+    if box:
+        platform = out.crop((box[0], box[1], box[2] + 1, box[3] + 1))
+        back.alpha_composite(platform, (120 - platform.width // 2, 100 - platform.height // 2))
+    else:
+        back.alpha_composite(out)
     return back
 
 
+def write_feet():
+    """Empty pixels under each sprite's feet (first frame), so the app can stand every companion on the platform."""
+    import json
+    feet = {}
+    for f in sorted((OUT / "normal").glob("*.png")):
+        im = Image.open(f).convert("RGBA")
+        box = im.crop((0, 0, im.width, im.height // 2)).getchannel("A").getbbox()
+        feet[f.stem] = im.height // 2 - box[3] if box else 0
+    (OUT / "feet.js").write_text("window.FEET = " + json.dumps(feet, separators=(",", ":")) + ";\n")
+    print("feet", len(feet))
+
+
 def main():
+    write_feet()
     dest = OUT / "bg"
     dest.mkdir(parents=True, exist_ok=True)
     for name in ENVIRONMENTS:

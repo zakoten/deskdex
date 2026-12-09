@@ -998,6 +998,8 @@
     if ($('#avatar').getAttribute('src') !== src) {
       $('#avatar').src = src;
       $('#night-avatar').src = src;
+      const foot = (window.FEET && window.FEET[entryKey(p.id, shownForm(p))]) || 0;
+      $('#pet-sprite-btn').style.setProperty('--foot', Math.round(foot * 112 / 64) + 'px');
       if (!p.ko && !state.sleep.since) playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);

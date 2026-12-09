@@ -175,8 +175,9 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   background: #1d2a3a center / 100% 100% no-repeat; image-rendering: pixelated; transition: filter 1s; }
 #pet.sleeping #scene { filter: brightness(.55); }
 #pet.ko #scene { filter: grayscale(1) brightness(.5); }
-/* The platform of the Emerald background sits at 73% / 44% of the picture: the companion stands on it. */
-#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 73%; top: 54%; transform: translate(-50%, -100%); }
+/* The platform is drawn at the middle of the picture (50% / 62.5%): the companion's feet stand on its centre. --foot is the empty space under that
+   sprite's feet (sprites/feet.js), so the feet themselves land on it. */
+#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 2px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
 #avatar { width: 112px; height: 112px; display: block; animation: bob 2.4s steps(2) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; }
