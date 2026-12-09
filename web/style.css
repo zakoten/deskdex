@@ -242,6 +242,17 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 /* Sleep: just the Z icon, in the top right corner of the info card */
 #sleep-btn { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #sleep-btn img { width: 22px; height: 22px; }
+#exp-btn { position: absolute; top: 8px; right: 54px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#exp-btn img { width: 24px; height: 24px; }
+#exp-menu { position: absolute; top: 48px; right: 10px; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+#exp-where { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+#exp-hours { display: flex; gap: 6px; }
+#exp-hours .btn { padding: 6px 12px; }
+#pet-away { font-size: 12px; color: var(--accent); margin: 2px 0 4px; }
+#scene-away { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-size: 13px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }
+#pet.away #mon, #pet.away #care, #pet.away #pet-emote { visibility: hidden; }
+#pet.away #info .stat { opacity: .5; }
+#pet.away #pet-perks, #pet.away #pet-evo { display: none; }
 #pet.sleeping #sleep-btn { border-color: var(--xp); background: rgba(111, 168, 255, .15); }
 #pet-ko { text-align: center; font-size: 12px; color: var(--muted); }
 #pet-ko p { margin: 6px 0 8px; }

@@ -51,6 +51,10 @@
     FORAGE_EVERY: 12 * HOUR,              // Lv. 75: the companion finds an item every 12 hours
     LUCK_SHINY_BONUS: 1,                  // Lv. 100: +1% shiny odds
     WILD_EVERY_INSIGHT: 2 * HOUR,         // Lv. 50: the "!" shows up every 2 hours
+    // Expeditions: the companion leaves for 1, 2 or 4 hours (not below 30% fullness or happiness).
+    EXP_HOURS: [1, 2, 4], EXP_MIN_NEED: 30,
+    EXP_XP_PER_H: 0.5,                    // half a level of experience per hour
+    EXP_CLEAN_LOSS: 30,
   };
   C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
 
@@ -113,6 +117,28 @@
       forage: lv >= C.PERK_LEVELS.forage,
       luck: lv >= C.PERK_LEVELS.luck,
       shinyBonus: lv >= C.PERK_LEVELS.luck ? C.LUCK_SHINY_BONUS : 0,
+    };
+  }
+
+  // Destination by the companion's main type (Gen III ids: 5 Ground, 6 Rock, 7 Bug, 8 Ghost, 9 Steel, 10 Fire,
+  // 11 Water, 12 Grass, 14 Psychic, 17 Dark). Each destination favours some types in the encounter it may bring.
+  C.BIOMES = { sea: [11], forest: [12, 7], cave: [6, 5, 9], volcano: [10], tower: [8, 17, 14], meadow: [1, 3, 13, 2, 4, 15, 16] };
+  function expeditionBiome(typeIds) {
+    const ty = (typeIds || [])[0];
+    for (const b of Object.keys(C.BIOMES)) if (b !== 'meadow' && C.BIOMES[b].includes(ty)) return b;
+    return 'meadow';
+  }
+  const expeditionReady = (p) => !!p && !p.ko && p.food >= C.EXP_MIN_NEED && p.play >= C.EXP_MIN_NEED;
+  // What an expedition brings back: experience (share of a level), one item per hour, maybe an encounter
+  // (at least uncommon from Lv. 30, sometimes rare from Lv. 60) and a dirtier companion.
+  function expeditionReward(lv, hours, rng) {
+    rng = rng || Math.random;
+    return {
+      xp: C.EXP_XP_PER_H * hours,
+      items: hours,
+      encounter: rng() < Math.min(1, 0.25 * hours),
+      minRarity: lv >= 60 ? (rng() < 0.3 ? 2 : 1) : lv >= 30 ? 1 : 0,
+      cleanLoss: C.EXP_CLEAN_LOSS,
     };
   }
 
@@ -275,7 +301,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

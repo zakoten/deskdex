@@ -226,3 +226,25 @@ test('medals and companion perks follow the level', () => {
   assert.deepEqual([p(99).shinyBonus, p(100).shinyBonus], [0, 1]);
   assert.equal(p(100).affinity && p(100).insight && p(100).forage && p(100).luck, true);
 });
+
+test('expeditions: destination, readiness and rewards', () => {
+  assert.equal(K.expeditionBiome([11]), 'sea');
+  assert.equal(K.expeditionBiome([12, 4]), 'forest');
+  assert.equal(K.expeditionBiome([6, 5]), 'cave');
+  assert.equal(K.expeditionBiome([10, 3]), 'volcano');
+  assert.equal(K.expeditionBiome([8]), 'tower');
+  assert.equal(K.expeditionBiome([1]), 'meadow');
+  assert.equal(K.expeditionBiome([]), 'meadow');
+  const ok = { ko: false, food: 30, play: 31 };
+  assert.equal(K.expeditionReady(ok), true);
+  assert.equal(K.expeditionReady(Object.assign({}, ok, { food: 29 })), false);
+  assert.equal(K.expeditionReady(Object.assign({}, ok, { ko: true })), false);
+  assert.equal(K.expeditionReady(null), false);
+  const low = () => 0, high = () => 0.99;
+  assert.deepEqual(K.expeditionReward(10, 2, low), { xp: 1, items: 2, encounter: true, minRarity: 0, cleanLoss: 30 });
+  assert.equal(K.expeditionReward(10, 1, high).encounter, false);   // 25% for one hour
+  assert.equal(K.expeditionReward(10, 4, high).encounter, true);    // always for four hours
+  assert.equal(K.expeditionReward(30, 1, high).minRarity, 1);
+  assert.equal(K.expeditionReward(60, 1, low).minRarity, 2);
+  assert.equal(K.expeditionReward(60, 1, high).minRarity, 1);
+});

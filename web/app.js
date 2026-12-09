@@ -73,6 +73,7 @@
     s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
+    s.exp = s.exp || null;   // { uid, biome, hours, startedAt, returnAt } while the companion is away
     // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
     s.best = s.best || {};
     for (const p of s.pets) { const k = entryKey(p.id, normForm(p.id, p.form)); s.best[k] = Math.max(s.best[k] || 0, p.lv); }
@@ -149,6 +150,7 @@
   const streakNow = () => K.streakNow(state.streak, today(), yesterday());
   // The companion's level unlocks perks (see core.js), except while it is fainted.
   const perks = () => { const p = pet(); return K.companionPerks(p && !p.ko ? p.lv : 0); };
+  const away = (p) => !!(state.exp && p && state.exp.uid === p.uid);
   const shinyPctNow = () => Math.min(100, K.shinyPct(state.settings.shinyPct, streakNow()) + perks().shinyBonus);
   const typeShinyPct = () => shinyPctNow() + C.TYPE_SHINY_BONUS;
   const pickItem = (only) => R.pickWeighted(C.ITEM_WEIGHTS, only);
@@ -271,8 +273,14 @@
   function simulate() {
     const now = clockNow();
     // If the clock is behind the last moment seen, now equals lastTick: the simulation waits instead of running in reverse.
-    const dtH = Math.max(0, Math.min((now - state.lastTick) / HOUR, 24 * 14));
+    let dtH = Math.max(0, Math.min((now - state.lastTick) / HOUR, 24 * 14));
+    // The time spent on an expedition leaves needs, growth and cleanliness untouched.
+    if (state.exp) {
+      const awayH = Math.max(0, (Math.min(now, state.exp.returnAt) - Math.max(state.lastTick, state.exp.startedAt)) / HOUR);
+      dtH = Math.max(0, dtH - awayH);
+    }
     state.lastTick = now;
+    if (state.exp && now >= state.exp.returnAt) finishExpedition();
     const sleeping = !!state.sleep.since;
     if (sleeping) state.sleep.min += dtH * 60;
 
@@ -287,7 +295,7 @@
     }
 
     const p = pet();
-    if (p && !p.ko) {
+    if (p && !p.ko && !away(p)) {
       // While Leftovers are active fullness and happiness stay put (only for the covered time).
       const fedH = Math.max(0, Math.min(dtH, (state.leftoversUntil - (now - dtH * HOUR)) / HOUR));
       const hungryH = dtH - fedH;
@@ -413,7 +421,7 @@
   // Lv. 75 perk: the companion finds an item on its own every 12 hours.
   function forage(now) {
     const p = pet();
-    if (!p || p.ko || !K.companionPerks(p.lv).forage) return;
+    if (!p || p.ko || away(p) || !K.companionPerks(p.lv).forage) return;
     if (!state.forageAt) { state.forageAt = now + C.FORAGE_EVERY; return; }
     if (now < state.forageAt || state.sleep.since) return;
     state.forageAt = now + C.FORAGE_EVERY;
@@ -475,6 +483,7 @@
     const cur = pet();
     if (cur && cur.ko && cur.uid !== petUid) return false;
     if (cur && cur.uid === petUid) return true;
+    if (state.exp) { hint(t('awayNoSwap')); return false; }
     state.sleep.since = null;
     state.companion = petUid;
     save();
@@ -486,6 +495,7 @@
   let wakeUntil = 0;
   let lastNightOn = null;
   $('#sleep-btn').addEventListener('click', () => {
+    if (away(pet())) return;
     if (state.sleep.since) state.sleep.since = null;
     else { state.sleep.since = Date.now(); wakeUntil = 0; }
     save();
@@ -1049,7 +1059,17 @@
       (Date.now() < state.leftoversUntil ? chip('leftovers', state.leftoversUntil - Date.now()) : '');
     setScene(p);
     $('#pet-alive').classList.toggle('hidden', p.ko);
-    $('#sleep-btn').classList.toggle('hidden', p.ko);
+    const isAway = away(p);
+    $('#pet').classList.toggle('away', isAway);
+    $('#sleep-btn').classList.toggle('hidden', p.ko || isAway);
+    $('#exp-btn').classList.toggle('hidden', p.ko || isAway || !!state.sleep.since);
+    if (isAway || p.ko || state.sleep.since) $('#exp-menu').classList.add('hidden');
+    $('#pet-away').classList.toggle('hidden', !isAway);
+    $('#scene-away').classList.toggle('hidden', !isAway);
+    if (isAway) {
+      $('#pet-away').textContent = t('expAway', { who: label(p), place: t('biome_' + state.exp.biome), time: hhmm(state.exp.returnAt) });
+      $('#scene-away').textContent = t('sceneAway');
+    }
     $('#pet-ko').classList.toggle('hidden', !p.ko);
     if (p.ko) {
       $('#pet-ko-text').textContent = t('koText', { f: p.find, n: C.FIND_GOALS });
@@ -1098,6 +1118,45 @@
   }
 
 
+
+  // ---------- Expeditions ----------
+  const biomeOf = (p) => K.expeditionBiome(types(p.id));
+  const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  function startExpedition(hours) {
+    const p = pet();
+    if (!p || state.exp || state.sleep.since || !K.expeditionReady(p)) { hint(t('expNotReady')); return; }
+    const now = clockNow();
+    state.exp = { uid: p.uid, biome: biomeOf(p), hours, startedAt: now, returnAt: now + hours * HOUR };
+    tool = null;
+    $('#exp-menu').classList.add('hidden');
+    save();
+    renderPet();
+  }
+  function finishExpedition() {
+    const e = state.exp;
+    const p = state.pets.find((x) => x.uid === e.uid);
+    state.exp = null;
+    if (!p || p.ko) return;
+    const place = t('biome_' + e.biome);
+    const r = K.expeditionReward(p.lv, e.hours);
+    notify({ title: t('expBackTitle'), img: monSprite(p), name: label(p), note: t('expBackNote', { who: label(p), place }) });
+    p.clean = clamp(p.clean - r.cleanLoss);
+    gainXp(p, r.xp);
+    for (let i = 0; i < r.items; i++) giveItem(pickItem(), t('expTitle'), t('expWhy', { place }));
+    if (r.encounter) encounter(t('expTitle'), { minRarity: r.minRarity, boost: C.BIOMES[e.biome] });
+    react('cheer');
+  }
+  $('#exp-btn').addEventListener('click', () => {
+    const menu = $('#exp-menu');
+    if (!menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+    const p = pet();
+    if (!p || p.ko || state.exp || state.sleep.since) return;
+    $('#exp-where').textContent = t('expMenu', { place: t('biome_' + biomeOf(p)) });
+    $('#exp-hours').innerHTML = C.EXP_HOURS.map((h) => '<button class="btn" data-h="' + h + '">' + t('expHours', { h }) + '</button>').join('');
+    menu.classList.remove('hidden');
+  });
+  $('#exp-hours').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) startExpedition(parseInt(b.dataset.h, 10)); });
+
   // ---------- Care ----------
   // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.
   let tool = null, emoteTimer = 0, rubbed = 0, lastPt = null, hintTimer = 0;
@@ -1119,7 +1178,7 @@
     if (emoteTimer) return;
     const p = pet();
     const night = K.isNightHour(state.settings, new Date(clockNow()).getHours());
-    bubble(p ? K.needOf(p, night, !!state.sleep.since) : null);
+    bubble(p && !away(p) ? K.needOf(p, night, !!state.sleep.since) : null);
   }
   function jump() {
     const m = monEl();
@@ -1158,11 +1217,11 @@
     const tc = toy.querySelector('.count');
     tc.textContent = wait > 0 ? Math.ceil(wait / 60000) + 'm' : '';
     tc.classList.toggle('hidden', wait <= 0);
-    if (!p || p.ko || state.sleep.since) tool = null;
+    if (!p || p.ko || state.sleep.since || away(p)) tool = null;
   }
   function pat() {
     const p = pet();
-    if (!p || p.ko || state.sleep.since) return;
+    if (!p || p.ko || state.sleep.since || away(p)) return;
     if (tool === 'berry') {
       if (state.berries <= 0) { hint(t('noBerries')); return; }
       if (p.food >= 99) { emote('full', 1800); hint(t('fullUp')); return; }
@@ -1203,7 +1262,7 @@
   }
   function toyPlay() {
     const p = pet();
-    if (!p || p.ko || state.sleep.since || Date.now() < state.care.toyAt) return;
+    if (!p || p.ko || state.sleep.since || away(p) || Date.now() < state.care.toyAt) return;
     state.care.toyAt = Date.now() + C.TOY_COOLDOWN;
     p.play = clamp(p.play + C.TOY_PLAY);
     emote('heart', 2500); jump(); playFrames($('#avatar'));
@@ -1221,7 +1280,7 @@
   // Greeting at the first look of the day (from 8:00) and a yawn an hour before the night screen.
   function dailyMoods() {
     const p = pet(), h = new Date(clockNow()).getHours(), c = state.care;
-    if (!p || p.ko || state.sleep.since) return;
+    if (!p || p.ko || state.sleep.since || away(p)) return;
     if (c.greetDay !== today() && h >= C.GIFT_HOUR) { c.greetDay = today(); react('greet'); save(); }
     else if (c.yawnDay !== today() && (h + 1) % 24 === state.settings.nightFrom) { c.yawnDay = today(); react('yawn'); save(); }
   }
@@ -1248,7 +1307,7 @@
     for (const { id, form } of ENTRIES) medals += K.medalOf(state.best[entryKey(id, form)]);
     $('#medal-count').textContent = medals + '/' + ENTRIES.length * C.MEDAL_LEVELS.length;
     const cur = pet();
-    $('#dex-hint').textContent = cur && cur.ko ? t('dexKo', { who: label(cur) }) : t('dexHint');
+    $('#dex-hint').textContent = cur && cur.ko ? t('dexKo', { who: label(cur) }) : state.exp ? t('awayNoSwap') : t('dexHint');
     const team = $('#team-grid');
     team.innerHTML = '';
     const fi = (p) => formsOf(p.id).indexOf(normForm(p.id, p.form));

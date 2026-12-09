@@ -37,6 +37,8 @@ ITEMS = {
     "leftovers": "leftovers",
     # Care: Pecha Berry (feeding), Wailmer Pail (washing).
     "berry": "pecha_berry", "pail": "wailmer_pail",
+    # Expeditions: the Escape Rope.
+    "rope": "escape_rope",
     # UI icons: Star Piece (shiny odds), Fire Stone (day streak), Focus Band (focus timer),
     # Poké Ball (sessions towards the next item).
     "ui-shiny": "star_piece:star", "ui-streak": "fire_stone", "ui-focus": "focus_band", "ui-ball": "poke_ball",
