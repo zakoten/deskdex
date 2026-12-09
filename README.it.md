@@ -1,6 +1,6 @@
 # DeskDex
 
-[English](README.md) · **Italiano**
+[English](README.md) · **Italiano** · [Changelog](CHANGELOG.md)
 
 Un vecchio telefono Android diventa uno schermo fisso da scrivania: orologio, meteo, timer di
 concentrazione e una lista di obiettivi del giorno. Ogni obiettivo completato sfama e fa giocare un
@@ -101,7 +101,22 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   azione arriva in un'unica scheda: i livelli guadagnati e una griglia con i Pokémon nuovi (tocca
   uno per farne il compagno), i doppioni e ogni oggetto con il suo totale ("Caramella Rara x5"). Un
   Pokémon o un oggetto da solo ha la sua scheda.
-- **Impostazioni** (icona di Magnemite): lingua, città del meteo, probabilità shiny di base, orari
+- **Cura**: tocca il compagno per coccolarlo, dagli una bacca, lavalo strofinando la scena, gioca con
+  la bambola. Ha anche una barra di pulizia. La media di sazietà, felicità, pulizia e salute decide
+  la sua esperienza: sopra 75 ottiene il 50% in più, sotto 25 la metà. Se il meteo favorisce uno
+  dei suoi tipi, il compagno ottiene un altro +20%.
+- **Meteo**: ogni tipo è favorito da qualche condizione (sereno, nuvole, nebbia, pioggia, temporale,
+  neve, vento, notte), e sotto i 5 °C Ghiaccio e Acciaio sono favoriti anche dove non nevica mai.
+- **Medaglie e doti**: medaglie nella collezione a livello 25, 50 e 100, e doti del compagno man mano
+  che cresce (affinità, intuito, raccolta, fortuna).
+- **Spedizioni**: manda il compagno fuori per 1, 2 o 4 ore; il tipo principale decide dove va e cosa
+  riporta.
+- **Giochi**: ogni obiettivo giornaliero spuntato per la prima volta nel giorno dà un gettone (fino
+  a 10). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità) o in una
+  **lotta di tipi**: la tua squadra fino a 3 contro un allenatore, con la tabella dei tipi della
+  terza generazione, in una schermata di lotta come in Smeraldo. Gli allenatori diventano più forti
+  con la tua serie di giorni.
+- **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.
 

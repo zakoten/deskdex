@@ -1,6 +1,6 @@
 # DeskDex
 
-**English** · [Italiano](README.it.md)
+**English** · [Italiano](README.it.md) · [Changelog](CHANGELOG.md)
 
 Turn an old Android phone into an always-on desk screen: clock, weather, a focus timer and a short
 list of daily goals. Every goal you complete feeds and plays with a small pixel-art companion that
@@ -95,7 +95,21 @@ guide for your exact model: unlocking the bootloader erases the phone.
   (all the Rare Candies in one go, say). Whatever one action gives you comes in a single card: the
   levels gained, and a grid with the new Pokémon (tap one to make it your companion), the duplicates
   and every item with its total ("Rare Candy x5"). A lone Pokémon or item keeps its own card.
-- **Settings** (Magnemite icon): language, weather city, base shiny odds, night-screen hours and,
+- **Care**: tap the companion to pat it, give it a berry, wash it by rubbing the scene, play with the
+  doll. It also has a cleanliness bar. The average of fullness, happiness, cleanliness and health
+  sets its experience: above 75 you get +50%, below 25 half. When the weather favours one of its
+  types the companion gets another +20%.
+- **Weather**: every type is favoured by some condition (clear, cloud, fog, rain, storm, snow,
+  wind, night), and below 5 °C Ice and Steel are favoured even where it never snows.
+- **Medals and perks**: collection medals at level 25, 50 and 100, and companion perks as it grows
+  (affinity, insight, foraging, luck).
+- **Expeditions**: send the companion out for 1, 2 or 4 hours; the main type decides where it goes
+  and what it brings back.
+- **Games**: every daily goal ticked for the first time in a day gives a token (up to 10). Spend them
+  on the **Safari Zone** (6 balls, bait and rocks change the odds) or on a **type battle**: your team
+  of up to 3 against a trainer, with the Gen III type chart, on an Emerald-style battle screen. The
+  trainers get stronger as your streak grows.
+- **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 
 ## Screens
