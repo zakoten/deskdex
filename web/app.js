@@ -291,12 +291,11 @@
       p.health = clamp(p.health + dh);
       if (p.health <= 0) knockOut();
       else {
-        autoLevel(p, now, dtH);
+        autoLevel(p, dtH);
         tryLevel();
         checkEvolution(p);   // a branch may free up if the other pet evolved
       }
     }
-    if (p && p.ko && p.nextAutoAt) p.nextAutoAt += dtH * HOUR;   // time stands still while fainted
     morningGift();
     if (!state.nextWildAt) state.nextWildAt = now + C.WILD_EVERY;
     $('#wild').classList.toggle('hidden', now < state.nextWildAt);
@@ -357,16 +356,19 @@
     });
   }
 
-  // Every elapsed interval adds 100% of the current level's experience. If the phone was off, all
-  // the missed intervals are caught up. Below 30% fullness or happiness the countdown is paused.
-  function autoLevel(p, now, dtH) {
-    if (!p.nextAutoAt) p.nextAutoAt = now + autoEvery(p);
-    if (!growing(p)) { p.nextAutoAt += dtH * HOUR; return; }
-    for (let guard = 0; now >= p.nextAutoAt && !p.ko && guard < 500; guard++) {
-      const due = p.nextAutoAt;
-      p.xp += xpNeed(p.lv);
-      tryLevel(true);
-      p.nextAutoAt = due + autoEvery(p);   // uses the new level (and the new rarity after an evolution)
+  // Automatic growth is continuous: the companion earns experience every minute, at the pace that would give a
+  // whole level every autoEvery(p). If the phone was off, the missed time is caught up level by level.
+  // Below 30% fullness or happiness it does not grow.
+  function autoLevel(p, dtH) {
+    if (!growing(p)) return;
+    let left = dtH * HOUR;
+    for (let guard = 0; left > 0 && !p.ko && guard < 500; guard++) {
+      const need = xpNeed(p.lv), rate = need / autoEvery(p);   // experience per millisecond
+      const toNext = Math.max(0, (need - p.xp) / rate);
+      if (toNext > left) { p.xp += rate * left; return; }
+      left -= toNext;
+      p.xp = need;
+      tryLevel(true);   // levels up (and may evolve), then the next level has its own pace
     }
   }
 
@@ -438,11 +440,6 @@
     const cur = pet();
     if (cur && cur.ko && cur.uid !== petUid) return false;
     if (cur && cur.uid === petUid) return true;
-    const now = Date.now();
-    // Whoever goes back to the team pauses its countdown; the new companion resumes its own.
-    if (cur && cur.nextAutoAt) { cur.autoLeft = Math.max(0, cur.nextAutoAt - now); delete cur.nextAutoAt; }
-    const next = state.pets.find((q) => q.uid === petUid);
-    if (next) { next.nextAutoAt = now + (next.autoLeft != null ? next.autoLeft : autoEvery(next)); delete next.autoLeft; }
     state.sleep.since = null;
     state.companion = petUid;
     save();
@@ -981,6 +978,12 @@
     el.style.width = Math.round(v) + '%';
     el.className = v < 25 ? 'low' : v < 50 ? 'mid' : '';
   }
+  // Battle environment (Emerald) for the main type of the companion.
+  const SCENES = { 1: 'building', 2: 'building', 3: 'sky', 4: 'cave', 5: 'sand', 6: 'rock', 7: 'long_grass', 8: 'cave', 9: 'building',
+    10: 'cave', 11: 'water', 12: 'tall_grass', 13: 'building', 14: 'sky', 15: 'sky', 16: 'cave', 17: 'cave' };
+  function setScene(p) {
+    $('#scene').style.backgroundImage = 'url(sprites/bg/' + (SCENES[types(p.id)[0]] || 'building') + '.png)';
+  }
   function renderPet() {
     const p = pet();
     const box = $('#pet');
@@ -998,11 +1001,12 @@
       if (!p.ko && !state.sleep.since) playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);
-    $('#pet-level').textContent = t('lvRar', { lv: p.lv, rar: RARITY(rarity(p.id)) });
-    const buffs = [];
-    if (boostActive()) buffs.push(t('buffExp', { d: fmtDur(state.boostUntil - Date.now()) }));
-    if (Date.now() < state.leftoversUntil) buffs.push(t('buffLeft', { d: fmtDur(state.leftoversUntil - Date.now()) }));
-    $('#pet-buffs').textContent = buffs.join(' · ');
+    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag">' + RARITY(rarity(p.id)) + '</span>';
+    // Active buffs as chips with the item icon and the time left.
+    const chip = (img, d) => '<span class="chip"><img src="sprites/items/' + img + '.png" alt="">' + fmtDur(d) + '</span>';
+    $('#pet-buffs').innerHTML = (boostActive() ? chip('boost', state.boostUntil - Date.now()) : '') +
+      (Date.now() < state.leftoversUntil ? chip('leftovers', state.leftoversUntil - Date.now()) : '');
+    setScene(p);
     $('#pet-alive').classList.toggle('hidden', p.ko);
     $('#pet-ko').classList.toggle('hidden', !p.ko);
     if (p.ko) {
@@ -1013,17 +1017,16 @@
     setBar($('#b-food'), p.food);
     setBar($('#b-play'), p.play);
     setBar($('#b-health'), p.health);
-    const need = xpNeed(p.lv);
-    $('#b-xp').style.width = Math.min(100, 100 * p.xp / need) + '%';
-    const wait = (p.nextAutoAt || Date.now() + autoEvery(p)) - Date.now();
-    $('#pet-cool').textContent = t('expLine', { xp: Math.floor(p.xp), need }) +
-      (growing(p) ? t('autoIn', { d: fmtDur(wait) }) : t('paused', { why: p.food < C.GROW_MIN ? t('hungry') : t('sad') }));
+    const pct = Math.min(100, 100 * p.xp / xpNeed(p.lv));
+    $('#b-xp').style.width = pct + '%';
+    $('#v-xp').textContent = growing(p) ? Math.floor(pct) + '%' : t('pausedShort') + ' (' + (p.food < C.GROW_MIN ? t('hungry') : t('sad')) + ')';
     const ev = evoInfo(p);
     $('#pet-evo').textContent = ev.level == null ? t('noEvo') :
       !ev.open.length ? t('noEvoOwned', { list: ev.blocked.map((x) => name(x)).join(', ') }) :
       t('evoAt', { lv: Math.min.apply(null, ev.open.map((x) => x[1])) }) + (ev.open.length > 1 ? t('randomBranch') : '');
     $('#pet-rest').textContent = t('rest', { d: fmtDur(state.sleep.min * 60000) });
-    $('#sleep-btn').textContent = state.sleep.since ? t('wakeUp') : t('sleep');
+    $('#b-rest').style.width = Math.min(100, 100 * state.sleep.min / C.REST_TARGET_MIN) + '%';
+    $('#sleep-label').textContent = state.sleep.since ? t('wakeUp') : t('sleep');
   }
   function renderSide() {
     const n = streakNow();
@@ -1097,6 +1100,7 @@
     $('#set-odds').value = s.shinyPct;
     $('#set-night-from').value = s.nightFrom;
     $('#set-night-to').value = s.nightTo;
+    $('#set-streak').value = streakNow();
     const android = window.DeskDexAndroid && window.DeskDexAndroid.getOrientation;
     $('#set-orient-row').classList.toggle('hidden', !android);
     if (android) $('#set-orient').value = window.DeskDexAndroid.getOrientation();
@@ -1110,6 +1114,16 @@
     s.shinyPct = isNaN(pct) ? 2 : Math.min(100, Math.max(0, pct));
     s.nightFrom = Math.min(23, Math.max(0, parseInt($('#set-night-from').value, 10) || 0));
     s.nightTo = Math.min(23, Math.max(0, parseInt($('#set-night-to').value, 10) || 0));
+    // Manual fix for the streak (for example after the phone lost its date): it stays alive today if today's goals are
+    // done, otherwise it is kept for yesterday so finishing them today continues it.
+    const sd = parseInt($('#set-streak').value, 10);
+    if (!isNaN(sd) && sd >= 0 && sd !== streakNow()) {
+      const daily = state.goals.filter((x) => x.daily);
+      state.streak.count = sd;
+      state.streak.lastDay = sd === 0 ? null : (daily.length && daily.every(isDone) ? today() : yesterday());
+      if (sd > 0 && state.streak.lastDay === today()) state.perfectFrom = state.perfectFrom || today();
+      renderSide();
+    }
     if ($('#set-lang').value !== lang) { s.lang = lang = $('#set-lang').value; applyLang(); }
     // The Android app keeps the orientation itself, so it applies before the page loads.
     if (window.DeskDexAndroid && window.DeskDexAndroid.setOrientation) window.DeskDexAndroid.setOrientation($('#set-orient').value);

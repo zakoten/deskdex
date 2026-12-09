@@ -66,6 +66,7 @@ button { font: inherit; color: inherit; }
 .tile.big img { width: 40px; height: 40px; }
 .tile.big img.bag { width: 31px; height: 40px; }
 .tile.wide { flex: 2.2; gap: 10px; }
+#focus-btn img { width: 28px; height: 28px; }
 .portrait #dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .portrait #focus-btn { order: 5; grid-column: span 2; }
 .portrait #dock > .tile:nth-child(3) { order: 6; grid-column: span 2; }
@@ -168,32 +169,17 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .cell.locked img.icon { animation: none; }
 @keyframes iconflip { 0% { object-position: 50% 0; } 50% { object-position: 50% 100%; } }
 
-/* Companion in the middle: sprite, name and notes in the centre column, bars on both sides */
-#pet { display: grid; grid-template-columns: minmax(0, 1fr) 230px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto; justify-items: center; align-content: center; min-height: 0; }
-#pet > *:not(#pet-alive), #pet-notes, #sleep-btn { grid-column: 2; }
-#pet-alive { display: contents; }
-#pet-sprite-btn { background: none; border: 0; padding: 0; position: relative; grid-row: 1; }
-.name-row { grid-row: 2; }
-#pet-level { grid-row: 3; }
-#pet-buffs { grid-row: 4; }
-#pet-notes { grid-row: 5; }
-#sleep-btn { grid-row: 6; margin-top: 6px; min-width: 150px; }
-#pet-ko { grid-column: 2; grid-row: 5 / span 2; }
-.stats { align-self: center; justify-self: stretch; grid-row: 1 / span 3; }
-.stats.sl { grid-column: 1; padding-right: 14px; }
-.stats.sr { grid-column: 3; padding-left: 14px; }
-.portrait #pet { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
-.portrait #pet > *:not(#pet-alive), .portrait #pet-notes, .portrait #sleep-btn { grid-column: 1 / -1; }
-.portrait .stats { grid-row: 5; align-self: start; padding: 8px 0 0; }
-.portrait .stats.sl { grid-column: 1; padding-right: 8px; }
-.portrait .stats.sr { grid-column: 2; padding-left: 8px; }
-.portrait #pet-notes { grid-row: 6; }
-.portrait #sleep-btn { grid-row: 7; }
-.portrait #pet-ko { grid-row: 5 / span 2; }
-.portrait #avatar { width: 160px; height: 160px; }
+/* Companion: an Emerald battle environment (scene) with the companion on the platform, and an info card beside it */
+#pet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
+#scene { height: 100%; aspect-ratio: 3 / 2; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
+  background: #1d2a3a center / 100% 100% no-repeat; image-rendering: pixelated; transition: filter 1s; }
+#pet.sleeping #scene { filter: brightness(.55); }
+#pet.ko #scene { filter: grayscale(1) brightness(.5); }
+/* The platform of the Emerald background sits at 73% / 44% of the picture: the companion stands on it. */
+#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 73%; top: 54%; transform: translate(-50%, -100%); }
 #avatar { width: 112px; height: 112px; display: block; animation: bob 2.4s steps(2) infinite; }
 #avatar:not([src]) { visibility: hidden; }
-#pet.sleeping #avatar { animation: none; filter: brightness(.6); }
+#pet.sleeping #avatar { animation: none; }
 #pet.ko #avatar { filter: grayscale(1) brightness(.35); animation: none; }
 /* Sleep: two Emerald "Z" letters (Sleep status animation) float up on the right, the second half a second later. */
 .zfx { position: absolute; right: -10px; top: -8px; width: 60px; height: 70px; pointer-events: none; }
@@ -206,24 +192,37 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   70% { opacity: 1; }
   100% { transform: translate(26px, -40px) scale(1); opacity: 0; }
 }
-.name-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
-#pet-slp { width: 48px; height: 12px; }
 @keyframes bob { 50% { transform: translateY(-3px); } }
-#avatar-name { font-size: 10px; text-align: center; }
+#info { padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }
+.name-row { display: flex; align-items: center; gap: 8px; }
+#pet-slp { width: 48px; height: 12px; }
+#avatar-name { font-size: 14px; line-height: 1.2; }
 #pet.shiny #avatar-name { color: var(--shiny); }
-#pet-level { text-align: center; margin: 2px 0 2px; }
-#pet-buffs { text-align: center; color: var(--accent); min-height: 4px; margin-bottom: 4px; }
-.stat { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin: 5px 0; }
-.bar { height: 7px; background: #0e1119; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+#pet-level { display: flex; align-items: center; gap: 10px; }
+#pet-level b { font-size: 18px; font-weight: normal; color: var(--accent); }
+#pet-level .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
+/* Active buffs: item icon and time left */
+#pet-buffs { display: flex; flex-wrap: wrap; gap: 6px; }
+#pet-buffs:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px 1px 3px; background: #0e1119; }
+.chip img { width: 24px; height: 24px; }
+.stat { display: grid; grid-template-columns: 76px minmax(0, 1fr) 62px; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin: 1px 0; }
+.stat em { font-style: normal; font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.bar { height: 12px; background: #0e1119; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .6s; }
 .bar i.mid { background: var(--warn); }
 .bar i.low { background: var(--bad); }
 .bar.xp i { background: var(--xp); }
-#pet-notes { text-align: center; }
-#pet-cool, #pet-evo, #pet-rest { margin-top: 1px; text-align: center; }
+.bar.rest i { background: #9b8cff; }
+#pet-evo { margin-top: 2px; }
+#sleep-btn { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
+#sleep-btn img { width: 20px; height: 20px; }
 #pet-ko { text-align: center; font-size: 12px; color: var(--muted); }
 #pet-ko p { margin: 6px 0 8px; }
 #pet-ko .bar i { background: var(--accent); }
+.portrait #pet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.portrait #scene { width: 100%; height: auto; }
+.portrait .stat { grid-template-columns: 70px minmax(0, 1fr) 56px; }
 
 /* Wild encounter: white speech bubble with "!" */
 #wild {

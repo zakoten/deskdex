@@ -37,33 +37,31 @@
   </header>
 
   <section id="pet">
-    <button id="pet-sprite-btn" aria-label="Change companion" data-i18n-aria="changeCompanion">
-      <img id="avatar" alt="">
-      <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
-      <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
-    </button>
-    <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
-    <div id="pet-level" class="muted"></div>
-    <div id="pet-buffs" class="tiny"></div>
-    <div id="pet-alive">
-      <div class="stats sl">
-        <div class="stat"><span data-i18n="statFood">Fullness</span><div class="bar"><i id="b-food"></i></div></div>
-        <div class="stat"><span data-i18n="statPlay">Happiness</span><div class="bar"><i id="b-play"></i></div></div>
-      </div>
-      <div class="stats sr">
-        <div class="stat"><span data-i18n="statHealth">Health</span><div class="bar"><i id="b-health"></i></div></div>
-        <div class="stat"><span data-i18n="statXp">Exp.</span><div class="bar xp"><i id="b-xp"></i></div></div>
-      </div>
-      <div id="pet-notes">
-        <div id="pet-cool" class="muted tiny"></div>
-        <div id="pet-evo" class="muted tiny"></div>
-        <div id="pet-rest" class="muted tiny"></div>
-      </div>
-      <button id="sleep-btn" class="btn ghost small">Put to sleep</button>
+    <!-- Scene: an Emerald battle environment picked from the companion's type, with the companion on the platform -->
+    <div id="scene">
+      <button id="pet-sprite-btn" aria-label="Change companion" data-i18n-aria="changeCompanion">
+        <img id="avatar" alt="">
+        <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
+        <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
+      </button>
     </div>
-    <div id="pet-ko" class="hidden">
-      <p id="pet-ko-text"></p>
-      <div class="bar"><i id="b-find"></i></div>
+    <div id="info" class="card">
+      <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
+      <div id="pet-level"></div>
+      <div id="pet-buffs"></div>
+      <div id="pet-alive">
+        <div class="stat"><span data-i18n="statFood">Fullness</span><div class="bar"><i id="b-food"></i></div><em></em></div>
+        <div class="stat"><span data-i18n="statPlay">Happiness</span><div class="bar"><i id="b-play"></i></div><em></em></div>
+        <div class="stat"><span data-i18n="statHealth">Health</span><div class="bar"><i id="b-health"></i></div><em></em></div>
+        <div class="stat"><span data-i18n="statXp">Exp.</span><div class="bar xp"><i id="b-xp"></i></div><em id="v-xp"></em></div>
+        <div class="stat"><span data-i18n="statRest">Rest</span><div class="bar rest"><i id="b-rest"></i></div><em id="pet-rest"></em></div>
+        <div id="pet-evo" class="muted tiny"></div>
+        <button id="sleep-btn" class="btn ghost small"><img src="sprites/fx/z.png" alt=""><span id="sleep-label">Put to sleep</span></button>
+      </div>
+      <div id="pet-ko" class="hidden">
+        <p id="pet-ko-text"></p>
+        <div class="bar"><i id="b-find"></i></div>
+      </div>
     </div>
   </section>
 
@@ -167,6 +165,7 @@
       <label><span data-i18n="setCity">City for the weather</span> <input id="set-city" placeholder="e.g. London" data-i18n-ph="setCityPh"></label>
       <label><span data-i18n="setOdds">Base shiny odds per encounter:</span> <input id="set-odds" type="number" min="0" max="100" step="0.1"> %</label>
       <label><span data-i18n="setNightFrom">Night screen from</span> <input id="set-night-from" type="number" min="0" max="23"> <span data-i18n="setNightTo">to</span> <input id="set-night-to" type="number" min="0" max="23"></label>
+      <label><span data-i18n="setStreak">Day streak</span> <input id="set-streak" type="number" min="0" max="9999"></label>
       <!-- Only in the Android app: the page cannot turn the screen by itself in a browser. -->
       <label id="set-orient-row" class="hidden"><span data-i18n="setOrient">Screen</span> <select id="set-orient"><option value="auto" data-i18n="orientAuto">Automatic</option><option value="landscape" data-i18n="orientLand">Landscape</option><option value="portrait" data-i18n="orientPort">Portrait</option></select></label>
       <div id="set-msg" class="muted"></div>
