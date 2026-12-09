@@ -35,6 +35,8 @@ ITEMS = {
     "candy": "rare_candy", "lure": "oran_berry", "medicine": "revive", "charm": "amulet_coin",
     "stone": "everstone", "whistle": "ultra_ball", "boost": "exp_share", "master": "master_ball",
     "leftovers": "leftovers",
+    # Care: Pecha Berry (feeding), Wailmer Pail (washing).
+    "berry": "pecha_berry", "pail": "wailmer_pail",
     # UI icons: Star Piece (shiny odds), Fire Stone (day streak), Focus Band (focus timer),
     # Poké Ball (sessions towards the next item).
     "ui-shiny": "star_piece:star", "ui-streak": "fire_stone", "ui-focus": "focus_band", "ui-ball": "poke_ball",

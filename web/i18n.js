@@ -35,6 +35,8 @@ window.I18N = {
     // Page (index.html)
     weatherLoading: 'Meteo…', settingsLink: 'impostazioni', goalsTitle: 'OBIETTIVI', newGoal: 'Nuovo obiettivo…',
     kindAria: 'Tipo', kindFood: 'cibo', kindPlay: 'gioco', daily: 'ogni giorno', changeCompanion: 'Cambia compagno',
+    patAria: 'Coccola il compagno', careBerry: 'Dai una bacca', careClean: 'Lavalo', careToy: 'Gioca con la palla',
+    hintBerry: 'Tocca il Pokémon per dargli la bacca', hintClean: 'Strofina il Pokémon per lavarlo', noBerries: 'Niente bacche: ne arriva una a ogni obiettivo e ogni 25 minuti di focus', fullUp: 'È già sazio',
     statFood: 'Sazietà', statPlay: 'Felicità', statHealth: 'Salute', statXp: 'Esp.', statRest: 'Riposo', setStreak: 'Serie di giorni', pausedShort: 'in pausa', wildAria: 'Incontro!',
     makeCompanion: 'Fallo diventare il compagno', ok: 'OK', bagTitle: 'ZAINO', tabTools: 'Strumenti', tabTypes: 'Incontri',
     close: 'Chiudi', dexTitle: 'COLLEZIONE', team: 'Squadra', seen: 'Visti', settingsTitle: 'IMPOSTAZIONI',
@@ -127,6 +129,8 @@ window.I18N = {
 
     weatherLoading: 'Weather…', settingsLink: 'settings', goalsTitle: 'GOALS', newGoal: 'New goal…',
     kindAria: 'Kind', kindFood: 'food', kindPlay: 'play', daily: 'every day', changeCompanion: 'Change companion',
+    patAria: 'Pat the companion', careBerry: 'Give a berry', careClean: 'Wash', careToy: 'Play with the ball',
+    hintBerry: 'Tap the Pokémon to give it the berry', hintClean: 'Rub the Pokémon to wash it', noBerries: 'No berries: you get one per goal and one every 25 focus minutes', fullUp: 'Already full',
     statFood: 'Fullness', statPlay: 'Happiness', statHealth: 'Health', statXp: 'Exp.', statRest: 'Rest', setStreak: 'Day streak', pausedShort: 'paused', wildAria: 'Encounter!',
     makeCompanion: 'Make it your companion', ok: 'OK', bagTitle: 'BAG', tabTools: 'Items', tabTypes: 'Encounters',
     close: 'Close', dexTitle: 'COLLECTION', team: 'Team', seen: 'Seen', settingsTitle: 'SETTINGS',

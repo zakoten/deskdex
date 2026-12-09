@@ -38,6 +38,13 @@
     BOOST_MS: 24 * HOUR,
     LEFTOVERS_MS: 24 * HOUR,
     GIFT_HOUR: 8,                         // the morning gift arrives from 8:00
+    // Care: petting, berries, washing and the toy.
+    PET_PER_DAY: 10, PET_PLAY: 3,         // 10 pats a day give +3 happiness each
+    BERRY_FOOD: 25,                       // fullness from a berry (goals and focus laps give berries)
+    TOY_PLAY: 15, TOY_COOLDOWN: 30 * 60 * 1000,
+    CLEAN_PER_H: 100 / 48,                // a companion gets dirty in about 2 days
+    CLEAN_GROW_MIN: 20,                   // below this cleanliness automatic growth is halved
+    RUB_PX_PER_POINT: 8,                  // washing: pixels of rubbing for each point of cleanliness
   };
   C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
 
@@ -86,6 +93,15 @@
     }
     if (hour >= 20 || hour < 6) out.push(8, 17);                               // night: Ghost, Dark
     return Array.from(new Set(out));
+  }
+
+  // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
+  function needOf(p, nightNow, sleeping) {
+    if (!p || p.ko || sleeping) return null;
+    if (p.food < 40) return 'hungry';
+    if ((p.clean == null ? 100 : p.clean) < 40) return 'dirty';
+    if (p.play < 40) return 'bored';
+    return nightNow ? 'sleepy' : null;
   }
 
   function isNightHour(settings, hour) {
@@ -238,7 +254,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

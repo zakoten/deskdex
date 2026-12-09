@@ -47,7 +47,7 @@
   // Calendar arithmetic, not "now minus 24 hours": days are 23 or 25 hours long when the clocks change.
   const yesterday = () => { const d = new Date(clockNow()); return K.dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime()); };
   function newPet(id, shiny, form) {
-    const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, health: 100, ko: false, find: 0 };
+    const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, clean: 100, health: 100, ko: false, find: 0 };
     if (form) p.form = form;
     return p;
   }
@@ -73,6 +73,9 @@
     s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
+    for (const p of s.pets) if (p.clean == null) p.clean = 100;
+    s.berries = s.berries == null ? 3 : s.berries;   // a few to start with
+    s.care = Object.assign({ petDay: null, petN: 0, toyAt: 0, greetDay: null, yawnDay: null }, s.care || {});
     s.focus = s.focus || { startedAt: null, total: 0 };
     // Saves from the fixed 25-minute timer: finished sessions become minutes, a running one keeps going.
     if (s.focus.total == null) s.focus.total = (s.focus.done || 0) * C.FOCUS_LAP_MIN;
@@ -256,6 +259,7 @@
     $('#night-clock').textContent = hm;
     $('#date').textContent = new Intl.DateTimeFormat(L().locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
     if (today() !== lastDay) { lastDay = today(); renderGoals(); renderSide(); }
+    renderMood(); renderCare(); dailyMoods();
   }
 
   // ---------- Companion simulation ----------
@@ -284,6 +288,7 @@
       const hungryH = dtH - fedH;
       p.food = clamp(p.food - (sleeping ? 2 : 5) * hungryH);       // empty in ~20 hours awake
       p.play = clamp(p.play - (sleeping ? 0 : 2.5) * hungryH);     // empty in ~40 hours
+      p.clean = clamp((p.clean == null ? 100 : p.clean) - C.CLEAN_PER_H * dtH);
       let dh = 0;
       if (p.food <= 0) dh -= 6 * dtH;
       if (p.play <= 0) dh -= 2 * dtH;
@@ -363,7 +368,7 @@
     if (!growing(p)) return;
     let left = dtH * HOUR;
     for (let guard = 0; left > 0 && !p.ko && guard < 500; guard++) {
-      const need = xpNeed(p.lv), rate = need / autoEvery(p);   // experience per millisecond
+      const need = xpNeed(p.lv), rate = need / autoEvery(p) * (p.clean < C.CLEAN_GROW_MIN ? 0.5 : 1);   // experience per millisecond
       const toNext = Math.max(0, (need - p.xp) / rate);
       if (toNext > left) { p.xp += rate * left; return; }
       left -= toNext;
@@ -403,6 +408,7 @@
         }
       }
     }
+    react('jump');
     const flash = $('#pet-level');
     flash.style.color = 'var(--accent)';
     setTimeout(() => { flash.style.color = ''; }, 3000);
@@ -565,6 +571,8 @@
     g.rewardedOn = today();
     renderGoals();
     if (!firstTime) return;
+    state.berries += 1;
+    react('cheer');
 
     const p = pet();
     if (p && p.ko) {
@@ -583,7 +591,7 @@
   }
 
   function revive(p, v, note) {
-    Object.assign(p, { ko: false, find: 0, food: v, play: v, health: v });
+    Object.assign(p, { ko: false, find: 0, food: v, play: v, health: v, clean: Math.max(p.clean || 0, v) });
     notify({ title: t('reviveTitle'), img: monSprite(p), name: t('reviveName', { who: label(p) }), cls: p.shiny ? 'shiny' : '', note });
   }
 
@@ -942,6 +950,7 @@
     f.total += r.minutes;
     const p = pet();
     if (p && !p.ko) { p.play = clamp(p.play + r.play); gainXp(p, r.xp); }
+    state.berries += Math.floor(r.minutes / C.FOCUS_LAP_MIN);
     notify({ title: t('focusTitle'), img: p ? monSprite(p) : null, name: t('focusName', { m: r.minutes }),
       note: p && !p.ko ? t('focusNote', { who: label(p), pct: Math.round(r.xp * 100), play: Math.round(r.play) }) : '' });
     for (let i = 0; i < r.items; i++) giveItem(pickItem(), t('focusItemTitle'), t('focusItemWhy', { n: C.FOCUS_ITEM_MIN }));
@@ -1022,7 +1031,7 @@
     setBar($('#b-health'), p.health);
     const pct = Math.min(100, 100 * p.xp / xpNeed(p.lv));
     $('#b-xp').style.width = pct + '%';
-    $('#v-xp').textContent = growing(p) ? Math.floor(pct) + '%' : t('pausedShort') + ' (' + (p.food < C.GROW_MIN ? t('hungry') : t('sad')) + ')';
+    $('#v-xp').textContent = growing(p) ? Math.floor(pct) + '%' : t('pausedShort');
     const ev = evoInfo(p);
     $('#pet-evo').textContent = ev.level == null ? t('noEvo') :
       !ev.open.length ? t('noEvoOwned', { list: ev.blocked.map((x) => name(x)).join(', ') }) :
@@ -1032,6 +1041,7 @@
     const sl = state.sleep.since ? t('wakeUp') : t('sleep');
     $('#sleep-btn').setAttribute('aria-label', sl);
     $('#sleep-btn').title = sl;
+    renderCare();
   }
   function renderSide() {
     const n = streakNow();
@@ -1048,6 +1058,134 @@
     $('#w-boost').classList.toggle('many', b.length > 3);   // clear nights give 4 tags: smaller, to fit one row
     $('#w-boost').setAttribute('aria-label', b.length ? t('favTypes', { list: b.map(TYPES).join(', ') }) : '');
     renderFocus();
+  }
+
+
+  // ---------- Care ----------
+  // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.
+  let tool = null, emoteTimer = 0, rubbed = 0, lastPt = null, hintTimer = 0;
+  const monEl = () => $('#mon');
+  function bubble(kind) {
+    const el = $('#pet-emote');
+    if (!kind) { el.classList.add('hidden'); return; }
+    const img = { hungry: 'items/berry', dirty: 'items/pail', bored: 'items/ui-ball', sleepy: 'fx/z' }[kind];
+    el.className = kind === 'heart' ? 'heart' : '';
+    el.innerHTML = img ? '<img src="sprites/' + img + '.png" alt="">' : { heart: '♥', cheer: '!', sparkle: '✦', full: '…' }[kind] || '';
+  }
+  // A short bubble over the need one.
+  function emote(kind, ms) {
+    bubble(kind);
+    clearTimeout(emoteTimer);
+    emoteTimer = setTimeout(() => { emoteTimer = 0; renderMood(); }, ms || 2500);
+  }
+  function renderMood() {
+    if (emoteTimer) return;
+    const p = pet();
+    const night = K.isNightHour(state.settings, new Date(clockNow()).getHours());
+    bubble(p ? K.needOf(p, night, !!state.sleep.since) : null);
+  }
+  function jump() {
+    const m = monEl();
+    m.classList.remove('jump');
+    void m.offsetWidth;
+    m.classList.add('jump');
+  }
+  function react(kind) {
+    if (state.sleep.since) return;
+    if (kind === 'cheer') { emote('cheer', 2500); jump(); }
+    else if (kind === 'jump') jump();
+    else if (kind === 'greet') { emote('heart', 3500); jump(); }
+    else if (kind === 'yawn') emote('sleepy', 6000);
+  }
+  function hint(text) {
+    const el = $('#care-hint');
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+    clearTimeout(hintTimer);
+    if (text) hintTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+  }
+  function setTool(next) {
+    tool = tool === next ? null : next;
+    rubbed = 0; lastPt = null;
+    hint(tool === 'berry' ? t('hintBerry') : tool === 'clean' ? t('hintClean') : '');
+    renderCare();
+  }
+  function renderCare() {
+    const p = pet();
+    const b = $('#care-berry'), c = $('#care-clean'), toy = $('#care-toy');
+    b.querySelector('.count').textContent = state.berries;
+    b.classList.toggle('armed', tool === 'berry');
+    c.classList.toggle('armed', tool === 'clean');
+    const wait = state.care.toyAt - Date.now();
+    toy.disabled = wait > 0;
+    const tc = toy.querySelector('.count');
+    tc.textContent = wait > 0 ? Math.ceil(wait / 60000) + 'm' : '';
+    tc.classList.toggle('hidden', wait <= 0);
+    if (!p || p.ko || state.sleep.since) tool = null;
+  }
+  function pat() {
+    const p = pet();
+    if (!p || p.ko || state.sleep.since) return;
+    if (tool === 'berry') {
+      if (state.berries <= 0) { hint(t('noBerries')); return; }
+      if (p.food >= 99) { emote('full', 1800); hint(t('fullUp')); return; }
+      state.berries -= 1;
+      p.food = clamp(p.food + C.BERRY_FOOD);
+      tool = null;
+      emote('heart', 2500); jump(); playFrames($('#avatar'));
+      hint('');
+    } else if (tool === 'clean') {
+      return;   // washing is done by rubbing
+    } else {
+      const c = state.care;
+      if (c.petDay !== today()) { c.petDay = today(); c.petN = 0; }
+      if (c.petN < C.PET_PER_DAY) {
+        c.petN += 1;
+        p.play = clamp(p.play + C.PET_PLAY);
+        emote('heart', 2000);
+      }
+      jump(); playFrames($('#avatar'));
+    }
+    save(); renderPet();
+  }
+  function rub(ev) {
+    const p = pet();
+    if (tool !== 'clean' || !p || p.ko || ev.buttons === 0 && ev.pointerType === 'mouse') return;
+    if (lastPt) {
+      rubbed += Math.hypot(ev.clientX - lastPt[0], ev.clientY - lastPt[1]);
+      const pts = Math.floor(rubbed / C.RUB_PX_PER_POINT);
+      if (pts > 0) {
+        rubbed -= pts * C.RUB_PX_PER_POINT;
+        p.clean = clamp(p.clean + pts);
+        bubble('sparkle');
+        if (p.clean >= 99.5) { tool = null; hint(''); emote('sparkle', 2000); jump(); save(); renderPet(); return; }
+        $('#pet-emote').classList.remove('hidden');
+      }
+    }
+    lastPt = [ev.clientX, ev.clientY];
+  }
+  function toyPlay() {
+    const p = pet();
+    if (!p || p.ko || state.sleep.since || Date.now() < state.care.toyAt) return;
+    state.care.toyAt = Date.now() + C.TOY_COOLDOWN;
+    p.play = clamp(p.play + C.TOY_PLAY);
+    emote('heart', 2500); jump(); playFrames($('#avatar'));
+    save(); renderPet();
+  }
+  $('#pet-sprite-btn').addEventListener('click', pat);
+  $('#pet-sprite-btn').addEventListener('pointermove', rub);
+  $('#pet-sprite-btn').addEventListener('pointerdown', (ev) => { lastPt = [ev.clientX, ev.clientY]; });
+  $('#care-berry').addEventListener('click', () => { if (state.berries <= 0) { hint(t('noBerries')); return; } setTool('berry'); });
+  $('#care-clean').addEventListener('click', () => setTool('clean'));
+  $('#care-toy').addEventListener('click', toyPlay);
+  // The companion turns around now and then.
+  setInterval(() => { if (!state.sleep.since && !(pet() || {}).ko && Math.random() < 0.6) monEl().classList.toggle('flip'); }, 25 * 1000);
+  // Greeting at the first look of the day (from 8:00) and a yawn an hour before the night screen.
+  function dailyMoods() {
+    const p = pet(), h = new Date(clockNow()).getHours(), c = state.care;
+    if (!p || p.ko || state.sleep.since) return;
+    if (c.greetDay !== today() && h >= C.GIFT_HOUR) { c.greetDay = today(); react('greet'); save(); }
+    else if (c.yawnDay !== today() && (h + 1) % 24 === state.settings.nightFrom) { c.yawnDay = today(); react('yawn'); save(); }
   }
 
   // ---------- Collection ----------
@@ -1090,7 +1228,6 @@
     $('#seen-count').textContent = seenN + '/' + ENTRIES.length;
   }
   const openDex = () => { renderDex(); $('#dex').classList.remove('hidden'); };
-  $('#pet-sprite-btn').addEventListener('click', openDex);
   $('#dex-btn').addEventListener('click', openDex);
   $('#goals-btn').addEventListener('click', () => { renderGoals(); $('#goals-page').classList.remove('hidden'); });
   document.querySelectorAll('.overlay .close').forEach((b) => b.addEventListener('click', () => b.closest('.overlay').classList.add('hidden')));

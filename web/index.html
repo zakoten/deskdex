@@ -39,11 +39,20 @@
   <section id="pet">
     <!-- Scene: an Emerald battle environment picked from the companion's type, with the companion on the platform -->
     <div id="scene">
-      <button id="pet-sprite-btn" aria-label="Change companion" data-i18n-aria="changeCompanion">
-        <img id="avatar" alt="">
+      <button id="pet-sprite-btn" aria-label="Pat the companion" data-i18n-aria="patAria">
+        <span id="mon"><img id="avatar" alt=""></span>
+        <!-- Mood bubble: what the companion needs or feels -->
+        <span id="pet-emote" class="hidden"></span>
         <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
         <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
       </button>
+      <div id="care-hint" class="hidden"></div>
+      <!-- Care: berry (tap, then tap the companion), wash (tap, then rub it), toy (tap) -->
+      <div id="care">
+        <button id="care-berry" class="care-btn" aria-label="Give a berry" data-i18n-aria="careBerry"><img src="sprites/items/berry.png" alt=""><span class="count"></span></button>
+        <button id="care-clean" class="care-btn" aria-label="Wash" data-i18n-aria="careClean"><img src="sprites/items/pail.png" alt=""></button>
+        <button id="care-toy" class="care-btn" aria-label="Play with the toy" data-i18n-aria="careToy"><img src="sprites/items/ui-ball.png" alt=""><span class="count hidden"></span></button>
+      </div>
     </div>
     <div id="info" class="card">
       <button id="sleep-btn" class="btn ghost" aria-label="Put to sleep"><img src="sprites/fx/z.png" alt=""></button>

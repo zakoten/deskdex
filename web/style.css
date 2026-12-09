@@ -177,7 +177,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet.ko #scene { filter: grayscale(1) brightness(.5); }
 /* The platform is drawn at the middle of the picture (50% / 62.5%): the companion's feet stand on its centre. --foot is the empty space under that
    sprite's feet (sprites/feet.js), so the feet themselves land on it. */
-#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
+#pet-sprite-btn { touch-action: none; background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
 #avatar { width: 112px; height: 112px; display: block; transform-origin: 50% calc(100% - var(--foot, 0px)); animation: bob 2.4s steps(1) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; }
@@ -193,6 +193,28 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   70% { opacity: 1; }
   100% { transform: translate(26px, -40px) scale(1); opacity: 0; }
 }
+/* Flip (it turns around now and then) and jump (cheering) share one transform through --fx */
+#mon { display: block; transform: scaleX(var(--fx, 1)); }
+#mon.flip { --fx: -1; }
+#mon.jump { animation: jump .55s ease-out; }
+@keyframes jump { 40% { transform: translateY(-16px) scaleX(var(--fx, 1)); } }
+/* Mood bubble, in the style of the "!" of a wild encounter */
+#pet-emote { position: absolute; right: -16px; top: -6px; width: 34px; height: 34px; background: #fff; color: #111; border: 3px solid #111; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font: 16px "PressStart", monospace; animation: emotepop .4s steps(3); pointer-events: none; }
+#pet-emote::after { content: ""; position: absolute; left: 6px; bottom: -9px; border: 6px solid transparent; border-top-color: #111; border-bottom: 0; }
+#pet-emote img { width: 22px; height: 22px; }
+#pet-emote.heart { color: #e0405a; }
+@keyframes emotepop { from { transform: scale(.4); } to { transform: scale(1); } }
+/* Care buttons on the scene */
+#care { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }
+.care-btn { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(10, 13, 20, .72); border: 2px solid var(--line); display: grid; place-items: center; }
+.care-btn img { width: 28px; height: 28px; }
+.care-btn.armed { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 200, 66, .3); }
+.care-btn:disabled { opacity: .4; }
+.care-btn .count { right: -4px; top: -4px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; padding: 0 3px; }
+#care-hint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: max-content; max-width: 92%; text-align: center;
+  background: rgba(10, 13, 20, .82); border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+#pet.sleeping #care, #pet.ko #care { display: none; }
 /* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
 @keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
 #info { position: relative; padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }

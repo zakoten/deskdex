@@ -203,3 +203,15 @@ test('weighted picks respect the weights', () => {
   const total = Object.values(K.C.GIFT_ODDS).reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(total - 100) < 1e-9);                // morning gift odds add up to 100%
 });
+
+test('the companion shows its most urgent need', () => {
+  const p = (o) => Object.assign({ food: 80, play: 80, clean: 80, ko: false }, o);
+  assert.equal(K.needOf(p({ food: 30, clean: 10 }), false, false), 'hungry');
+  assert.equal(K.needOf(p({ clean: 30, play: 10 }), false, false), 'dirty');
+  assert.equal(K.needOf(p({ play: 20 }), false, false), 'bored');
+  assert.equal(K.needOf(p(), true, false), 'sleepy');
+  assert.equal(K.needOf(p(), false, false), null);
+  assert.equal(K.needOf(p({ food: 0 }), true, true), null);   // asleep or fainted: no bubble
+  assert.equal(K.needOf(p({ ko: true }), false, false), null);
+  assert.equal(K.needOf({ food: 80, play: 80 }, false, false), null);   // old saves have no cleanliness yet
+});
