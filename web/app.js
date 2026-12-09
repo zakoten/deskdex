@@ -1028,6 +1028,7 @@
     }
     setBar($('#b-food'), p.food);
     setBar($('#b-play'), p.play);
+    setBar($('#b-clean'), p.clean);
     setBar($('#b-health'), p.health);
     const pct = Math.min(100, 100 * p.xp / xpNeed(p.lv));
     $('#b-xp').style.width = pct + '%';
