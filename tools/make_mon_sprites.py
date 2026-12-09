@@ -5,6 +5,7 @@ Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir> <pokeemerald_comm
 Downloads (once, into the cache) the game's indexed PNGs and JASC palettes and writes:
   normal/<key>.png, shiny/<key>.png  64x128 front: frame 0 on top, frame 1 below
   icons/<key>.png                    32x64 icon with the menu palette
+back/<key>.png, back-shiny/<key>.png  64x64 back view (player side of the battles)
   anims.js                           window.ANIMS = {key: [[frame, duration in 1/60 s], ...]}
 The key is the national number (1-386) or "number-form": Unown (201-a … 201-z, 201-em, 201-qm),
 Deoxys (386-speed) and Castform (351-sunny, 351-rainy, 351-snowy).
@@ -62,7 +63,7 @@ def main():
     global RAW
     cache, out = Path(sys.argv[1]), Path(sys.argv[2])
     RAW = RAW.format(rev=sys.argv[3])
-    for d in ("normal", "shiny", "icons"):
+    for d in ("normal", "shiny", "icons", "back", "back-shiny"):
         (out / d).mkdir(parents=True, exist_ok=True)
 
     head = ["include/constants/pokedex.h", "src/data/pokemon_graphics/front_pic_anims.h", "src/pokemon_icon.c"]
@@ -118,7 +119,8 @@ def main():
 
     need = set()
     for _, front, pal, icon, _, _ in entries:
-        need |= {f"{front}/anim_front.png", f"{front}/front.png", f"{pal}/normal.pal", f"{pal}/shiny.pal", icon}
+        need |= {f"{front}/anim_front.png", f"{front}/front.png", f"{pal}/normal.pal", f"{pal}/shiny.pal", icon,
+                 f"{front}/back.png", f"{pal}/back.png"}
     ok = fetch_all(cache, sorted(need))
 
     anims, missing = {}, []
@@ -136,6 +138,15 @@ def main():
         paint(sheet, read_pal(cache / f"{pal}/normal.pal")).save(out / "normal" / f"{key}.png")
         if ok.get(f"{pal}/shiny.pal"):
             paint(sheet, read_pal(cache / f"{pal}/shiny.pal")).save(out / "shiny" / f"{key}.png")
+        # Back sprite (64x64, for the player's side of the type battle); forms without their own use the species'.
+        back = next((b for b in (f"{front}/back.png", f"{pal}/back.png") if ok.get(b)), None)
+        if back:
+            bimg = Image.open(cache / back)
+            paint(bimg, read_pal(cache / f"{pal}/normal.pal")).save(out / "back" / f"{key}.png")
+            if ok.get(f"{pal}/shiny.pal"):
+                paint(bimg, read_pal(cache / f"{pal}/shiny.pal")).save(out / "back-shiny" / f"{key}.png")
+        else:
+            missing.append(key + " (back)")
         if ok.get(icon):
             ic = Image.open(cache / icon)
             paint(ic.crop((0, 0, 32, 64)), icon_pals[pal_idx.get(const, pal_idx.get(const.split("_")[0], 0))]).save(out / "icons" / f"{key}.png")

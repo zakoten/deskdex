@@ -1060,7 +1060,7 @@
       if (!p.ko && !state.sleep.since) playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);
-    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag">' + RARITY(rarity(p.id)) + '</span>';
+    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag">' + RARITY(rarity(p.id)) + '</span><span class="ptypes">' + typeChips(types(p.id)) + '</span>';
     // Active buffs as chips with the item icon and the time left.
     const chip = (img, d) => '<span class="chip"><img src="sprites/items/' + img + '.png" alt="">' + fmtDur(d) + '</span>';
     $('#pet-buffs').innerHTML = (boostActive() ? chip('boost', state.boostUntil - Date.now()) : '') +
@@ -1241,15 +1241,16 @@
   // switching costs the turn. A win raises the streak (and the trainers' level); a loss lowers it by 2.
   let battle = null;   // { spec, foes, picks:Set, st, over }
   const battlers = () => state.pets.filter((p) => !p.ko && !away(p)).sort((x, y) => y.lv - x.lv);
-  const memberOf = (p) => ({ uid: p.uid, id: p.id, form: p.form, shiny: p.shiny, name: label(p), img: sprite(p.id, p.shiny, shownForm(p)), lv: p.lv, r: rarity(p.id), types: types(p.id) });
-  const typeChips = (ids) => ids.map((ty) => '<img src="' + typeIcon(ty) + '" alt="' + TYPES(ty) + '">').join('');
+  const memberOf = (p) => ({ uid: p.uid, id: p.id, form: p.form, shiny: p.shiny, name: label(p), img: sprite(p.id, p.shiny, shownForm(p)), back: backSprite(p.id, p.shiny, shownForm(p)), key: entryKey(p.id, shownForm(p)), lv: p.lv, r: rarity(p.id), types: types(p.id) });
+  const typeChips = (ids) => ids.map((ty) => '<img src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('');
+  const backSprite = (id, shiny, form) => 'sprites/' + (shiny ? 'back-shiny' : 'back') + '/' + entryKey(id, form) + '.png';
   const multText = (m) => (m === 1 ? '' : m === 0 ? 'x0' : 'x' + m);
   function openBattle() {
     if (state.tokens < C.BATTLE_COST || !battlers().length) return;
     const spec = K.makeTrainer(state.battle.rank);
     const foes = spec.slots.map((sl) => {
       const f = R.findEncounter({ type: sl.type, minRarity: sl.minRarity }, []) || R.findEncounter({ minRarity: 0 }, []);
-      return { id: f.id, form: f.form, shiny: false, name: name(f.id, f.form), img: sprite(f.id, false, normForm(f.id, f.form)), lv: sl.lv, r: rarity(f.id), types: types(f.id) };
+      return { id: f.id, form: f.form, shiny: false, name: name(f.id, f.form), img: sprite(f.id, false, normForm(f.id, f.form)), key: entryKey(f.id, normForm(f.id, f.form)), lv: sl.lv, r: rarity(f.id), types: types(f.id) };
     });
     battle = { spec, foes, picks: new Set(), st: null, over: false };
     $('#trainer-name').textContent = t('trainerName', { cls: L().trainers[spec.theme - 1], lv: spec.slots[1].lv });
@@ -1285,7 +1286,7 @@
     $('#battle-fight').classList.remove('hidden');
     $('#battle-done').classList.add('hidden');
     $('#battle-actions').classList.remove('hidden');
-    $('#arena').style.backgroundImage = 'url(sprites/bg/' + (SCENES[battle.spec.theme] || 'building') + '.png)';
+    $('#arena').style.backgroundImage = 'url(sprites/bg/battle-' + (SCENES[battle.spec.theme] || 'building') + '.png)';
     $('#battle-msg').textContent = t('bGo', { a: battle.st.you[0].name });
     save(); renderTokens();
     renderFight();
@@ -1293,7 +1294,12 @@
   const hpPct = (m) => (100 * m.hp / m.max);
   function renderFight() {
     const s = battle.st, y = s.you[s.ya], f = s.foe[s.fa];
-    $('#you-img').src = y.img; $('#foe-img').src = f.img;
+    // Like in Emerald: your Pokémon from behind on the near platform, the opponent's front view on the far one.
+    const yi = $('#you-img'), fi = $('#foe-img');
+    yi.onerror = () => { yi.onerror = null; yi.src = y.img; };
+    yi.src = y.back; fi.src = f.img;
+    yi.style.setProperty('--footp', (100 * ((window.FEETB || {})[y.key] || 0) / 64) + '%');
+    fi.style.setProperty('--footp', (100 * ((window.FEET || {})[f.key] || 0) / 64) + '%');
     $('#you-name').textContent = y.name + ' Lv' + y.lv;
     $('#foe-name').textContent = f.name + ' Lv' + f.lv;
     $('#you-hp').style.width = hpPct(y) + '%';

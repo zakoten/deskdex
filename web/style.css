@@ -387,8 +387,8 @@ button.rrow b { font-size: 9px; }
 #battle-fight { flex: 1; min-height: 0; display: flex; gap: 12px; }
 #arena { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%; background-size: 100% 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 #arena img { position: absolute; display: block; image-rendering: pixelated; }
-#foe-img { width: 88px; height: 88px; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, -100%); }
-#you-img { width: 112px; height: 112px; left: 8%; bottom: 4%; }
+#foe-img { width: 26.7%; aspect-ratio: 1; left: 73.3%; top: 41%; transform: translate(-50%, calc(-100% + var(--footp, 0%))); }
+#you-img { width: 33%; aspect-ratio: 1; left: 26.7%; top: 71%; transform: translate(-50%, calc(-100% + var(--footp, 0%))); }
 .hpbox { position: absolute; width: 46%; background: rgba(10, 13, 20, .78); border-radius: 8px; padding: 3px 8px 5px; font-size: 11px; }
 .hpbox.foe { left: 4%; top: 6%; }
 .hpbox.you { right: 4%; bottom: 8%; }
@@ -403,3 +403,8 @@ button.rrow b { font-size: 9px; }
 .mult { color: var(--accent); font-size: 11px; }
 .portrait #battle-fight { flex-direction: column; overflow-y: auto; }
 .portrait #arena { width: 100%; flex: none; align-self: auto; }
+
+/* Types of the companion on the home card */
+#pet-level { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ptypes { display: inline-flex; gap: 4px; }
+.ptypes img { width: 40px; height: 15px; image-rendering: pixelated; }

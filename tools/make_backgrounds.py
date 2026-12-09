@@ -87,6 +87,70 @@ def render(name):
     return back
 
 
+def tile_layer(name, rows):
+    """Platform tiles of the given map rows (tiles used at most twice) as a 240x160 RGBA layer, plus the palettes."""
+    folder = CACHE / EMERALD_REV / "battle_environment" / name
+    tiles = Image.open(download(BASE + name + "/tiles.png", folder / "tiles.png"))
+    tile_map = download(BASE + name + "/map.bin", folder / "map.bin").read_bytes()
+    palettes = read_palettes(download(BASE + name + "/palette.pal", folder / "palette.pal"))
+    per_row = tiles.width // 8
+    entries = [tile_map[2 * i] | (tile_map[2 * i + 1] << 8) for i in range(32 * 32)]
+    uses = {}
+    for entry in entries:
+        uses[entry & 0x3FF] = uses.get(entry & 0x3FF, 0) + 1
+    out = Image.new("RGBA", (256, 256))
+    for i, entry in enumerate(entries):
+        if uses[entry & 0x3FF] > 2 or i // 32 not in rows:
+            continue
+        index, hflip, vflip, pal = entry & 0x3FF, entry >> 10 & 1, entry >> 11 & 1, entry >> 12 & 15
+        tx, ty = index % per_row * 8, index // per_row * 8
+        tile = tiles.crop((tx, ty, tx + 8, ty + 8))
+        if hflip:
+            tile = tile.transpose(Image.FLIP_LEFT_RIGHT)
+        if vflip:
+            tile = tile.transpose(Image.FLIP_TOP_BOTTOM)
+        colours = palettes[pal if pal < len(palettes) else 0]
+        cell = Image.new("RGBA", (8, 8))
+        cell.putdata([(*colours[v], 255) if v else (0, 0, 0, 0) for v in tile.get_flattened_data()])
+        out.paste(cell, (i % 32 * 8, i // 32 * 8))
+    return out.crop((0, 0, 240, 160)), palettes
+
+
+def render_battle(name):
+    """The battle screen as in Emerald: the opponent's platform at the top right and the player's at the bottom left.
+    The game only shows a strip of the player's platform (a text box covers the rest), so the opponent's ellipse,
+    which has the same size, is drawn there too."""
+    foe, palettes = tile_layer(name, range(0, 12))
+    top, bottom = palettes[0][1], palettes[0][2]
+    back = Image.new("RGBA", foe.size)
+    back.putdata([(*blend(top, bottom, y / 159), 255) for y in range(160) for _ in range(240)])
+
+    def clean(layer, ellipse):
+        lit = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+        lit.putdata([px if px[3] and px[:3] != (0, 0, 0) else (0, 0, 0, 0) for px in layer.get_flattened_data()])
+        box = lit.getbbox()
+        if not box:
+            return None, None
+        if ellipse:   # the opponent's platform is a whole ellipse: drop stray dark lines outside it
+            cx, cy, rx, ry = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2 + 1, (box[3] - box[1]) / 2 + 1
+            layer.putdata([px if ((i % 240 + .5 - cx) / rx) ** 2 + ((i // 240 + .5 - cy) / ry) ** 2 <= 1 else (0, 0, 0, 0)
+                           for i, px in enumerate(layer.get_flattened_data())])
+        px_all = list(layer.get_flattened_data())
+        main = max(set(px_all) - {(0, 0, 0, 0), (0, 0, 0, 255)}, key=px_all.count, default=None)
+        if main:
+            dark = (*(round(c * .75) for c in main[:3]), 255)
+            layer.putdata([dark if px == (0, 0, 0, 255) else px for px in px_all])
+        return layer.crop(box), box
+
+    plat, box = clean(foe, True)
+    if plat:
+        back.alpha_composite(plat, (box[0], box[1]))
+    if plat:   # the player's platform: the same clean ellipse, at the bottom left (centre 64, 112)
+        back.alpha_composite(plat, (64 - plat.width // 2, 112 - plat.height // 2))
+    return back
+
+
+
 def write_feet():
     """Empty pixels under each sprite's feet (first frame), so the app can stand every companion on the platform."""
     import json
@@ -95,8 +159,14 @@ def write_feet():
         im = Image.open(f).convert("RGBA")
         box = im.crop((0, 0, im.width, im.height // 2)).getchannel("A").getbbox()
         feet[f.stem] = im.height // 2 - box[3] if box else 0
-    (OUT / "feet.js").write_text("window.FEET = " + json.dumps(feet, separators=(",", ":")) + ";\n")
-    print("feet", len(feet))
+    back = {}
+    for f in sorted((OUT / "back").glob("*.png")):
+        im = Image.open(f).convert("RGBA")
+        box = im.getchannel("A").getbbox()
+        back[f.stem] = im.height - box[3] if box else 0
+    (OUT / "feet.js").write_text("window.FEET = " + json.dumps(feet, separators=(",", ":")) + ";\n"
+                                 "window.FEETB = " + json.dumps(back, separators=(",", ":")) + ";\n")
+    print("feet", len(feet), len(back))
 
 
 def main():
@@ -105,6 +175,7 @@ def main():
     dest.mkdir(parents=True, exist_ok=True)
     for name in ENVIRONMENTS:
         render(name).save(dest / f"{name}.png")
+        render_battle(name).save(dest / f"battle-{name}.png")
         print("bg", name)
 
 
