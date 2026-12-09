@@ -194,7 +194,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   100% { transform: translate(26px, -40px) scale(1); opacity: 0; }
 }
 /* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
-@keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.03); } }
+@keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
 #info { padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }
 .name-row { display: flex; align-items: center; gap: 8px; }
 #pet-slp { width: 48px; height: 12px; }
