@@ -227,8 +227,8 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet-buffs:empty { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 8px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px 1px 3px; background: #0e1119; }
 .chip img { width: 24px; height: 24px; }
-.stat { display: grid; grid-template-columns: 8em minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 9px; color: var(--text); margin: 1px 0; }
-.stat em { font-style: normal; font-size: 7px; min-width: 5em; color: var(--muted); text-align: right; white-space: nowrap; }
+.stat { display: grid; grid-template-columns: 11.2em minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 9px; color: var(--text); margin: 1px 0; }
+.stat em { font-style: normal; font-size: 7px; min-width: 4.5em; color: var(--muted); text-align: right; white-space: nowrap; }
 .bar { height: 12px; background: #0e1119; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .6s; }
 .bar i.mid { background: var(--warn); }
