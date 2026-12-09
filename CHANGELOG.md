@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-09)
 
 ### Added
 - **Care**: pat the companion, give it a berry, wash it by rubbing the scene, play with the doll,
