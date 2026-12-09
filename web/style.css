@@ -294,7 +294,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 @keyframes evolve { 0% { filter: brightness(10); transform: scale(.7); } 25% { filter: brightness(10); transform: scale(1.1); } 50% { filter: brightness(10); transform: scale(.8); } 100% { filter: none; transform: scale(1); } }
 #reward-name { font-size: 9px; margin-top: 6px; }
 /* Card with several rewards: one row per item, "name xN". */
-#reward-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 18px; width: 340px; max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; margin: 10px auto 0; text-align: left; }
+#reward-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 18px; width: 340px; max-height: 190px; overflow-y: auto; margin: 10px auto 0; text-align: left; }
 .rrow { display: flex; align-items: center; gap: 8px; }
 .rrow img { width: 40px; height: 40px; flex: none; object-fit: cover; object-position: 50% 0; }
 .rrow span { flex: 1; min-width: 0; font-size: 8px; }
@@ -412,3 +412,10 @@ button.rrow b { font-size: 9px; }
 .chip.xp { padding: 1px 8px; cursor: pointer; }
 .chip.xp.good { color: var(--ok); border-color: var(--ok); }
 .chip.xp.bad { color: #e0405a; border-color: #e0405a; }
+
+/* Slim scrollbars in the app palette, no grey track or arrows */
+* { scrollbar-width: thin; scrollbar-color: #3a4560 transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a4560; border-radius: 3px; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }

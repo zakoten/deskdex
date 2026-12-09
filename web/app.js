@@ -1577,7 +1577,6 @@
     const s = state.settings;
     $('#set-lang').value = lang;
     $('#set-city').value = s.city || '';
-    $('#set-odds').value = s.shinyPct;
     $('#set-night-from').value = s.nightFrom;
     $('#set-night-to').value = s.nightTo;
     $('#set-streak').value = streakNow();
@@ -1590,8 +1589,6 @@
   $('#settings-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const s = state.settings;
-    const pct = parseFloat($('#set-odds').value);
-    s.shinyPct = isNaN(pct) ? 2 : Math.min(100, Math.max(0, pct));
     s.nightFrom = Math.min(23, Math.max(0, parseInt($('#set-night-from').value, 10) || 0));
     s.nightTo = Math.min(23, Math.max(0, parseInt($('#set-night-to').value, 10) || 0));
     // Manual fix for the streak (for example after the phone lost its date): it stays alive today if today's goals are
