@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; }
 .tile.big { position: relative; height: 54px; }
 .tile.big img { width: 40px; height: 40px; }
 .tile.big img.bag { width: 31px; height: 40px; }
-.tile.wide { flex: 2.2; gap: 10px; }
+.tile.wide { flex: 2.6; gap: 8px; }
 #focus-btn img { width: 28px; height: 28px; }
 .portrait #dock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .portrait #focus-btn { order: 5; grid-column: span 3; }
