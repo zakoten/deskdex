@@ -74,6 +74,7 @@
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
     s.tokens = s.tokens || 0;
+    s.battle = Object.assign({ rank: 0, best: 0 }, s.battle || {});
     s.exp = s.exp || null;   // { uid, biome, hours, startedAt, returnAt } while the companion is away
     // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
     s.best = s.best || {};
@@ -404,6 +405,11 @@
   function gainXp(p, part) {
     p.xp += Math.round(xpNeed(p.lv) * part);
     tryLevel();
+  }
+  // Same for any Pokémon of the team (battles): levels, medals and evolutions follow.
+  function gainXpFor(p, part) {
+    p.xp += xpNeed(p.lv) * part;
+    for (let guard = 0; p.xp >= xpNeed(p.lv) && guard < 200; guard++) { p.xp -= xpNeed(p.lv); levelUp(p, null, false); }
   }
 
   const boostActive = () => Date.now() < state.boostUntil;
@@ -1169,6 +1175,8 @@
     $('#games-tokens').textContent = n + '/' + C.TOKEN_MAX;
     $('#safari-cost').textContent = t('costTag', { n: C.SAFARI_COST });
     $('#play-safari').disabled = n < C.SAFARI_COST;
+    $('#battle-cost').textContent = t('costTag', { n: C.BATTLE_COST });
+    $('#play-battle').disabled = n < C.BATTLE_COST || !battlers().length;
   }
   let safari = null;   // { st, found, over }
   function openGames() { renderTokens(); $('#games-page').classList.remove('hidden'); }
@@ -1226,6 +1234,131 @@
   $('#play-safari').addEventListener('click', startSafari);
   $('#safari-close').addEventListener('click', closeSafari);
   $('#safari-actions').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) safariAct(b.dataset.a); });
+
+
+  // ---------- Type battle ----------
+  // A team of up to 3 of yours against a trainer with 3 Pokémon. Attack uses the best of the attacker's own types;
+  // switching costs the turn. A win raises the streak (and the trainers' level); a loss lowers it by 2.
+  let battle = null;   // { spec, foes, picks:Set, st, over }
+  const battlers = () => state.pets.filter((p) => !p.ko && !away(p)).sort((x, y) => y.lv - x.lv);
+  const memberOf = (p) => ({ uid: p.uid, id: p.id, form: p.form, shiny: p.shiny, name: label(p), img: sprite(p.id, p.shiny, shownForm(p)), lv: p.lv, r: rarity(p.id), types: types(p.id) });
+  const typeChips = (ids) => ids.map((ty) => '<img src="' + typeIcon(ty) + '" alt="' + TYPES(ty) + '">').join('');
+  const multText = (m) => (m === 1 ? '' : m === 0 ? 'x0' : 'x' + m);
+  function openBattle() {
+    if (state.tokens < C.BATTLE_COST || !battlers().length) return;
+    const spec = K.makeTrainer(state.battle.rank);
+    const foes = spec.slots.map((sl) => {
+      const f = R.findEncounter({ type: sl.type, minRarity: sl.minRarity }, []) || R.findEncounter({ minRarity: 0 }, []);
+      return { id: f.id, form: f.form, shiny: false, name: name(f.id, f.form), img: sprite(f.id, false, normForm(f.id, f.form)), lv: sl.lv, r: rarity(f.id), types: types(f.id) };
+    });
+    battle = { spec, foes, picks: new Set(), st: null, over: false };
+    $('#trainer-name').textContent = t('trainerName', { cls: L().trainers[spec.theme - 1], lv: spec.slots[1].lv });
+    $('#trainer-team').innerHTML = foes.map((f) => '<div class="foe-slot"><img class="icon" src="' + monIcon(f.id, f.form) + '" alt=""><div class="tp">' + typeChips(f.types) + '</div></div>').join('');
+    $('#battle-rank').textContent = t('battleRank', { n: state.battle.rank, b: state.battle.best });
+    const grid = $('#battle-pick');
+    grid.innerHTML = '';
+    for (const p of battlers()) {
+      const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
+      c.querySelector('div').textContent = label(p);
+      c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span>');
+      c.addEventListener('click', () => {
+        if (battle.picks.has(p.uid)) battle.picks.delete(p.uid);
+        else if (battle.picks.size < C.BATTLE_TEAM) battle.picks.add(p.uid);
+        c.classList.toggle('picked', battle.picks.has(p.uid));
+        $('#battle-go').disabled = !battle.picks.size;
+      });
+      grid.appendChild(c);
+    }
+    $('#battle-go').disabled = true;
+    $('#battle-prep').classList.remove('hidden');
+    $('#battle-fight').classList.add('hidden');
+    $('#games-page').classList.add('hidden');
+    $('#battle').classList.remove('hidden');
+  }
+  function startBattle() {
+    if (!battle || !battle.picks.size || state.tokens < C.BATTLE_COST) return;
+    state.tokens -= C.BATTLE_COST;
+    const you = [...battle.picks].map((uid) => memberOf(state.pets.find((p) => p.uid === uid)));
+    battle.st = K.battleStart(you, battle.foes);
+    battle.you = you.map((m) => m.uid);
+    $('#battle-prep').classList.add('hidden');
+    $('#battle-fight').classList.remove('hidden');
+    $('#battle-done').classList.add('hidden');
+    $('#battle-actions').classList.remove('hidden');
+    $('#arena').style.backgroundImage = 'url(sprites/bg/' + (SCENES[battle.spec.theme] || 'building') + '.png)';
+    $('#battle-msg').textContent = t('bGo', { a: battle.st.you[0].name });
+    save(); renderTokens();
+    renderFight();
+  }
+  const hpPct = (m) => (100 * m.hp / m.max);
+  function renderFight() {
+    const s = battle.st, y = s.you[s.ya], f = s.foe[s.fa];
+    $('#you-img').src = y.img; $('#foe-img').src = f.img;
+    $('#you-name').textContent = y.name + ' Lv' + y.lv;
+    $('#foe-name').textContent = f.name + ' Lv' + f.lv;
+    $('#you-hp').style.width = hpPct(y) + '%';
+    $('#foe-hp').style.width = hpPct(f) + '%';
+    const mine = K.typeEff(y.types, f.types);
+    $('#b-attack').innerHTML = t('bAttack') + ' <span class="mult">' + multText(mine) + '</span>';
+    $('#b-attack').disabled = battle.over || s.must;
+    $('#b-team').innerHTML = s.you.map((m, i) => '<button class="btn ghost" data-i="' + i + '"' + (battle.over || m.hp <= 0 || (i === s.ya && !s.must) ? ' disabled' : '') + '>' +
+      '<img src="' + m.img + '" alt=""><span>' + Math.round(hpPct(m)) + '%</span><span class="mult">' + multText(K.typeEff(m.types, f.types)) + '</span></button>').join('');
+  }
+  function describe(events, st) {
+    const lines = [];
+    const cls = L().trainers[battle.spec.theme - 1];
+    for (const e of events) {
+      if (e.switchTo != null) {
+        lines.push(e.side === 'you' ? t('bGo', { a: st.you[e.switchTo].name }) : t('bFoeNext', { cls, d: st.foe[e.switchTo].name }));
+        continue;
+      }
+      const A = (e.side === 'you' ? st.you : st.foe)[e.a], D = (e.side === 'you' ? st.foe : st.you)[e.d];
+      if (e.mult === 0) lines.push(t('bNone'));
+      else {
+        lines.push(t('bAtk', { a: A.name, d: D.name, dmg: e.dmg }) + (e.mult > 1 ? ' ' + t('bSuper') : e.mult < 1 ? ' ' + t('bWeak') : ''));
+      }
+      if (e.faint) lines.push(t('bFaint', { d: D.name }));
+    }
+    return lines.join('\n');
+  }
+  function battleAct(action, idx) {
+    if (!battle || battle.over) return;
+    const r = K.battleAct(battle.st, action, idx);
+    if (r.st === battle.st) return;
+    battle.st = r.st;
+    let msg = describe(r.events, r.st);
+    if (r.st.must) msg += '\n' + t('bForce');
+    if (r.outcome) msg += '\n' + finishBattle(r.outcome === 'win');
+    $('#battle-msg').textContent = msg;
+    renderFight();
+  }
+  function finishBattle(win) {
+    battle.over = true;
+    const b = state.battle;
+    b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
+    b.best = Math.max(b.best, b.rank);
+    const r = K.battleReward(win, win ? b.rank : 0);
+    const takers = battle.you.map((uid) => state.pets.find((p) => p.uid === uid)).filter(Boolean);
+    for (const p of takers) gainXpFor(p, r.xp);
+    if (r.item) giveItem(pickItem(), t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
+    if (r.typeItem) giveTypeItem(battle.spec.theme, t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
+    $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
+    $('#battle-actions').classList.add('hidden');
+    $('#battle-done').classList.remove('hidden');
+    save(); renderPet();
+    return (win ? t('bWin', { n: b.rank }) : t('bLose', { n: b.rank })) + ' ' + t('battleXpNote', { n: takers.length });
+  }
+  function closeBattle() {
+    $('#battle').classList.add('hidden');
+    battle = null;
+    renderTokens();
+  }
+  $('#play-battle').addEventListener('click', openBattle);
+  $('#battle-go').addEventListener('click', startBattle);
+  $('#battle-close').addEventListener('click', closeBattle);
+  $('#battle-done').addEventListener('click', closeBattle);
+  $('#b-attack').addEventListener('click', () => battleAct('attack'));
+  $('#b-team').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct('switch', parseInt(b.dataset.i, 10)); });
 
   // ---------- Care ----------
   // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.

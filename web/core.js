@@ -58,6 +58,7 @@
     // Tokens pay for the minigames: one per goal ticked for the first time in the day.
     TOKEN_MAX: 10, SAFARI_COST: 1,
     // Safari Zone: Safari Balls, then catch and flee odds in % by rarity (common, uncommon, rare, legendary).
+    BATTLE_COST: 1, BATTLE_TEAM: 3,
     SAFARI_BALLS: 6, SAFARI_CATCH: [60, 40, 25, 10], SAFARI_FLEE: [10, 15, 25, 35],
   };
   C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
@@ -173,6 +174,115 @@
     if (rng() * 100 < safariOdds(n).flee) return { st: n, outcome: 'fled', event: 'fled' };
     return { st: n, outcome: null, event };
   }
+
+  // Type battle. Gen III type chart (ids: 1 Normal, 2 Fighting, 3 Flying, 4 Poison, 5 Ground, 6 Rock, 7 Bug, 8 Ghost,
+  // 9 Steel, 10 Fire, 11 Water, 12 Grass, 13 Electric, 14 Psychic, 15 Ice, 16 Dragon, 17 Dark): super effective,
+  // not very effective and no effect, by attacking type.
+  C.TYPE_CHART = {
+    1: { s: [], h: [6, 9], z: [8] },
+    2: { s: [1, 6, 9, 15, 17], h: [3, 4, 7, 14], z: [8] },
+    3: { s: [2, 7, 12], h: [6, 9, 13], z: [] },
+    4: { s: [12], h: [4, 5, 6, 8], z: [9] },
+    5: { s: [4, 6, 9, 10, 13], h: [7, 12], z: [3] },
+    6: { s: [3, 7, 10, 15], h: [2, 5, 9], z: [] },
+    7: { s: [12, 14, 17], h: [2, 3, 4, 8, 9, 10], z: [] },
+    8: { s: [8, 14], h: [9, 17], z: [1] },
+    9: { s: [6, 15], h: [9, 10, 11, 13], z: [] },
+    10: { s: [7, 9, 12, 15], h: [6, 10, 11, 16], z: [] },
+    11: { s: [5, 6, 10], h: [11, 12, 16], z: [] },
+    12: { s: [5, 6, 11], h: [3, 4, 7, 9, 10, 12, 16], z: [] },
+    13: { s: [3, 11], h: [12, 13, 16], z: [5] },
+    14: { s: [2, 4], h: [9, 14], z: [17] },
+    15: { s: [3, 5, 12, 16], h: [9, 10, 11, 15], z: [] },
+    16: { s: [16], h: [9], z: [] },
+    17: { s: [8, 14], h: [2, 9, 17], z: [] },
+  };
+  function typeMult(atk, defTypes) {
+    const e = C.TYPE_CHART[atk];
+    let m = 1;
+    for (const d of defTypes || []) m *= e.z.includes(d) ? 0 : e.s.includes(d) ? 2 : e.h.includes(d) ? 0.5 : 1;
+    return m;
+  }
+  // The attacker uses the best of its own types against the defender.
+  const typeEff = (atkTypes, defTypes) => Math.max.apply(null, (atkTypes && atkTypes.length ? atkTypes : [1]).map((a) => typeMult(a, defTypes)));
+  const battleHp = (lv) => 20 + 2 * lv;
+  // Damage grows with level and rarity, then the type multiplier and a little random variation.
+  function battleDamage(a, d, rng) {
+    rng = rng || Math.random;
+    const mult = typeEff(a.types, d.types);
+    if (mult === 0) return { dmg: 0, mult };
+    const gap = Math.min(1.6, Math.max(0.6, (a.lv + 20) / (d.lv + 20)));
+    const base = (8 + a.lv * 0.6) * (1 + 0.15 * (a.r || 0)) * gap;
+    return { dmg: Math.max(1, Math.round(base * mult * (0.9 + rng() * 0.2))), mult };
+  }
+  // A trainer: three slots with type, level and the minimum rarity of the species to pick. The caller fills in species.
+  function makeTrainer(rank, rng) {
+    rng = rng || Math.random;
+    const theme = 1 + Math.floor(rng() * 17), other = 1 + Math.floor(rng() * 17);
+    const base = 8 + 3 * rank, lvl = (x) => Math.max(1, Math.min(100, x));
+    const floorR = Math.min(2, Math.floor(rank / 10)), last = Math.max(floorR, Math.min(3, Math.floor(rank / 6)));
+    return { theme, slots: [
+      { type: theme, lv: lvl(base - 1), minRarity: floorR },
+      { type: other, lv: lvl(base), minRarity: floorR },
+      { type: theme, lv: lvl(base + 2), minRarity: last },
+    ] };
+  }
+  const battleStart = (you, foe) => {
+    const full = (m) => Object.assign({}, m, { hp: battleHp(m.lv), max: battleHp(m.lv) });
+    return { you: you.map(full), foe: foe.map(full), ya: 0, fa: 0, must: false };
+  };
+  // One turn. action: 'attack', or 'switch' with the index of one of your Pokémon (also to replace a fainted one).
+  // The foe sends the next Pokémon when one faints and never switches otherwise. Returns { st, events, outcome }
+  // with outcome null, 'win' or 'lose'; the input is not changed.
+  function battleAct(st, action, idx, rng) {
+    rng = rng || Math.random;
+    const s = Object.assign({}, st, { you: st.you.map((m) => Object.assign({}, m)), foe: st.foe.map((m) => Object.assign({}, m)) });
+    const events = [];
+    const anyAlive = (l) => l.some((m) => m.hp > 0);
+    const foeTurn = () => {
+      const a = s.foe[s.fa], d = s.you[s.ya];
+      const r = battleDamage(a, d, rng);
+      d.hp = Math.max(0, d.hp - r.dmg);
+      events.push({ side: 'foe', a: s.fa, d: s.ya, dmg: r.dmg, mult: r.mult, faint: d.hp === 0 });
+      if (d.hp > 0) return null;
+      if (!anyAlive(s.you)) return 'lose';
+      s.must = true;
+      return null;
+    };
+    const canSwitch = s.you[idx] && s.you[idx].hp > 0 && idx !== s.ya;
+    if (s.must) {
+      if (action !== 'switch' || !(s.you[idx] && s.you[idx].hp > 0)) return { st, events, outcome: null };
+      s.ya = idx; s.must = false;
+      events.push({ side: 'you', switchTo: idx });
+      return { st: s, events, outcome: null };
+    }
+    if (action === 'switch') {
+      if (!canSwitch) return { st, events, outcome: null };
+      s.ya = idx;
+      events.push({ side: 'you', switchTo: idx });
+      return { st: s, events, outcome: foeTurn() };
+    }
+    if (action === 'attack') {
+      const a = s.you[s.ya], d = s.foe[s.fa];
+      const r = battleDamage(a, d, rng);
+      d.hp = Math.max(0, d.hp - r.dmg);
+      events.push({ side: 'you', a: s.ya, d: s.fa, dmg: r.dmg, mult: r.mult, faint: d.hp === 0 });
+      if (d.hp === 0) {
+        const next = s.foe.findIndex((m) => m.hp > 0);
+        if (next < 0) return { st: s, events, outcome: 'win' };
+        s.fa = next;
+        events.push({ side: 'foe', switchTo: next });
+        return { st: s, events, outcome: null };
+      }
+      return { st: s, events, outcome: foeTurn() };
+    }
+    return { st, events, outcome: null };
+  }
+  // After a battle: experience for each participant (share of a level), an item for a win and a type item every 5 wins.
+  // wins is the series after this battle (0 after a loss).
+  const battleReward = (win, wins) => (win
+    ? { xp: Math.min(1, 0.3 + 0.05 * wins), item: true, typeItem: wins > 0 && wins % 5 === 0 }
+    : { xp: 0.1, item: false, typeItem: false });
 
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
   function needOf(p, nightNow, sleeping) {
@@ -333,7 +443,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, battleHp, battleDamage, makeTrainer, battleStart, battleAct, battleReward,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

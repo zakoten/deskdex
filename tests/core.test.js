@@ -280,3 +280,70 @@ test('safari zone: odds, actions and outcomes', () => {
   for (let i = 0; i < 20; i++) x = K.safariTurn(x, 'bait', seq(0.99)).st;
   assert.ok(K.safariOdds(x).catch >= 1 && K.safariOdds(x).flee >= 5);
 });
+
+test('type chart and battle rules', () => {
+  assert.equal(K.typeMult(11, [10]), 2);          // Water vs Fire
+  assert.equal(K.typeMult(11, [10, 5]), 4);       // Water vs Fire/Ground
+  assert.equal(K.typeMult(10, [11]), 0.5);
+  assert.equal(K.typeMult(1, [8]), 0);            // Normal vs Ghost
+  assert.equal(K.typeMult(13, [5]), 0);           // Electric vs Ground
+  assert.equal(K.typeMult(8, [9]), 0.5);          // Gen III: Ghost does not hurt Steel much
+  assert.equal(K.typeEff([1, 11], [10]), 2);      // best of its own types
+  assert.equal(K.typeEff([], [10]), 1);              // no types: treated as Normal
+  // Every chart entry only names real types
+  for (const a of Object.keys(K.C.TYPE_CHART)) for (const k of ['s', 'h', 'z']) for (const d of K.C.TYPE_CHART[a][k]) assert.ok(d >= 1 && d <= 17);
+  assert.equal(K.battleHp(20), 60);
+  const mid = () => 0.5;
+  const a = { lv: 20, r: 0, types: [11] };
+  assert.equal(K.battleDamage(a, { lv: 20, types: [1] }, mid).dmg, 20);
+  assert.equal(K.battleDamage(a, { lv: 20, types: [10] }, mid).dmg, 40);
+  assert.deepEqual(K.battleDamage({ lv: 20, r: 0, types: [1] }, { lv: 20, types: [8] }, mid), { dmg: 0, mult: 0 });
+  assert.ok(K.battleDamage({ lv: 50, r: 3, types: [1] }, { lv: 5, types: [1] }, mid).dmg > K.battleDamage({ lv: 5, r: 0, types: [1] }, { lv: 50, types: [1] }, mid).dmg);
+  assert.ok(K.battleDamage({ lv: 1, r: 0, types: [1] }, { lv: 100, types: [6] }, mid).dmg >= 1);   // resisted hits still do 1
+});
+
+test('trainers grow with the series', () => {
+  const lo = K.makeTrainer(0, () => 0.5), hi = K.makeTrainer(20, () => 0.5);
+  assert.equal(lo.slots.length, 3);
+  assert.deepEqual(lo.slots.map((s) => s.lv), [7, 8, 10]);
+  assert.ok(hi.slots[0].lv > lo.slots[0].lv);
+  assert.equal(lo.slots[2].minRarity, 0);
+  assert.ok(hi.slots[2].minRarity >= 2 && hi.slots[2].minRarity <= 3);
+  assert.ok(K.makeTrainer(200, () => 0.99).slots.every((s) => s.lv <= 100 && s.type >= 1 && s.type <= 17));
+});
+
+test('a battle turn by turn', () => {
+  const mon = (types, lv) => ({ types, lv, r: 0, name: 'x' });
+  const mid = () => 0.5;
+  let st = K.battleStart([mon([11], 20), mon([12], 20)], [mon([10], 5), mon([10], 5)]);
+  // Water kills a weak Fire Pokémon in one hit; the foe sends the next one and does not attack
+  let r = K.battleAct(st, 'attack', 0, mid);
+  assert.equal(r.outcome, null);
+  assert.equal(r.st.fa, 1);
+  assert.equal(r.st.you[0].hp, st.you[0].hp);
+  assert.deepEqual(st.foe.map((m) => m.hp), [30, 30]);        // the input is not changed
+  r = K.battleAct(r.st, 'attack', 0, mid);
+  assert.equal(r.outcome, 'win');
+  // A strong foe: you lose when everybody faints
+  st = K.battleStart([mon([1], 1)], [mon([6], 80)]);
+  r = K.battleAct(st, 'attack', 0, mid);
+  assert.equal(r.outcome, 'lose');
+  // A fainted Pokémon forces a switch, and only to one that is alive
+  st = K.battleStart([mon([1], 1), mon([1], 30)], [mon([6], 80)]);
+  r = K.battleAct(st, 'attack', 0, mid);
+  assert.equal(r.outcome, null); assert.equal(r.st.must, true);
+  assert.equal(K.battleAct(r.st, 'attack', 0, mid).st.must, true);
+  assert.equal(K.battleAct(r.st, 'switch', 0, mid).st.must, true);   // the fainted one cannot come back
+  r = K.battleAct(r.st, 'switch', 1, mid);
+  assert.equal(r.st.ya, 1); assert.equal(r.st.must, false);
+  // Switching costs the turn
+  st = K.battleStart([mon([1], 20), mon([1], 20)], [mon([1], 20)]);
+  r = K.battleAct(st, 'switch', 1, mid);
+  assert.equal(r.st.ya, 1); assert.ok(r.st.you[1].hp < st.you[1].hp);
+  assert.equal(K.battleAct(st, 'switch', 0, mid).events.length, 0);   // already active
+  // Rewards
+  assert.equal(K.battleReward(true, 5).typeItem, true);
+  assert.equal(K.battleReward(true, 4).typeItem, false);
+  assert.equal(K.battleReward(false, 0).item, false);
+  assert.ok(K.battleReward(true, 40).xp <= 1);
+});

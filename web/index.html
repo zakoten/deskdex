@@ -132,7 +132,7 @@
     <p class="muted tiny" data-i18n="tokensHint"></p>
     <div id="games-list">
       <button id="play-safari" class="game card"><img src="sprites/items/safari.png" alt=""><span><b data-i18n="safariName">Safari Zone</b><small data-i18n="safariDesc"></small></span><em id="safari-cost"></em></button>
-      <button id="play-battle" class="game card" disabled><img src="sprites/items/type-2.png" alt=""><span><b data-i18n="battleName">Type battle</b></span><em data-i18n="soonTag">soon</em></button>
+      <button id="play-battle" class="game card"><img src="sprites/items/type-2.png" alt=""><span><b data-i18n="battleName">Type battle</b><small data-i18n="battleDesc"></small></span><em id="battle-cost"></em></button>
     </div>
   </div>
 </div>
@@ -158,6 +158,40 @@
           <button class="btn" data-a="rock"><img src="sprites/items/stone.png" alt=""><span data-i18n="sRock">Rock</span></button>
           <button class="btn ghost" data-a="run"><span data-i18n="sRun">Run</span></button>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Type battle -->
+<div id="battle" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="battleTitle">TYPE BATTLE</h2>
+      <span id="battle-rank" class="muted"></span>
+      <span class="grow"></span>
+      <button id="battle-close" class="btn ghost" data-i18n="close">Close</button>
+    </header>
+    <div id="battle-prep">
+      <div id="trainer"><b id="trainer-name"></b><div id="trainer-team"></div></div>
+      <h3 class="sec" data-i18n="pickTeam">Choose up to 3 Pokémon</h3>
+      <div id="battle-pick" class="grid"></div>
+      <button id="battle-go" class="btn" data-i18n="battleGo">Fight</button>
+    </div>
+    <div id="battle-fight" class="hidden">
+      <div id="arena">
+        <div class="hpbox foe"><span id="foe-name"></span><div class="bar"><i id="foe-hp"></i></div></div>
+        <img id="foe-img" alt="">
+        <div class="hpbox you"><span id="you-name"></span><div class="bar"><i id="you-hp"></i></div></div>
+        <img id="you-img" alt="">
+      </div>
+      <div id="battle-side">
+        <p id="battle-msg"></p>
+        <div id="battle-actions">
+          <button id="b-attack" class="btn"></button>
+          <div id="b-team"></div>
+        </div>
+        <button id="battle-done" class="btn hidden" data-i18n="close">Close</button>
       </div>
     </div>
   </div>

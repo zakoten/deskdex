@@ -163,7 +163,7 @@ button { font: inherit; color: inherit; }
 
 /* Emerald front sprites: 64x128 sheet with 2 frames; the square box shows one of them.
    The script switches to frame 1 (object-position at the bottom) with the game's timings. */
-#avatar, #night-avatar, #safari-mon, #reward-img, .branch img { object-fit: cover; object-position: 50% 0; }
+#avatar, #night-avatar, #safari-mon, #foe-img, #you-img, #reward-img, .branch img { object-fit: cover; object-position: 50% 0; }
 /* Menu icons (32x64, 2 frames): they hop like in the game's party screen. */
 img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s steps(1) infinite; }
 .cell.locked img.icon { animation: none; }
@@ -370,3 +370,36 @@ button.rrow b { font-size: 9px; }
 .bar i.bad { background: var(--bad, #e0405a); }
 .portrait #safari-body { flex-direction: column; overflow-y: auto; }
 .portrait #safari-scene { width: 100%; flex: none; align-self: auto; }
+
+/* Type battle */
+#battle-prep { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+#trainer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#trainer-team { display: flex; gap: 8px; }
+.foe-slot { position: relative; width: 56px; text-align: center; }
+.foe-slot img.icon { width: 56px; height: 56px; display: block; }
+.foe-slot .tp { display: flex; justify-content: center; gap: 2px; }
+.foe-slot .tp img { width: 26px; height: 10px; }
+#battle-pick .cell { cursor: pointer; }
+#battle-pick .cell.picked { outline: 2px solid var(--accent); }
+#battle-pick .cell .tp { position: absolute; left: 3px; bottom: 16px; display: flex; flex-direction: column; gap: 1px; }
+#battle-pick .cell .tp img { width: 28px; height: 11px; }
+#battle-go:disabled { opacity: .4; }
+#battle-fight { flex: 1; min-height: 0; display: flex; gap: 12px; }
+#arena { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%; background-size: 100% 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+#arena img { position: absolute; display: block; image-rendering: pixelated; }
+#foe-img { width: 88px; height: 88px; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, -100%); }
+#you-img { width: 112px; height: 112px; left: 8%; bottom: 4%; }
+.hpbox { position: absolute; width: 46%; background: rgba(10, 13, 20, .78); border-radius: 8px; padding: 3px 8px 5px; font-size: 11px; }
+.hpbox.foe { left: 4%; top: 6%; }
+.hpbox.you { right: 4%; bottom: 8%; }
+.hpbox .bar { height: 8px; margin-top: 2px; }
+#battle-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+#battle-msg { margin: 0; min-height: 4.2em; font-size: 13px; white-space: pre-line; }
+#battle-actions { display: flex; flex-direction: column; gap: 6px; }
+#b-team { display: flex; gap: 6px; }
+#b-team button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 4px; font-size: 11px; }
+#b-team button img { width: 40px; height: 40px; object-fit: cover; object-position: 50% 0; }
+#b-team button:disabled { opacity: .35; }
+.mult { color: var(--accent); font-size: 11px; }
+.portrait #battle-fight { flex-direction: column; overflow-y: auto; }
+.portrait #arena { width: 100%; flex: none; align-self: auto; }
