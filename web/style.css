@@ -256,7 +256,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet-ko .bar i { background: var(--accent); }
 .portrait #pet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .portrait #scene { width: 100%; height: auto; }
-.portrait .stat { grid-template-columns: 70px minmax(0, 1fr) 56px; }
+.portrait .stat { grid-template-columns: 11.2em minmax(0, 1fr) auto; }
 
 /* Wild encounter: white speech bubble with "!" */
 #wild {
