@@ -177,8 +177,8 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet.ko #scene { filter: grayscale(1) brightness(.5); }
 /* The platform is drawn at the middle of the picture (50% / 62.5%): the companion's feet stand on its centre. --foot is the empty space under that
    sprite's feet (sprites/feet.js), so the feet themselves land on it. */
-#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 2px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
-#avatar { width: 112px; height: 112px; display: block; animation: bob 2.4s steps(2) infinite; }
+#pet-sprite-btn { background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
+#avatar { width: 112px; height: 112px; display: block; transform-origin: 50% calc(100% - var(--foot, 0px)); animation: bob 2.4s steps(2) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; }
 #pet.ko #avatar { filter: grayscale(1) brightness(.35); animation: none; }
@@ -193,7 +193,8 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   70% { opacity: 1; }
   100% { transform: translate(26px, -40px) scale(1); opacity: 0; }
 }
-@keyframes bob { 50% { transform: translateY(-3px); } }
+/* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
+@keyframes bob { 50% { transform: scaleY(1.04); } }
 #info { padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; overflow: hidden; }
 .name-row { display: flex; align-items: center; gap: 8px; }
 #pet-slp { width: 48px; height: 12px; }
