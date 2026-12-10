@@ -31,8 +31,11 @@ grafiche del gioco. Per crearsi il proprio bastano i tre comandi qui sotto.
 ## Installazione rapida
 
 ```sh
-# 1. Scarica sprite, icone e dati delle specie in web/sprites/ (cartella esclusa da git)
+# 1. Scarica sprite, icone e dati delle specie in web/sprites/ (cartella esclusa da git).
+#    Tutte e nove le generazioni (1025 specie):
 python tools/fetch_sprites.py
+#    oppure solo le generazioni I-III con la grafica originale di Smeraldo e tre regioni:
+#    python tools/fetch_sprites.py --emerald-only
 
 # 2. Crea l'APK (DeskDex.apk)
 python tools/build_apk.py
@@ -83,9 +86,9 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 - **Obiettivi**: si aggiungono in fondo alla lista, come *cibo* o *gioco*, e *ogni giorno* se si
   ripetono. Completarne uno sfama o rallegra il compagno, dà esperienza e può far partire un
   incontro.
-- **Compagno**: se lo trascuri ha fame ed è triste, e se arriva a zero si allontana (perde livelli;
-  per ritrovarlo completa qualche obiettivo o usa un Revitalizzante). Sale di livello, si evolve e
-  di notte dorme: mettilo a letto, e 8 ore di riposo danno esperienza in più.
+- **Compagno**: se lo trascuri ha fame ed è triste, e cresce più piano (sotto il 30% di sazietà o
+  felicità non cresce e non può andare in spedizione). Non va mai KO e non perde mai livelli. Sale di livello,
+  si evolve e di notte dorme: mettilo a letto, e 8 ore di riposo danno esperienza in più.
 - **Incontri e collezione**: le specie nuove entrano in squadra, i doppioni diventano Caramelle
   Rare. Nella collezione tocca un membro della squadra per farlo diventare il compagno. Il meteo
   favorisce alcuni tipi.
@@ -95,27 +98,50 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   e un po' di felicità (25 minuti = 40% di un livello), da 5 minuti fino a 3 ore, quando un timer
   dimenticato si ferma da solo. Ogni 25 minuti il riquadro pulsa e si riempie una Poké Ball; ogni
   100 minuti, sommando le sessioni, trovi un oggetto.
-- **Zaino**: gli oggetti trovati per strada (Caramella Rara, Revitalizzante, Exp Boost, Master
+- **Zaino**: gli oggetti trovati per strada (Caramella Rara, Exp Boost, Iperpozione, Etere e Revitalizzante per le lotte del Viaggio, Master
   Ball…) e gli oggetti di tipo, che garantiscono un incontro di quel tipo. Se ne hai più copie scegli
   quante usarne in una volta (tutte le Caramelle Rare insieme, per dire). Quello che ti dà una sola
   azione arriva in un'unica scheda: i livelli guadagnati e una griglia con i Pokémon nuovi (tocca
   uno per farne il compagno), i doppioni e ogni oggetto con il suo totale ("Caramella Rara x5"). Un
   Pokémon o un oggetto da solo ha la sua scheda.
 - **Cura**: tocca il compagno per coccolarlo, dagli una bacca, lavalo strofinando la scena, gioca con
-  la bambola. Ha anche una barra di pulizia. La media di sazietà, felicità, pulizia e salute decide
+  la bambola. Ha anche una barra di pulizia. La media di sazietà, felicità e pulizia decide
   la sua esperienza: sopra 75 ottiene il 50% in più, sotto 25 la metà. Se il meteo favorisce uno
   dei suoi tipi, il compagno ottiene un altro +20%.
 - **Meteo**: ogni tipo è favorito da qualche condizione (sereno, nuvole, nebbia, pioggia, temporale,
   neve, vento, notte), e sotto i 5 °C Ghiaccio e Acciaio sono favoriti anche dove non nevica mai.
-- **Medaglie e doti**: medaglie nella collezione a livello 25, 50 e 100, e doti del compagno man mano
+- **Coccarde e doti**: coccarde nella collezione a livello 25, 50, 75 e 100 (bronzo, argento, oro, prismatica), e doti del compagno man mano
   che cresce (affinità, intuito, raccolta, fortuna).
-- **Spedizioni**: manda il compagno fuori per 1, 2 o 4 ore; il tipo principale decide dove va e cosa
-  riporta.
+- **Spedizioni**: manda il compagno fuori con un tocco e richiamalo quando vuoi (le ricompense crescono col tempo fuori, fino a 12 ore); il tipo principale decide dove va e cosa
+  riporta. Ogni regione ha le sue scene e i suoi luoghi (bosco, grotta, vulcano, mare...), animati come nei giochi con Pokémon
+  selvatici che camminano intorno all'esploratore. Ogni 30 minuti un Pokémon di passaggio ha una
+  probabilità di unirsi, ed entra in squadra alla fine della spedizione, a un livello casuale che
+  dipende dalle medaglie della regione attuale.
+- **Regioni e Viaggio**: si parte da Kanto e si sbloccano le altre otto regioni (una per generazione)
+  una alla volta, in qualunque ordine. La regione in cui sei decide cosa incontri: 90% specie della
+  sua generazione, 10% delle altre sbloccate; leggendari e mitici solo della regione attuale. In
+  ogni regione: 8 capipalestra in ordine (3 gettoni ciascuno; 5 Caramelle Rare e 5 strumenti del suo
+  tipo), la Lega (20 gettoni, servono tutte le medaglie, e la squadra viene curata dopo ogni Superquattro), la rivincita col rivale dopo la Lega
+  (3 gettoni) e il raid del leggendario (un boss al livello 100 con PS ×4 contro una squadra di 6;
+  gratis fino alla prima vittoria, poi 1 gettone, così puoi cercare lo shiny). Ogni regione completata
+  (8 medaglie, Lega, rivale, leggendario) ti fa sbloccare una sola nuova regione, per 5 gettoni:
+  il mondo si apre un passo alla volta.
+  Prima di ogni palestra, prima della Lega e prima del raid c'è un percorso con 3 allenatori: lo sblocchi con 2
+  gettoni e poi tutte le lotte sono gratis. Capipalestra, Lega e rivale hanno il livello medio dei tuoi 6 Pokémon
+  migliori della generazione della regione, gli unici che possono combattere lì (mai sotto il loro livello originale), evoluti alla forma che hanno a quel livello, con squadre da 3 a 6
+  Pokémon del loro tipo; gli allenatori dei percorsi sono 5 livelli sotto. In queste lotte puoi usare un'Iperpozione
+  (cura del tutto il Pokémon in campo), un Etere (ripristina i PP) e un Revitalizzante (rianima un Pokémon esausto con
+  metà dei PS), una volta ciascuno per lotta: usarli consuma il turno.
+- **Mosse**: ogni Pokémon ha fino a quattro mosse, scelte nella pagina Mosse tra quelle che può
+  imparare al suo livello. Le lotte usano la formula dei danni della serie principale, statistiche,
+  STAB, 18 tipi, precisione, PP, priorità, stati alterati, modifiche alle statistiche, contraccolpo,
+  assorbimento e colpi multipli. Ogni turno si anima evento per evento con le particelle delle lotte di
+  Smeraldo, per tipo e per mossa (un tocco sull'arena lo accelera).
+- **Pagina giocatore** (tocca l'avatar): nome e avatar, la *location* che decide gli incontri (90% la sua generazione, 10% le altre sbloccate, oppure *Nessuna* per tutte le generazioni sbloccate alla pari) e le medaglie delle palestre di ogni regione.
 - **Giochi**: ogni obiettivo giornaliero spuntato per la prima volta nel giorno dà un gettone (fino
-  a 10). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità) o in una
-  **lotta di tipi**: la tua squadra fino a 3 contro un allenatore, con la tabella dei tipi della
-  terza generazione, in una schermata di lotta come in Smeraldo. Gli allenatori diventano più forti
-  con la tua serie di giorni.
+  a 30). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità), in un
+  **Allenamento** (la tua squadra fino a 3 contro un allenatore di tipo, con le mosse) o nel
+  **Viaggio**.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.
@@ -158,16 +184,19 @@ copia il file insieme al repo.
 ```
 web/                 la dashboard (HTML, CSS, JavaScript senza dipendenze)
   core.js            regole del gioco, senza accesso alla pagina (con test)
+  battle.js          motore delle lotte con mosse e stati alterati (con test)
+  regions.js         palestre, Lega, rivale e leggendario di ogni regione, solo come codici
   app.js             stato, timer e pagina
   i18n.js            testi dell'interfaccia in ogni lingua
 android/             app Android minima: un WebView a schermo intero
 tools/
   fetch_sprites.py   scarica e prepara sprite, icone e dati (web/sprites/)
-  make_mon_sprites.py, make_item_icons.py   convertono la grafica indicizzata del gioco
+  expansion.py       legge i dati C di pokeemerald-expansion (specie, mosse, apprendimenti, grafica)
+  make_mon_sprites.py, make_item_icons.py, make_overworld.py, make_places.py, make_battle_fx.py   convertono la grafica del gioco
   build_apk.py       compila l'APK senza Gradle
   device_setup.py    prepara il telefono via adb
 device/              liste di app da togliere per ROM specifiche
-tests/               test di core.js
+tests/               test di core.js, battle.js e regions.js
 docs/                schermate del README
 ```
 
@@ -185,7 +214,9 @@ Python (`.github/workflows/ci.yml`).
 
 ## Fonti e diritti
 
-- Grafiche: [pret/pokeemerald](https://github.com/pret/pokeemerald), la decompilazione di
+- Grafica e dati di gioco (generazioni I-IX): [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion),
+  con le generazioni I-III nella grafica originale di Smeraldo; i pezzi di mappa e le immagini degli
+  allenatori vengono da [pret/pokeemerald](https://github.com/pret/pokeemerald), la decompilazione di
   Pokémon Smeraldo.
 - Nomi, rarità, evoluzioni e tipi: [PokeAPI](https://github.com/PokeAPI/pokeapi), dai suoi file CSV
   (`data/v2/csv`). Li scarica una volta sola `fetch_sprites.py` e restano in `cache/`; l'app non

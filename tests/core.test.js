@@ -27,8 +27,9 @@ function fakeDex() {
 }
 const pet = (id, extra) => Object.assign({ uid: 'p' + id, id, shiny: false, lv: 5, food: 70, play: 70, ko: false }, extra);
 
-test('the collection has 414 entries: 386 species, 27 extra Unown and Deoxys Speed', () => {
-  assert.equal(K.ENTRIES.length, 414);
+test('the collection has 1053 entries: 1025 species, 27 extra Unown and Deoxys Speed', () => {
+  assert.equal(K.ENTRIES.length, 1053);
+  assert.equal(K.C.MILESTONES[K.C.MILESTONES.length - 1].n, 1053);
   assert.equal(K.ENTRIES.filter((e) => e.id === K.UNOWN).length, 28);
   assert.deepEqual(K.formsOf(K.DEOXYS), [null, 'speed']);
 });
@@ -121,11 +122,12 @@ test('formatting and levels', () => {
   assert.equal(K.clamp(-3), 0);
 });
 
-test('rarity: starter lines count as common; Fairy becomes Normal', () => {
+test('rarity: starter lines count as common; Fairy is a real type', () => {
   const R = K.create(fakeDex());
   assert.equal(R.rarity(133), 2);
   assert.equal(R.rarity(4), 0);
-  assert.deepEqual(R.types(35), [1]);
+  assert.deepEqual(R.types(35), [18]);
+  assert.equal(R.rarity(906), 0);      // Sprigatito: starter of the ninth region
   assert.deepEqual(R.types(144), [15, 3]);
 });
 
@@ -144,8 +146,6 @@ test('single evolution happens at its level', () => {
   assert.equal(R.readyEvolution(p, [p]), null);
   p.lv = 7;
   assert.equal(R.readyEvolution(p, [p]), 11);
-  p.ko = true;
-  assert.equal(R.readyEvolution(p, [p]), null);          // fainted pets do not evolve
 });
 
 test('branching evolutions skip branches you already own', () => {
@@ -211,17 +211,17 @@ test('the companion shows its most urgent need', () => {
   assert.equal(K.needOf(p({ play: 20 }), false, false), 'bored');
   assert.equal(K.needOf(p(), true, false), 'sleepy');
   assert.equal(K.needOf(p(), false, false), null);
-  assert.equal(K.needOf(p({ food: 0 }), true, true), null);   // asleep or fainted: no bubble
-  assert.equal(K.needOf(p({ ko: true }), false, false), null);
+  assert.equal(K.needOf(p({ food: 0 }), true, true), null);   // asleep: no bubble
   assert.equal(K.needOf({ food: 80, play: 80 }, false, false), null);   // old saves have no cleanliness yet
 });
 
 test('medals and companion perks follow the level', () => {
-  assert.deepEqual([0, 24, 25, 49, 50, 99, 100, 140].map(K.medalOf), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([0, 24, 25, 49, 50, 74, 75, 99, 100, 140].map(K.medalOf), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   assert.equal(K.medalOf(undefined), 0);
   const p = K.companionPerks;
   assert.deepEqual([p(24).affinity, p(25).affinity], [false, true]);
-  assert.deepEqual([p(49).wildEvery, p(50).wildEvery], [K.C.WILD_EVERY, 2 * 3600000]);
+  assert.deepEqual([p(49).wildRare, p(50).wildRare], [0, K.C.WILD_RARE_CHANCE]);   // Lv. 50: a rarer "!"
+  assert.equal(p(50).wildEvery, K.C.WILD_EVERY);
   assert.deepEqual([p(74).forage, p(75).forage], [false, true]);
   assert.deepEqual([p(99).shinyBonus, p(100).shinyBonus], [0, 1]);
   assert.equal(p(100).affinity && p(100).insight && p(100).forage && p(100).luck, true);
@@ -235,10 +235,9 @@ test('expeditions: destination, readiness and rewards', () => {
   assert.equal(K.expeditionBiome([8]), 'tower');
   assert.equal(K.expeditionBiome([1]), 'meadow');
   assert.equal(K.expeditionBiome([]), 'meadow');
-  const ok = { ko: false, food: 30, play: 31 };
+  const ok = { food: 30, play: 31 };
   assert.equal(K.expeditionReady(ok), true);
   assert.equal(K.expeditionReady(Object.assign({}, ok, { food: 29 })), false);
-  assert.equal(K.expeditionReady(Object.assign({}, ok, { ko: true })), false);
   assert.equal(K.expeditionReady(null), false);
   const low = () => 0, high = () => 0.99;
   assert.deepEqual(K.expeditionReward(10, 2, low), { xp: 1, items: 2, encounter: true, minRarity: 0, cleanLoss: 30 });
@@ -247,6 +246,10 @@ test('expeditions: destination, readiness and rewards', () => {
   assert.equal(K.expeditionReward(30, 1, high).minRarity, 1);
   assert.equal(K.expeditionReward(60, 1, low).minRarity, 2);
   assert.equal(K.expeditionReward(60, 1, high).minRarity, 1);
+  // no fixed length: partial hours count, under one hour there is no item or encounter, and 12 hours is the cap
+  assert.deepEqual([K.expeditionReward(10, 0.75, low).items, K.expeditionReward(10, 0.75, low).encounter, K.expeditionReward(10, 2.9, low).items], [0, false, 2]);
+  assert.equal(K.expeditionReward(10, 100, low).items, K.C.EXP_MAX_H);
+  assert.equal(K.expeditionReward(10, 100, low).xp, K.C.EXP_XP_PER_H * K.C.EXP_MAX_H);
 });
 
 test('safari zone: odds, actions and outcomes', () => {
@@ -287,19 +290,14 @@ test('type chart and battle rules', () => {
   assert.equal(K.typeMult(10, [11]), 0.5);
   assert.equal(K.typeMult(1, [8]), 0);            // Normal vs Ghost
   assert.equal(K.typeMult(13, [5]), 0);           // Electric vs Ground
-  assert.equal(K.typeMult(8, [9]), 0.5);          // Gen III: Ghost does not hurt Steel much
+  assert.equal(K.typeMult(8, [9]), 1);            // modern chart: Ghost and Dark no longer resisted by Steel
+  assert.equal(K.typeMult(16, [18]), 0);          // Dragon vs Fairy
+  assert.equal(K.typeMult(18, [16]), 2);          // Fairy vs Dragon
+  assert.equal(K.typeMult(9, [18]), 2);           // Steel vs Fairy
   assert.equal(K.typeEff([1, 11], [10]), 2);      // best of its own types
   assert.equal(K.typeEff([], [10]), 1);              // no types: treated as Normal
   // Every chart entry only names real types
-  for (const a of Object.keys(K.C.TYPE_CHART)) for (const k of ['s', 'h', 'z']) for (const d of K.C.TYPE_CHART[a][k]) assert.ok(d >= 1 && d <= 17);
-  assert.equal(K.battleHp(20), 60);
-  const mid = () => 0.5;
-  const a = { lv: 20, r: 0, types: [11] };
-  assert.equal(K.battleDamage(a, { lv: 20, types: [1] }, mid).dmg, 20);
-  assert.equal(K.battleDamage(a, { lv: 20, types: [10] }, mid).dmg, 40);
-  assert.deepEqual(K.battleDamage({ lv: 20, r: 0, types: [1] }, { lv: 20, types: [8] }, mid), { dmg: 0, mult: 0 });
-  assert.ok(K.battleDamage({ lv: 50, r: 3, types: [1] }, { lv: 5, types: [1] }, mid).dmg > K.battleDamage({ lv: 5, r: 0, types: [1] }, { lv: 50, types: [1] }, mid).dmg);
-  assert.ok(K.battleDamage({ lv: 1, r: 0, types: [1] }, { lv: 100, types: [6] }, mid).dmg >= 1);   // resisted hits still do 1
+  for (const a of Object.keys(K.C.TYPE_CHART)) for (const k of ['s', 'h', 'z']) for (const d of K.C.TYPE_CHART[a][k]) assert.ok(d >= 1 && d <= 18);
 });
 
 test('trainers grow with the series', () => {
@@ -309,39 +307,10 @@ test('trainers grow with the series', () => {
   assert.ok(hi.slots[0].lv > lo.slots[0].lv);
   assert.equal(lo.slots[2].minRarity, 0);
   assert.ok(hi.slots[2].minRarity >= 2 && hi.slots[2].minRarity <= 3);
-  assert.ok(K.makeTrainer(200, () => 0.99).slots.every((s) => s.lv <= 100 && s.type >= 1 && s.type <= 17));
+  assert.ok(K.makeTrainer(200, () => 0.99).slots.every((s) => s.lv <= 100 && s.type >= 1 && s.type <= 18));
 });
 
-test('a battle turn by turn', () => {
-  const mon = (types, lv) => ({ types, lv, r: 0, name: 'x' });
-  const mid = () => 0.5;
-  let st = K.battleStart([mon([11], 20), mon([12], 20)], [mon([10], 5), mon([10], 5)]);
-  // Water kills a weak Fire Pokémon in one hit; the foe sends the next one and does not attack
-  let r = K.battleAct(st, 'attack', 0, mid);
-  assert.equal(r.outcome, null);
-  assert.equal(r.st.fa, 1);
-  assert.equal(r.st.you[0].hp, st.you[0].hp);
-  assert.deepEqual(st.foe.map((m) => m.hp), [30, 30]);        // the input is not changed
-  r = K.battleAct(r.st, 'attack', 0, mid);
-  assert.equal(r.outcome, 'win');
-  // A strong foe: you lose when everybody faints
-  st = K.battleStart([mon([1], 1)], [mon([6], 80)]);
-  r = K.battleAct(st, 'attack', 0, mid);
-  assert.equal(r.outcome, 'lose');
-  // A fainted Pokémon forces a switch, and only to one that is alive
-  st = K.battleStart([mon([1], 1), mon([1], 30)], [mon([6], 80)]);
-  r = K.battleAct(st, 'attack', 0, mid);
-  assert.equal(r.outcome, null); assert.equal(r.st.must, true);
-  assert.equal(K.battleAct(r.st, 'attack', 0, mid).st.must, true);
-  assert.equal(K.battleAct(r.st, 'switch', 0, mid).st.must, true);   // the fainted one cannot come back
-  r = K.battleAct(r.st, 'switch', 1, mid);
-  assert.equal(r.st.ya, 1); assert.equal(r.st.must, false);
-  // Switching costs the turn
-  st = K.battleStart([mon([1], 20), mon([1], 20)], [mon([1], 20)]);
-  r = K.battleAct(st, 'switch', 1, mid);
-  assert.equal(r.st.ya, 1); assert.ok(r.st.you[1].hp < st.you[1].hp);
-  assert.equal(K.battleAct(st, 'switch', 0, mid).events.length, 0);   // already active
-  // Rewards
+test('battle rewards', () => {
   assert.equal(K.battleReward(true, 5).typeItem, true);
   assert.equal(K.battleReward(true, 4).typeItem, false);
   assert.equal(K.battleReward(false, 0).item, false);
@@ -354,7 +323,7 @@ test('every type is favoured by some weather condition', () => {
   for (const code of [0, 1, 2, 3, 45, 61, 73, 95]) cases.push([code, 12, 15, 5]);
   cases.push([2, 12, 2, 5], [2, 12, 15, 40], [2, 23, 15, 5]);   // cold, wind and night on their own
   for (const [code, hour, temp, wind] of cases) for (const ty of K.boostTypes(code, hour, temp, wind)) seen.add(ty);
-  assert.equal(seen.size, 17);
+  assert.equal(seen.size, 18);
   // Rome never snows but gets cold: below 5 degrees Ice is favoured, at 5 it is not
   assert.ok(K.boostTypes(3, 12, 4.9, 5).includes(15));
   assert.ok(!K.boostTypes(3, 12, 5, 5).includes(15));
@@ -366,16 +335,150 @@ test('every type is favoured by some weather condition', () => {
 });
 
 test('experience multiplier from care and weather', () => {
-  const p = (a, b, c, d) => ({ food: a, play: b, clean: c, health: d });
-  assert.equal(K.careMult(p(100, 100, 100, 100)), 1.5);
-  assert.equal(K.careMult(p(76, 76, 76, 76)), 1.5);
-  assert.equal(K.careMult(p(75, 75, 75, 75)), 1);     // exactly 75 is still normal
-  assert.equal(K.careMult(p(50, 50, 50, 50)), 1);
-  assert.equal(K.careMult(p(25, 25, 25, 25)), 1);     // exactly 25 is still normal
-  assert.equal(K.careMult(p(24, 24, 24, 24)), 0.5);
-  assert.equal(K.careMult(p(100, 100, 100, 0)), 1);   // 75 on average
-  assert.equal(K.careMult({ food: 100, play: 100, health: 100 }), 1.5);   // old saves have no cleanliness: counts as clean
+  const p = (a, b, c) => ({ food: a, play: b, clean: c });
+  assert.equal(K.careMult(p(100, 100, 100)), 1.5);
+  assert.equal(K.careMult(p(76, 76, 76)), 1.5);
+  assert.equal(K.careMult(p(75, 75, 75)), 1);     // exactly 75 is still normal
+  assert.equal(K.careMult(p(50, 50, 50)), 1);
+  assert.equal(K.careMult(p(25, 25, 25)), 1);     // exactly 25 is still normal
+  assert.equal(K.careMult(p(24, 24, 24)), 0.5);
+  assert.equal(K.careMult(p(100, 100, 25)), 1);   // 75 on average
+  assert.equal(K.careMult({ food: 100, play: 100 }), 1.5);   // old saves have no cleanliness: counts as clean
   assert.equal(K.xpMult(p(50, 50, 50, 50), true), 1.2);
   assert.ok(Math.abs(K.xpMult(p(100, 100, 100, 100), true) - 1.8) < 1e-9);
   assert.equal(K.xpMult(p(10, 10, 10, 10), true), 0.6);
+});
+
+// ---------- Regions ----------
+test('region actions: gyms in order, league after 8 badges, unlock needs everything', () => {
+  const reg = K.defaultRegions();
+  let a = K.regionActions(reg);
+  // The route before the first gym is locked: the gym is closed until its 3 trainers are beaten
+  assert.deepEqual([a.route.index, a.route.open, a.route.cost, a.gym.open, a.gym.index, a.gym.cost], [0, false, 2, false, 0, 3]);
+  reg.prog[0] = K.newProg();
+  reg.prog[0].routes[0] = { open: 1, n: 2 };
+  assert.equal(K.regionActions(reg).gym.open, false);
+  reg.prog[0].routes[0] = { open: 1, n: 3 };
+  a = K.regionActions(reg);
+  assert.deepEqual([a.route.done, a.gym.open, a.league.open, a.rival.open, a.raid.open, a.unlock.open], [true, true, false, false, false, false]);
+  // Saves from before the routes: what is behind the badges counts as done, the route to the League is still to do
+  reg.prog[0] = { badges: 8, league: false, rival: false, legend: 0 };
+  a = K.regionActions(reg);
+  assert.deepEqual([a.route.index, a.route.done, a.gym.open, a.league.open, a.league.cost, a.rival.open], [8, false, false, false, 20, false]);
+  reg.prog[0].routes = [];
+  reg.prog[0].routes[8] = { open: 1, n: 3 };
+  a = K.regionActions(reg);
+  assert.deepEqual([a.league.open, a.rival.open], [true, false]);
+  reg.prog[0].league = true;
+  a = K.regionActions(reg);
+  assert.deepEqual([a.route.index, a.raid.open, a.rival.open], [9, false, true]);   // the raid needs its own route
+  reg.prog[0].routes[9] = { open: 1, n: 3 };
+  a = K.regionActions(reg);
+  assert.deepEqual([a.rival.open, a.raid.open, a.raid.cost, a.unlock.open], [true, true, 0, false]);
+  Object.assign(reg.prog[0], { rival: true, legend: 1 });
+  a = K.regionActions(reg);
+  assert.deepEqual([a.raid.cost, a.unlock.open, a.unlock.cost, a.done], [1, true, 5, true]);
+  reg.unlocked = K.C.REGIONS.map((_, i) => i);
+  assert.equal(K.regionActions(reg).unlock.open, false);   // all regions are already open
+});
+
+test('each completed region lets you unlock only one more', () => {
+  const reg = K.defaultRegions();
+  const finish = (i) => { reg.prog[i] = { badges: 8, league: true, rival: true, legend: 1 }; };
+  assert.equal(K.regionActions(reg).unlock.open, false);
+  finish(0);
+  assert.equal(K.regionActions(reg).unlock.open, true);
+  assert.equal(K.regionActions(reg).unlock.credits, 1);
+  reg.unlocked.push(1);                                      // the credit is spent
+  assert.equal(K.regionActions(reg).unlock.open, false);
+  reg.current = 0;                                           // going back to the finished region gives no other credit
+  assert.equal(K.regionActions(reg).unlock.open, false);
+  finish(1);
+  assert.equal(K.regionActions(reg).unlock.open, true);
+  reg.unlocked.push(2);
+  assert.equal(K.regionActions(reg).unlock.open, false);
+});
+
+test('encounters: 90% from the region generation, 10% from other unlocked ones, legends only at home', () => {
+  const dex = [];
+  for (let id = 1; id <= K.C.MAX_ID; id++) dex.push({ r: 0, f: 0, e: [], t: [1], g: id <= 100 ? 1 : id <= 200 ? 2 : 3, l: 0 });
+  dex[149].r = 3; dex[149].l = 1; dex[149].g = 2;          // id 150: a legendary of generation 2
+  dex[9].r = 3; dex[9].l = 1; dex[9].g = 1;                // id 10: a legendary of generation 1
+  const gen = (id) => dex[id - 1].g;
+  const region = { gen: 1, unlocked: [1, 2] };
+  // random() >= 0.1 picks the home generation, < 0.1 another one
+  const home = K.create(dex, seq(0.5, 0.5, 0.5, 0.5, 0.5));
+  for (let i = 0; i < 5; i++) assert.equal(gen(home.rollSpecies(0, null, null, region)), 1);
+  const away = K.create(dex, seq(0.05, 0.4, 0.5, 0.3, 0.7));
+  const id = away.rollSpecies(0, null, null, region);
+  assert.notEqual(gen(id), 1);
+  assert.equal(dex[id - 1].l, 0);                          // never a foreign legendary
+  // asking for a legendary always stays at home
+  const rare = K.create(dex, seq(0.05, 0.5, 0.5, 0.5));
+  assert.equal(rare.rollSpecies(3, null, null, region), 10);
+  // only one region unlocked: always home
+  const solo = K.create(dex, seq(0.01, 0.5, 0.5));
+  assert.equal(gen(solo.rollSpecies(0, null, null, { gen: 2, unlocked: [2] })), 2);
+});
+
+test('location: chosen region drives the encounters, no location draws the unlocked generations equally', () => {
+  const reg = K.defaultRegions();
+  assert.deepEqual(K.regionOpt(reg), { gen: 1, unlocked: [1] });
+  reg.unlocked.push(1);
+  reg.location = 1;                                          // the Journey region (current) stays Kanto
+  assert.deepEqual(K.regionOpt(reg), { gen: 2, unlocked: [1, 2] });
+  reg.location = null;
+  assert.deepEqual(K.regionOpt(reg), { gen: null, unlocked: [1, 2] });
+  const dex = [];
+  for (let id = 1; id <= K.C.MAX_ID; id++) dex.push({ r: 0, f: 0, e: [], t: [1], g: id <= 100 ? 1 : id <= 200 ? 2 : 3, l: 0 });
+  dex[149].r = 3; dex[149].l = 1; dex[149].g = 2;          // id 150: a legendary of generation 2
+  const gen = (id) => dex[id - 1].g;
+  const opt = K.regionOpt(reg);
+  // the first random() picks the generation (0.1 -> first unlocked, 0.9 -> second), never one that is not unlocked
+  assert.equal(gen(K.create(dex, seq(0.1, 0.5, 0.5, 0.5)).rollSpecies(0, null, null, opt)), 1);
+  assert.equal(gen(K.create(dex, seq(0.9, 0.5, 0.5, 0.5)).rollSpecies(0, null, null, opt)), 2);
+  // legendaries are allowed from any unlocked generation
+  assert.equal(K.create(dex, seq(0.9, 0.5, 0.5, 0.5)).rollSpecies(3, null, null, opt), 150);
+});
+
+test('wild Pokémon joining an expedition: level grows with the badges of the region', () => {
+  assert.equal(K.joinLevel({ badges: 0, league: false }, () => 0), 3);
+  assert.equal(K.joinLevel({ badges: 0, league: false }, () => 0.999), 8);
+  assert.equal(K.joinLevel({ badges: 8, league: false }, () => 0), 43);
+  assert.equal(K.joinLevel({ badges: 8, league: false }, () => 0.999), 56);
+  assert.equal(K.joinLevel({ badges: 8, league: true }, () => 0.999), 61);
+  assert.equal(K.joinLevel(null, () => 0), 3);
+  assert.ok(K.joinLevel({ badges: 8, league: true }, () => 0.999) <= 100);
+});
+
+test('opponents: level of your best six, evolved forms and teams filled with the type', () => {
+  const dex = fakeDex();
+  dex[3 - 1] = Object.assign({}, dex[3 - 1], { f: 1, t: [11], g: 1 });
+  dex[1 - 1] = Object.assign({}, dex[1 - 1], { e: [[2, 16]], t: [11], g: 1 });
+  dex[2 - 1] = Object.assign({}, dex[2 - 1], { f: 1, e: [[3, 32]], t: [11], g: 1 });
+  for (const id of [10, 11, 12]) dex[id - 1] = Object.assign({}, dex[id - 1], { f: 0, e: [], t: [11], g: 1 });
+  const R = K.create(dex);
+  // the best six, rounded; fewer than six counts what there is; nothing at all is Lv. 5
+  assert.equal(R.bestLevel([100, 80, 60, 40, 20, 10, 1].map((lv) => ({ lv }))), 52);
+  assert.equal(R.bestLevel([{ lv: 30 }, { lv: 31 }]), 31);
+  assert.equal(R.bestLevel([]), 5);
+  // forms follow the levels
+  assert.deepEqual([R.formAt(1, 15), R.formAt(1, 16), R.formAt(1, 40)], [1, 2, 3]);
+  // never below the original level, 100 at most; evolved to the form of that level
+  assert.deepEqual(R.scaleTeam([[1, 12]], { level: 5 }), [{ id: 1, lv: 12 }]);
+  assert.deepEqual(R.scaleTeam([[1, 12]], { level: 40 }), [{ id: 3, lv: 40 }]);
+  assert.equal(R.scaleTeam([[1, 12]], { level: 400 })[0].lv, 100);
+  // filled up to the size with species of the type and of the generation, always the same for the same seed
+  const a = R.scaleTeam([[1, 12]], { level: 40, size: 3, type: 11, gen: 1, seed: 7 });
+  assert.equal(a.length, 3);
+  assert.ok(a.every((m) => m.lv >= 12));
+  assert.deepEqual(a, R.scaleTeam([[1, 12]], { level: 40, size: 3, type: 11, gen: 1, seed: 7 }));
+  assert.equal(new Set(a.map((m) => m.id)).size, 3);   // no repeats
+  // a team that is already big enough does not grow
+  assert.equal(R.scaleTeam([[10, 5], [11, 5], [12, 5]], { level: 5, size: 2, type: 11, gen: 1 }).length, 3);
+});
+
+test('balance constants: the "!" every 30 minutes, the raid at Lv. 100, a bigger League price', () => {
+  assert.deepEqual([K.C.WILD_EVERY, K.C.RAID_LEVEL, K.C.LEAGUE_COST], [30 * 60 * 1000, 100, 20]);
+  assert.deepEqual([K.companionPerks(49).wildRare, K.companionPerks(50).wildRare], [0, K.C.WILD_RARE_CHANCE]);
 });

@@ -1,18 +1,18 @@
 // DeskDex game rules, with no DOM access so they can be unit-tested in Node (see tests/).
 // The page loads this file as a plain script (window.DeskDexCore); Node loads it with require().
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.DeskDexCore = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(null);
+  else root.DeskDexCore = factory(root);
+})(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
+  const CFG = (root && root.DESKDEX) || {};   // written by tools/fetch_sprites.py (sprites/config.js)
 
   const HOUR = 3600 * 1000;
   const C = {
-    MAX_ID: 386,
+    MAX_ID: CFG.maxId || 1025,           // species 1-1025 (Generations I-IX); 386 with --emerald-only
     HOUR,
     REST_TARGET_MIN: 8 * 60,              // 8 hours of sleep per rest day
-    FIND_GOALS: 3,                        // goals needed to find a fainted companion
-    WILD_EVERY: 3 * HOUR,                 // a "!" encounter shows up every 3 hours
+    WILD_EVERY: 30 * 60 * 1000,           // a "!" encounter shows up every 30 minutes
     // Focus (flowtime): the timer counts up until you stop it. Rewards grow with the minutes.
     FOCUS_MIN_MIN: 5,                     // shorter sessions give nothing
     FOCUS_MAX_MIN: 180,                   // a forgotten timer stops by itself after 3 hours
@@ -25,7 +25,9 @@
     // experience; whatever it already had carries over to the next level.
     AUTO_LEVEL_H: [1, 2, 3, 4],
     DROP_WEIGHT: [60, 28, 10, 2],         // relative encounter odds by rarity
-    STARTER_LINES: [[1, 9], [152, 160], [252, 260]],   // starter lines count as common
+    OTHER_GEN_ODDS: 0.1,                  // 10% of the encounters come from another unlocked generation
+    // Starter lines of the nine regions count as common.
+    STARTER_LINES: [[1, 9], [152, 160], [252, 260], [387, 395], [495, 503], [650, 658], [722, 730], [810, 818], [906, 914]],
     BRANCH_LEVEL: 20,                     // species with several evolutions evolve at this level
     SHINY_STREAK_STEP: 0.1,               // +0.1% shiny odds per streak day…
     SHINY_STREAK_MAX: 2,                  // …up to +2%
@@ -33,48 +35,48 @@
     GOAL_XP: { food: 0.3, play: 0.5 },    // share of the current level's experience
     GROW_MIN: 30,                         // no automatic growth below 30% fullness or happiness
     GOAL_ENCOUNTER_CHANCE: 0.5,           // a goal gives an encounter half the time, an item otherwise
-    KO_LEVEL_LOSS: 0.1,                   // fainting costs 10% of the levels (at least 1)
     TYPE_BOOST: 3,                        // weight of the types favoured by weather and time of day
     BOOST_MS: 24 * HOUR,
-    LEFTOVERS_MS: 24 * HOUR,
     GIFT_HOUR: 8,                         // the morning gift arrives from 8:00
     // Care: petting, berries, washing and the toy.
     PET_PER_DAY: 10, PET_PLAY: 3,         // 10 pats a day give +3 happiness each
     BERRY_FOOD: 25,                       // fullness from a berry (goals and focus laps give berries)
     TOY_PLAY: 15, TOY_COOLDOWN: 30 * 60 * 1000,
     CLEAN_PER_H: 100 / 48,                // a companion gets dirty in about 2 days
-    // Experience multiplier: from the average of fullness, happiness, cleanliness and health, and +20% on the
+    // Experience multiplier: from the average of fullness, happiness and cleanliness, and +20% on the
     // companion when the weather favours one of its types.
     CARE_HIGH: 75, CARE_LOW: 25, CARE_BONUS: 1.5, CARE_MALUS: 0.5, WEATHER_XP: 1.2,
     COLD_BELOW: 5, WINDY_FROM: 30,        // Ice (and Steel) like the cold below 5 °C; Flying and Dragon like wind from 30 km/h
     RUB_PX_PER_POINT: 8,                  // washing: pixels of rubbing for each point of cleanliness
     // Medals in the collection (bronze, silver, gold) and the companion's perks, by level.
-    MEDAL_LEVELS: [25, 50, 100],
+    MEDAL_LEVELS: [25, 50, 75, 100],
     PERK_LEVELS: { affinity: 25, insight: 50, forage: 75, luck: 100 },
     FORAGE_EVERY: 12 * HOUR,              // Lv. 75: the companion finds an item every 12 hours
     LUCK_SHINY_BONUS: 1,                  // Lv. 100: +1% shiny odds
-    WILD_EVERY_INSIGHT: 2 * HOUR,         // Lv. 50: the "!" shows up every 2 hours
+    WILD_RARE_CHANCE: 0.25,               // Lv. 50: a quarter of the "!" encounters are at least uncommon
     // Expeditions: the companion leaves for 1, 2 or 4 hours (not below 30% fullness or happiness).
-    EXP_HOURS: [1, 2, 4], EXP_MIN_NEED: 30,
+    EXP_MIN_NEED: 30, EXP_MAX_H: 12, EXP_MIN_H: 0.5,   // no fixed length: you recall the companion any time; rewards grow with the time away (12 h at most)
     EXP_XP_PER_H: 0.5,                    // half a level of experience per hour
     EXP_CLEAN_LOSS: 30,
     // Tokens pay for the minigames: one per goal ticked for the first time in the day.
-    TOKEN_MAX: 10, SAFARI_COST: 1,
+    TOKEN_MAX: 30, SAFARI_COST: 1,
     // Safari Zone: Safari Balls, then catch and flee odds in % by rarity (common, uncommon, rare, legendary).
     BATTLE_COST: 1, BATTLE_TEAM: 3,
     SAFARI_BALLS: 6, SAFARI_CATCH: [60, 40, 25, 10], SAFARI_FLEE: [10, 15, 25, 35],
   };
-  C.TYPE_IDS = Array.from({ length: 17 }, (_, i) => i + 1);   // Gen III types (no Fairy)
+  C.TYPE_IDS = Array.from({ length: 18 }, (_, i) => i + 1);   // the 18 types, Fairy included
 
   // Bag items and their relative drop weights. Names and descriptions live in i18n.js.
-  C.ITEM_WEIGHTS = { candy: 15, lure: 25, medicine: 10, charm: 15, stone: 12, whistle: 3, boost: 19, leftovers: 19, master: 1 };
+  // medicine (Revive), potion (full HP) and elixir (full PP) are used in the fights of the Journey.
+  C.ITEM_WEIGHTS = { candy: 15, medicine: 10, charm: 15, whistle: 3, boost: 19, potion: 20, elixir: 12, master: 1 };
   // Morning gift odds in %: Master Ball 0.5, Ultra Ball 2, the rest split evenly (Revive counts half).
   C.GIFT_ODDS = { master: 0.5, whistle: 2 };
-  ['candy', 'lure', 'charm', 'stone', 'boost', 'leftovers'].forEach((k) => { C.GIFT_ODDS[k] = 97.5 / 6.5; });
-  C.GIFT_ODDS.medicine = 97.5 / 13;
+  ['candy', 'charm', 'boost', 'potion', 'elixir'].forEach((k) => { C.GIFT_ODDS[k] = 97.5 / 5.5; });
+  C.GIFT_ODDS.medicine = 97.5 / 11;
   C.MILESTONES = [
-    { n: 10, items: ['lure'] }, { n: 25, items: ['charm'] }, { n: 50, items: ['stone'] },
-    { n: 100, items: ['whistle'] }, { n: 200, items: ['whistle', 'charm'] }, { n: 414, items: ['whistle', 'whistle'] },
+    { n: 10, items: ['potion'] }, { n: 25, items: ['charm'] }, { n: 50, items: ['potion'] },
+    { n: 100, items: ['whistle'] }, { n: 200, items: ['whistle', 'charm'] }, { n: 500, items: ['whistle', 'charm'] },
+    { n: 0, items: ['whistle', 'whistle'] },   // n is the number of entries of the collection (set below)
   ];
 
   // ---------- Forms ----------
@@ -85,9 +87,10 @@
   const formsOf = (id) => FORMS[id] || [null];
   const normForm = (id, form) => (FORMS[id] ? (form || FORMS[id][0]) : null);
   const entryKey = (id, form) => (form ? id + '-' + form : String(id));
-  // Every collection entry (species + forms): 386 + 27 Unown + Deoxys Speed = 414.
+  // Every collection entry (species + forms): 1025 + 27 Unown + Deoxys Speed = 1053.
   const ENTRIES = [];
   for (let id = 1; id <= C.MAX_ID; id++) for (const f of formsOf(id)) ENTRIES.push({ id, form: f });
+  C.MILESTONES[C.MILESTONES.length - 1].n = ENTRIES.length;
 
   // Castform form for a WMO weather code at a given hour (null = normal form).
   function castformForm(code, hour) {
@@ -99,7 +102,7 @@
   }
 
   // Types favoured by the weather (WMO code), the temperature (°C), the wind (km/h) and the night: every one of the
-  // 17 types is favoured by at least one condition.
+  // 18 types is favoured by at least one condition.
   function boostTypes(code, hour, temp, wind) {
     const out = [];
     if (code != null) {
@@ -109,7 +112,7 @@
       else if (code === 45 || code === 48) out.push(8, 14);                    // fog: Ghost, Psychic
       else if (code <= 1) out.push(10, 12, 5);                                 // clear: Fire, Grass, Ground
       else if (code === 2) out.push(1, 6);                                     // partly cloudy: Normal, Rock
-      else out.push(2, 4);                                                     // overcast: Fighting, Poison
+      else out.push(2, 4, 18);                                                 // overcast: Fighting, Poison, Fairy
     }
     if (temp != null && temp < C.COLD_BELOW) out.push(15, 9);                  // cold, even without snow: Ice, Steel
     if (wind != null && wind >= C.WINDY_FROM) out.push(3, 16);                 // wind: Flying, Dragon
@@ -119,7 +122,7 @@
 
   // Experience multiplier from the average of the four bars: above 75 +50%, below 25 half, in between normal.
   function careMult(p) {
-    const avg = (p.food + p.play + (p.clean == null ? 100 : p.clean) + p.health) / 4;
+    const avg = (p.food + p.play + (p.clean == null ? 100 : p.clean)) / 3;
     return avg > C.CARE_HIGH ? C.CARE_BONUS : avg < C.CARE_LOW ? C.CARE_MALUS : 1;
   }
   const xpMult = (p, weatherFavours) => careMult(p) * (weatherFavours ? C.WEATHER_XP : 1);
@@ -132,7 +135,8 @@
     return {
       affinity: lv >= C.PERK_LEVELS.affinity,                       // its types join the types favoured by weather
       insight: lv >= C.PERK_LEVELS.insight,
-      wildEvery: lv >= C.PERK_LEVELS.insight ? C.WILD_EVERY_INSIGHT : C.WILD_EVERY,
+      wildEvery: C.WILD_EVERY,
+      wildRare: lv >= C.PERK_LEVELS.insight ? C.WILD_RARE_CHANCE : 0,
       forage: lv >= C.PERK_LEVELS.forage,
       luck: lv >= C.PERK_LEVELS.luck,
       shinyBonus: lv >= C.PERK_LEVELS.luck ? C.LUCK_SHINY_BONUS : 0,
@@ -141,24 +145,82 @@
 
   // Destination by the companion's main type (Gen III ids: 5 Ground, 6 Rock, 7 Bug, 8 Ghost, 9 Steel, 10 Fire,
   // 11 Water, 12 Grass, 14 Psychic, 17 Dark). Each destination favours some types in the encounter it may bring.
-  C.BIOMES = { sea: [11], forest: [12, 7], cave: [6, 5, 9], volcano: [10], tower: [8, 17, 14], meadow: [1, 3, 13, 2, 4, 15, 16] };
+  C.BIOMES = { sea: [11], forest: [12, 7], cave: [6, 5, 9], volcano: [10], tower: [8, 17, 14], meadow: [1, 3, 13, 2, 4, 15, 16, 18] };
   function expeditionBiome(typeIds) {
     const ty = (typeIds || [])[0];
     for (const b of Object.keys(C.BIOMES)) if (b !== 'meadow' && C.BIOMES[b].includes(ty)) return b;
     return 'meadow';
   }
-  const expeditionReady = (p) => !!p && !p.ko && p.food >= C.EXP_MIN_NEED && p.play >= C.EXP_MIN_NEED;
+  const expeditionReady = (p) => !!p && p.food >= C.EXP_MIN_NEED && p.play >= C.EXP_MIN_NEED;
   // What an expedition brings back: experience (share of a level), one item per hour, maybe an encounter
   // (at least uncommon from Lv. 30, sometimes rare from Lv. 60) and a dirtier companion.
   function expeditionReward(lv, hours, rng) {
     rng = rng || Math.random;
+    hours = Math.min(C.EXP_MAX_H, Math.max(0, hours));
     return {
       xp: C.EXP_XP_PER_H * hours,
-      items: hours,
-      encounter: rng() < Math.min(1, 0.25 * hours),
+      items: Math.floor(hours),
+      encounter: hours >= 1 && rng() < Math.min(1, 0.25 * hours),
       minRarity: lv >= 60 ? (rng() < 0.3 ? 2 : 1) : lv >= 30 ? 1 : 0,
       cleanLoss: C.EXP_CLEAN_LOSS,
     };
+  }
+
+  // ---------- Regions ----------
+  // The nine regions, one per generation (region i = generation i + 1). You start in Kanto; the others are unlocked
+  // one at a time, in any order. Per region: 8 gyms in order, the League (4 + Champion), the rival and the legendary raid.
+  C.REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea'];
+  C.GYMS = 8; C.LEAGUE_SIZE = 5;
+  C.REGION_COUNT = Math.min(C.REGIONS.length, CFG.maxGen || 9);   // the 3 of Emerald in the --emerald-only variant
+  C.GYM_COST = 3; C.LEAGUE_COST = 20; C.RIVAL_COST = 3; C.UNLOCK_COST = 5;
+  C.RAID_COST = 1;                         // after the first win (the first attempts are free)
+  C.GYM_REWARD = { candy: 5, typeItems: 5 };
+  C.RAID_LEVEL = 100; C.RAID_TEAM = 6;
+  C.JOIN_EVERY_MIN = 30; C.JOIN_CHANCE = 0.1; C.JOIN_MAX = 3;   // expeditions: wild Pokémon that may join
+  // Routes: one before each gym (0-7), one before the League (8) and one before the raid (9). Unlocked with tokens, then
+  // 3 trainers to beat in order, for free. progress: routes[i] = { open, n } (n = trainers beaten).
+  C.ROUTE_TRAINERS = 3; C.ROUTE_UNLOCK_COST = 2;
+  const newProg = () => ({ badges: 0, league: false, rival: false, legend: 0, routes: [] });   // legend = raids won
+  // The state of a route. Saves from before the routes count the ones behind what you already beat as done.
+  function routeState(p, i) {
+    const r = (p.routes && p.routes[i]) || { open: 0, n: 0 };
+    const behind = i < C.GYMS ? i < p.badges : i === C.GYMS ? !!p.league : p.legend > 0;
+    return { open: !!(r.open || behind), n: behind ? C.ROUTE_TRAINERS : r.n || 0, done: behind || (r.n || 0) >= C.ROUTE_TRAINERS };
+  }
+  // The route you are on: the one before the next gym, the League or the raid.
+  const routeIndex = (p) => (p.badges < C.GYMS ? p.badges : !p.league ? C.GYMS : C.GYMS + 1);
+  // current = the region of the Journey (gyms, League, rival); location = where you are, which drives the encounters (null = none).
+  const defaultRegions = () => ({ current: 0, location: 0, unlocked: [0], prog: {} });
+  const progOf = (reg, i) => (reg.prog && reg.prog[i == null ? reg.current : i]) || newProg();
+  // What can be done now in the current region (open = requirements met; cost in tokens).
+  const regionDone = (reg, i) => { const p = progOf(reg, i); return p.badges >= C.GYMS && !!p.league && !!p.rival && p.legend > 0; };
+  // Every completed region lets you unlock exactly one more region: the unlocks you can still make.
+  const unlockCredits = (reg) => reg.unlocked.filter((i) => regionDone(reg, i)).length - (reg.unlocked.length - 1);
+  function regionActions(reg) {
+    const i = reg.current, p = progOf(reg, i);
+    const done = regionDone(reg, i);
+    const ri = routeIndex(p), rs = routeState(p, ri), clear = (n) => routeState(p, n).done;
+    return {
+      route: Object.assign({ index: ri, cost: C.ROUTE_UNLOCK_COST }, rs),
+      gym: { open: p.badges < C.GYMS && clear(p.badges), cost: C.GYM_COST, index: p.badges },
+      league: { open: p.badges >= C.GYMS && !p.league && clear(C.GYMS), cost: C.LEAGUE_COST },
+      rival: { open: p.league && !p.rival, cost: C.RIVAL_COST },
+      raid: { open: p.league && clear(C.GYMS + 1), cost: p.legend > 0 ? C.RAID_COST : 0 },
+      // Each completed region gives one unlock, so the world opens up step by step.
+      unlock: { open: unlockCredits(reg) > 0 && reg.unlocked.length < C.REGION_COUNT, cost: C.UNLOCK_COST, credits: Math.max(0, unlockCredits(reg)) },
+      done,
+    };
+  }
+  // The generations of the unlocked regions (what can show up in encounters).
+  const unlockedGens = (reg) => reg.unlocked.map((i) => i + 1);
+  // The encounter region option for findEncounter.
+  // With a location: 90% its generation, 10% the other unlocked ones. Without: every unlocked generation equally likely.
+  const regionOpt = (reg) => ({ gen: reg.location == null ? null : reg.location + 1, unlocked: unlockedGens(reg) });
+  // Level of a wild Pokémon that joins an expedition: random, growing with the badges of the region (+5 after the League).
+  function joinLevel(prog, rng) {
+    rng = rng || Math.random;
+    const b = Math.min(C.GYMS, (prog && prog.badges) || 0), lo = 3 + 5 * b, hi = 8 + 6 * b;
+    return Math.min(100, lo + Math.floor(rng() * (hi - lo + 1)) + (prog && prog.league ? 5 : 0));
   }
 
   // Safari Zone, turn by turn. Bait: harder to flee but a bit harder to catch. Rock: easier to catch but it flees
@@ -189,27 +251,28 @@
     return { st: n, outcome: null, event };
   }
 
-  // Type battle. Gen III type chart (ids: 1 Normal, 2 Fighting, 3 Flying, 4 Poison, 5 Ground, 6 Rock, 7 Bug, 8 Ghost,
-  // 9 Steel, 10 Fire, 11 Water, 12 Grass, 13 Electric, 14 Psychic, 15 Ice, 16 Dragon, 17 Dark): super effective,
-  // not very effective and no effect, by attacking type.
+  // Type chart of the modern games (ids: 1 Normal, 2 Fighting, 3 Flying, 4 Poison, 5 Ground, 6 Rock, 7 Bug, 8 Ghost,
+  // 9 Steel, 10 Fire, 11 Water, 12 Grass, 13 Electric, 14 Psychic, 15 Ice, 16 Dragon, 17 Dark, 18 Fairy): super
+  // effective, not very effective and no effect, by attacking type.
   C.TYPE_CHART = {
     1: { s: [], h: [6, 9], z: [8] },
-    2: { s: [1, 6, 9, 15, 17], h: [3, 4, 7, 14], z: [8] },
+    2: { s: [1, 6, 9, 15, 17], h: [3, 4, 7, 14, 18], z: [8] },
     3: { s: [2, 7, 12], h: [6, 9, 13], z: [] },
-    4: { s: [12], h: [4, 5, 6, 8], z: [9] },
+    4: { s: [12, 18], h: [4, 5, 6, 8], z: [9] },
     5: { s: [4, 6, 9, 10, 13], h: [7, 12], z: [3] },
     6: { s: [3, 7, 10, 15], h: [2, 5, 9], z: [] },
-    7: { s: [12, 14, 17], h: [2, 3, 4, 8, 9, 10], z: [] },
-    8: { s: [8, 14], h: [9, 17], z: [1] },
-    9: { s: [6, 15], h: [9, 10, 11, 13], z: [] },
+    7: { s: [12, 14, 17], h: [2, 3, 4, 8, 9, 10, 18], z: [] },
+    8: { s: [8, 14], h: [17], z: [1] },
+    9: { s: [6, 15, 18], h: [9, 10, 11, 13], z: [] },
     10: { s: [7, 9, 12, 15], h: [6, 10, 11, 16], z: [] },
     11: { s: [5, 6, 10], h: [11, 12, 16], z: [] },
     12: { s: [5, 6, 11], h: [3, 4, 7, 9, 10, 12, 16], z: [] },
     13: { s: [3, 11], h: [12, 13, 16], z: [5] },
     14: { s: [2, 4], h: [9, 14], z: [17] },
     15: { s: [3, 5, 12, 16], h: [9, 10, 11, 15], z: [] },
-    16: { s: [16], h: [9], z: [] },
-    17: { s: [8, 14], h: [2, 9, 17], z: [] },
+    16: { s: [16], h: [9], z: [18] },
+    17: { s: [8, 14], h: [2, 17, 18], z: [] },
+    18: { s: [2, 16, 17], h: [4, 9, 10], z: [] },
   };
   function typeMult(atk, defTypes) {
     const e = C.TYPE_CHART[atk];
@@ -219,20 +282,10 @@
   }
   // The attacker uses the best of its own types against the defender.
   const typeEff = (atkTypes, defTypes) => Math.max.apply(null, (atkTypes && atkTypes.length ? atkTypes : [1]).map((a) => typeMult(a, defTypes)));
-  const battleHp = (lv) => 20 + 2 * lv;
-  // Damage grows with level and rarity, then the type multiplier and a little random variation.
-  function battleDamage(a, d, rng) {
-    rng = rng || Math.random;
-    const mult = typeEff(a.types, d.types);
-    if (mult === 0) return { dmg: 0, mult };
-    const gap = Math.min(1.6, Math.max(0.6, (a.lv + 20) / (d.lv + 20)));
-    const base = (8 + a.lv * 0.6) * (1 + 0.15 * (a.r || 0)) * gap;
-    return { dmg: Math.max(1, Math.round(base * mult * (0.9 + rng() * 0.2))), mult };
-  }
   // A trainer: three slots with type, level and the minimum rarity of the species to pick. The caller fills in species.
   function makeTrainer(rank, rng) {
     rng = rng || Math.random;
-    const theme = 1 + Math.floor(rng() * 17), other = 1 + Math.floor(rng() * 17);
+    const theme = 1 + Math.floor(rng() * 18), other = 1 + Math.floor(rng() * 18);
     const base = 8 + 3 * rank, lvl = (x) => Math.max(1, Math.min(100, x));
     const floorR = Math.min(2, Math.floor(rank / 10)), last = Math.max(floorR, Math.min(3, Math.floor(rank / 6)));
     return { theme, slots: [
@@ -240,57 +293,6 @@
       { type: other, lv: lvl(base), minRarity: floorR },
       { type: theme, lv: lvl(base + 2), minRarity: last },
     ] };
-  }
-  const battleStart = (you, foe) => {
-    const full = (m) => Object.assign({}, m, { hp: battleHp(m.lv), max: battleHp(m.lv) });
-    return { you: you.map(full), foe: foe.map(full), ya: 0, fa: 0, must: false };
-  };
-  // One turn. action: 'attack', or 'switch' with the index of one of your Pokémon (also to replace a fainted one).
-  // The foe sends the next Pokémon when one faints and never switches otherwise. Returns { st, events, outcome }
-  // with outcome null, 'win' or 'lose'; the input is not changed.
-  function battleAct(st, action, idx, rng) {
-    rng = rng || Math.random;
-    const s = Object.assign({}, st, { you: st.you.map((m) => Object.assign({}, m)), foe: st.foe.map((m) => Object.assign({}, m)) });
-    const events = [];
-    const anyAlive = (l) => l.some((m) => m.hp > 0);
-    const foeTurn = () => {
-      const a = s.foe[s.fa], d = s.you[s.ya];
-      const r = battleDamage(a, d, rng);
-      d.hp = Math.max(0, d.hp - r.dmg);
-      events.push({ side: 'foe', a: s.fa, d: s.ya, dmg: r.dmg, mult: r.mult, faint: d.hp === 0 });
-      if (d.hp > 0) return null;
-      if (!anyAlive(s.you)) return 'lose';
-      s.must = true;
-      return null;
-    };
-    const canSwitch = s.you[idx] && s.you[idx].hp > 0 && idx !== s.ya;
-    if (s.must) {
-      if (action !== 'switch' || !(s.you[idx] && s.you[idx].hp > 0)) return { st, events, outcome: null };
-      s.ya = idx; s.must = false;
-      events.push({ side: 'you', switchTo: idx });
-      return { st: s, events, outcome: null };
-    }
-    if (action === 'switch') {
-      if (!canSwitch) return { st, events, outcome: null };
-      s.ya = idx;
-      events.push({ side: 'you', switchTo: idx });
-      return { st: s, events, outcome: foeTurn() };
-    }
-    if (action === 'attack') {
-      const a = s.you[s.ya], d = s.foe[s.fa];
-      const r = battleDamage(a, d, rng);
-      d.hp = Math.max(0, d.hp - r.dmg);
-      events.push({ side: 'you', a: s.ya, d: s.fa, dmg: r.dmg, mult: r.mult, faint: d.hp === 0 });
-      if (d.hp === 0) {
-        const next = s.foe.findIndex((m) => m.hp > 0);
-        if (next < 0) return { st: s, events, outcome: 'win' };
-        s.fa = next;
-        events.push({ side: 'foe', switchTo: next });
-        return { st: s, events, outcome: null };
-      }
-      return { st: s, events, outcome: foeTurn() };
-    }
-    return { st, events, outcome: null };
   }
   // After a battle: experience for each participant (share of a level), an item for a win and a type item every 5 wins.
   // wins is the series after this battle (0 after a loss).
@@ -300,7 +302,7 @@
 
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
   function needOf(p, nightNow, sleeping) {
-    if (!p || p.ko || sleeping) return null;
+    if (!p || sleeping) return null;
     if (p.food < 40) return 'hungry';
     if ((p.clean == null ? 100 : p.clean) < 40) return 'dirty';
     if (p.play < 40) return 'bored';
@@ -358,9 +360,8 @@
     random = random || Math.random;
     const raw = (id) => (dex && dex[id - 1]) || { r: 0, f: 0, e: [], t: [] };
     const rarity = (id) => (C.STARTER_LINES.some(([a, b]) => id >= a && id <= b) ? 0 : raw(id).r);
-    // Gen III typing: Fairy did not exist yet (pure Fairy species were Normal).
     function types(id) {
-      const t = (raw(id).t || []).filter((x) => x !== 18);
+      const t = raw(id).t || [];
       return t.length ? t : [1];
     }
     const pickOne = (a) => a[Math.floor(random() * a.length)];
@@ -397,21 +398,75 @@
     }
     // The branch a pet evolves into right now, or null.
     function readyEvolution(p, pets) {
-      if (!p || p.ko) return null;
+      if (!p) return null;
       const ready = evoInfo(p, pets).open.filter((x) => p.lv >= x[1]);
       return ready.length ? pickOne(ready)[0] : null;
     }
 
+    // ---------- Opponents ----------
+    // The level of the gyms, the League and the rival: the average of your best six Pokémon, rounded.
+    const bestLevel = (pets, n) => {
+      const lv = pets.map((p) => p.lv).sort((a, b) => b - a).slice(0, n || 6);
+      return lv.length ? Math.round(lv.reduce((a, b) => a + b, 0) / lv.length) : 5;
+    };
+    // The form a species has at a level: follows the evolutions that open at or below it (a branch is picked from the
+    // species number, so the same team always comes out the same).
+    function formAt(id, lv) {
+      for (let guard = 0; guard < 4; guard++) {
+        const list = raw(id).e || [];
+        if (!list.length) break;
+        const pick = list[id % list.length];
+        if ((list.length > 1 ? C.BRANCH_LEVEL : pick[1]) > lv) break;
+        id = pick[0];
+      }
+      return id;
+    }
+    // A trainer's team brought to a level: every member is at least at its original level, evolved to the form it has
+    // there, and the team is filled up to "size" with species of the theme type (same generation, base forms, not
+    // legendary) drawn with a seed, so a team never changes between tries.
+    // o: { level, size, type, gen, seed }
+    function scaleTeam(team, o) {
+      const out = team.map(([id, lv]) => { const l = Math.min(100, Math.max(lv, o.level)); return { id: formAt(id, l), lv: l }; });
+      let x = (o.seed || 1) >>> 0;
+      const rnd = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+      const pool = [];
+      for (let id = 1; id <= C.MAX_ID; id++) {
+        const d = raw(id);
+        if (d.f || d.l || (o.gen && d.g !== o.gen) || !(d.t || []).includes(o.type)) continue;
+        pool.push(id);
+      }
+      const used = new Set(out.map((m) => m.id));
+      for (let guard = 0; out.length < (o.size || 0) && pool.length && guard < 200; guard++) {
+        const id = pool[Math.floor(rnd() * pool.length)], l = Math.min(100, o.level), f = formAt(id, l);
+        if (used.has(f)) continue;
+        used.add(f);
+        out.push({ id: f, lv: l });
+      }
+      return out;
+    }
+
     // ---------- Encounters ----------
     // Draws a base form, weighted by rarity (and by type for weather and time of day).
+    // With a region ({ gen, unlocked: [generations] }): 90% species of the region's generation, 10% of the other
+    // unlocked ones; legendary and mythical species only come from the region's own generation. Without gen (no
+    // location) one unlocked generation is drawn with equal odds, legendaries included.
     let byRarity = null;
-    function rollSpecies(minRarity, onlyType, boost) {
+    function rollSpecies(minRarity, onlyType, boost, region) {
       if (!byRarity) {
         byRarity = [[], [], [], []];
         for (let id = 1; id <= C.MAX_ID; id++) if (!raw(id).f) byRarity[rarity(id)].push(id);
       }
       boost = onlyType ? [] : (boost || []);
-      const pool = byRarity.map((l) => (onlyType ? l.filter((id) => types(id).includes(onlyType)) : l));
+      let gens = null, foreign = false;
+      if (region && region.gen) {
+        const others = (region.unlocked || []).filter((g) => g !== region.gen);
+        if (!others.length || minRarity >= 3 || random() >= C.OTHER_GEN_ODDS) gens = [region.gen];
+        else { gens = others; foreign = true; }
+      } else if (region && region.unlocked && region.unlocked.length) {
+        gens = [region.unlocked[Math.floor(random() * region.unlocked.length)]];   // no location: one unlocked generation, all equal
+      }
+      const pool = byRarity.map((l, r) => l.filter((id) => (!onlyType || types(id).includes(onlyType))
+        && (!gens || (gens.includes(raw(id).g || 1) && !(foreign && r === 3)))));
       const rs = [0, 1, 2, 3].filter((r) => r >= minRarity && pool[r].length);
       if (!rs.length) return null;
       let x = random() * rs.reduce((s, r) => s + C.DROP_WEIGHT[r], 0);
@@ -428,13 +483,13 @@
 
     // One draw: species and shiny. If you already own that version it is a duplicate (the app turns it
     // into a Rare Candy). Only the Master Ball (onlyNew) keeps looking for something you are missing.
-    // opts: { minRarity, type, shinyPct, onlyNew, boost }
+    // opts: { minRarity, type, shinyPct, onlyNew, boost, region }
     function findEncounter(opts, pets) {
       opts = opts || {};
       const pct = Math.max(0, Math.min(100, opts.shinyPct || 0));
       if (opts.onlyNew) {
         for (let i = 0; i < 2000; i++) {
-          const id = rollSpecies(opts.minRarity || 0, opts.type, opts.boost);
+          const id = rollSpecies(opts.minRarity || 0, opts.type, opts.boost, opts.region);
           if (id == null) break;
           const form = rollForm(id);
           const shinyRoll = random() * 100 < pct;
@@ -444,7 +499,7 @@
       }
       // If no species exists at that rarity/type, step one rarity down.
       for (let m = opts.minRarity || 0; m >= 0; m--) {
-        const id = rollSpecies(m, opts.type, opts.boost);
+        const id = rollSpecies(m, opts.type, opts.boost, opts.region);
         if (id == null) continue;
         const form = rollForm(id);
         const shiny = random() * 100 < pct;
@@ -453,11 +508,11 @@
       return null;
     }
 
-    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter };
+    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter, bestLevel, formAt, scaleTeam };
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, battleHp, battleDamage, makeTrainer, battleStart, battleAct, battleReward,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, makeTrainer, battleReward,
     dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

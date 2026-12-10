@@ -28,8 +28,11 @@ graphics. Building your own takes the three commands below.
 ## Quick start
 
 ```sh
-# 1. Download sprites, icons and species data into web/sprites/ (ignored by git)
+# 1. Download sprites, icons and species data into web/sprites/ (ignored by git).
+#    All nine generations (1025 species):
 python tools/fetch_sprites.py
+#    or only Generations I-III with the original Emerald artwork and three regions:
+#    python tools/fetch_sprites.py --emerald-only
 
 # 2. Build the APK (DeskDex.apk)
 python tools/build_apk.py
@@ -79,9 +82,9 @@ guide for your exact model: unlocking the bootloader erases the phone.
 - **Goals**: add them at the bottom of the list, mark them *food* or *play*, and as *every day* if
   they repeat. Completing one feeds or cheers up your companion, gives experience and can trigger
   an encounter.
-- **Companion**: it gets hungry and sad if you neglect it, and if it runs out it wanders off (it
-  loses levels; complete a few goals or use a Revive to get it back). It levels up, evolves, and
-  sleeps at night: put it to bed, and 8 hours of rest give bonus experience.
+- **Companion**: it gets hungry and sad if you neglect it, which slows its growth (below 30% fullness or
+  happiness it does not grow and cannot go on expeditions). It never faints and never loses levels. It levels up,
+  evolves, and sleeps at night: put it to bed, and 8 hours of rest give bonus experience.
 - **Encounters and collection**: new species join your team; duplicates turn into Rare Candy. Tap a
   team member in the collection to make it your companion. The weather favours some types.
 - **Streak**: consecutive days with all the *every day* goals done. Every 3, 7 and 30 days you get a better
@@ -90,25 +93,47 @@ guide for your exact model: unlocking the bootloader erases the phone.
   little happiness (25 minutes = 40% of a level), from 5 minutes up to 3 hours, when a forgotten
   timer stops by itself. Every 25 minutes the tile pulses and a Poké Ball fills up; every 100
   minutes, across sessions, you find an item.
-- **Bag**: items found along the way (Rare Candy, Revive, Exp Boost, Master Ball…) and type items
+- **Bag**: items found along the way (Rare Candy, Exp Boost, Master Ball, and Hyper Potion, Ether and Revive for the fights of the Journey…) and type items
   that guarantee an encounter of that type. With several copies you pick how many to use at once
   (all the Rare Candies in one go, say). Whatever one action gives you comes in a single card: the
   levels gained, and a grid with the new Pokémon (tap one to make it your companion), the duplicates
   and every item with its total ("Rare Candy x5"). A lone Pokémon or item keeps its own card.
 - **Care**: tap the companion to pat it, give it a berry, wash it by rubbing the scene, play with the
-  doll. It also has a cleanliness bar. The average of fullness, happiness, cleanliness and health
+  doll. It also has a cleanliness bar. The average of fullness, happiness and cleanliness
   sets its experience: above 75 you get +50%, below 25 half. When the weather favours one of its
   types the companion gets another +20%.
 - **Weather**: every type is favoured by some condition (clear, cloud, fog, rain, storm, snow,
   wind, night), and below 5 °C Ice and Steel are favoured even where it never snows.
-- **Medals and perks**: collection medals at level 25, 50 and 100, and companion perks as it grows
+- **Ribbons and perks**: collection ribbons at level 25, 50, 75 and 100 (bronze, silver, gold, prismatic), and companion perks as it grows
   (affinity, insight, foraging, luck).
-- **Expeditions**: send the companion out for 1, 2 or 4 hours; the main type decides where it goes
-  and what it brings back.
-- **Games**: every daily goal ticked for the first time in a day gives a token (up to 10). Spend them
-  on the **Safari Zone** (6 balls, bait and rocks change the odds) or on a **type battle**: your team
-  of up to 3 against a trainer, with the Gen III type chart, on an Emerald-style battle screen. The
-  trainers get stronger as your streak grows.
+- **Expeditions**: send the companion out with one tap and recall it whenever you like (rewards grow with the time away, up to 12 hours); the main type decides where it goes
+  and what it brings back. Each region has its own scenes and places (forest, cave, volcano, sea...), animated like the games
+  with wild Pokémon walking around the explorer. Every 30 minutes a passing Pokémon has a chance to
+  join, and it joins your team when the expedition ends, at a random level that depends on your
+  badges in the current region.
+- **Regions and the Journey**: you start in Kanto and unlock the other eight regions (one generation
+  each) one at a time, in the order you choose. The region you are in decides what you meet: 90% species of its
+  generation, 10% of the other unlocked ones; legendaries and mythicals only from the current region.
+  In each region: 8 gym leaders in order (3 tokens each; 5 Rare Candies and 5 type items of their
+  type), the League (20 tokens, needs all the badges, and your team is healed after each Elite Four member), a harder rematch with the rival after it
+  (3 tokens) and the legendary raid (a Lv. 100 boss with four times the HP against a team of 6; free
+  until the first win, then 1 token, so you can hunt shinies). Every region you complete
+  (8 badges, League, rival, legendary) lets you unlock exactly one new region, for 5 tokens, so the
+  world opens up step by step.
+  Before each gym, before the League and before the raid there is a route with 3 trainers: unlock it for 2 tokens and
+  every fight on it is free. Gym leaders, the League and the rival are at the average level of your best six
+  Pokémon of the region's generation (the only ones that can fight there; never below their original level), evolved to the form they have at that level, with teams of 3 to 6
+  Pokémon of their type; route trainers are 5 levels lower. In these fights you can use a Hyper Potion
+  (heals the Pokémon in the field), an Ether (restores its PP) and a Revive (brings back a fainted Pokémon with half
+  its HP), once each per fight; they take the turn.
+- **Moves**: every Pokémon has up to four moves, chosen on the Moves page from what it can learn at
+  its level. Battles use the main-series damage formula, stats, STAB, 18 types, accuracy, PP,
+  priority, the major status conditions, stat stages, recoil, drain and multi-hit moves. Each turn is played event by event with move animations built from
+  Emerald's battle particles, by type and move (a tap on the arena speeds it up).
+- **Player page** (tap your avatar): name and avatar, the *location* that decides the encounters (90% its generation, 10% the other unlocked ones, or *None* for every unlocked generation equally) and the gym badges of every region.
+- **Games**: every daily goal ticked for the first time in a day gives a token (up to 30). Spend them
+  on the **Safari Zone** (6 balls, bait and rocks change the odds), on **Training** (your team of up
+  to 3 against a type trainer, with moves) or on the **Journey**.
 - **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 
@@ -149,22 +174,25 @@ if you move to another computer.
 ```
 web/                 the dashboard (HTML, CSS, dependency-free JavaScript)
   core.js            game rules, with no DOM access (unit-tested)
+  battle.js          battle engine with moves and status conditions (unit-tested)
+  regions.js         gyms, League, rival and legendary of each region, as codes only
   app.js             state, timers and the page
   i18n.js            UI text in every language
 android/             minimal Android app: a full-screen WebView
 tools/
   fetch_sprites.py   downloads and prepares sprites, icons and data (web/sprites/)
-  make_mon_sprites.py, make_item_icons.py   convert the game's indexed graphics
+  expansion.py       reads pokeemerald-expansion's C data (species, moves, learnsets, graphics)
+  make_mon_sprites.py, make_item_icons.py, make_overworld.py, make_places.py, make_battle_fx.py   convert the game's graphics
   build_apk.py       builds the APK without Gradle
   device_setup.py    sets up the phone over adb
 device/              app lists to disable for specific ROMs
-tests/               unit tests for core.js
+tests/               unit tests for core.js, battle.js and regions.js
 docs/                README screenshots
 ```
 
 ## Development
 
-The game rules in `web/core.js` are covered by unit tests that use a small fake species table, so
+The game rules in `web/core.js` and `web/battle.js` are covered by unit tests that use a small fake species table, so
 they run without downloading anything:
 
 ```sh
@@ -176,8 +204,9 @@ files (`.github/workflows/ci.yml`).
 
 ## Sources and credits
 
-- Graphics: [pret/pokeemerald](https://github.com/pret/pokeemerald), the Pokémon Emerald
-  decompilation.
+- Graphics and game data (Generations I-IX): [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion),
+  with Gen I-III in the original Emerald artwork; the map pieces and the trainer pictures come from
+  [pret/pokeemerald](https://github.com/pret/pokeemerald), the Pokémon Emerald decompilation.
 - Names, rarity, evolutions and types: [PokeAPI](https://github.com/PokeAPI/pokeapi), from its CSV
   files (`data/v2/csv`). They are downloaded once by `fetch_sprites.py` and cached in `cache/`;
   the app itself never calls PokeAPI.

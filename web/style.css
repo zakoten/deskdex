@@ -45,7 +45,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 #clock { font-size: 40px; line-height: 1; margin-top: 6px; white-space: nowrap; }
 #date { margin: 6px 0 0; color: var(--muted); text-transform: capitalize; }
-#weather { padding: 6px 12px; display: grid; grid-template-columns: auto auto; grid-template-areas: "row range" "row boost"; align-items: center; gap: 0 14px; }
+#weather { padding: 6px 12px; display: grid; grid-template-columns: auto auto; grid-template-areas: "range boost" "row boost"; align-items: center; gap: 0 14px; }
 .w-row { grid-area: row; display: flex; align-items: center; gap: 8px; }
 #w-range { grid-area: range; }
 #w-boost { grid-area: boost; }
@@ -57,7 +57,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #w-boost .up { width: 16px; height: 16px; }
 #w-boost .type { width: 48px; height: 18px; }
 #w-boost.many .type, .portrait #w-boost .type { width: 38px; height: 14px; }
-.portrait #weather { grid-template-columns: auto; grid-template-areas: "row" "range" "boost"; gap: 0; padding: 8px 12px; }
+.portrait #weather { grid-template-columns: auto; grid-template-areas: "range" "row" "boost"; gap: 0; padding: 8px 12px; }
 /* Dock: goals, focus, streak, bag, collection, settings */
 #dock { display: flex; gap: 6px; }
 .tile { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 6px; min-width: 0; color: var(--text); flex: 1; }
@@ -119,8 +119,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .tab { background: none; border: 0; border-radius: 7px; padding: 5px 12px; font-size: 8px; color: var(--muted); }
 .tab.active { background: var(--accent); color: #1a1405; font-weight: 600; }
-.branch { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; color: var(--text); font-size: 8px; }
-.branch img { width: 64px; height: 64px; }
 
 /* Goals page */
 #goals { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
@@ -160,7 +158,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* Emerald front sprites: 64x128 sheet with 2 frames; the square box shows one of them.
    The script switches to frame 1 (object-position at the bottom) with the game's timings. */
-#avatar, #night-avatar, #safari-mon, #foe-img, #you-img, #reward-img, .branch img { object-fit: cover; object-position: 50% 0; }
+#avatar, #night-avatar, #safari-mon, #foe-img, #you-img, #reward-img { object-fit: cover; object-position: 50% 0; }
 /* Menu icons (32x64, 2 frames): they hop like in the game's party screen. */
 img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s steps(1) infinite; }
 .cell.locked img.icon { animation: none; }
@@ -171,14 +169,12 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #scene { height: 100%; aspect-ratio: 3 / 2; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
   background: #1d2a3a center / 100% 100% no-repeat; image-rendering: pixelated; transition: filter 1s; }
 #pet.sleeping #scene { filter: brightness(.55); }
-#pet.ko #scene { filter: grayscale(1) brightness(.5); }
 /* The platform is drawn at the middle of the picture (50% / 62.5%): the companion's feet stand on its centre. --foot is the empty space under that
    sprite's feet (sprites/feet.js), so the feet themselves land on it. */
-#pet-sprite-btn { touch-action: none; background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
-#avatar { width: 112px; height: 112px; display: block; transform-origin: 50% calc(100% - var(--foot, 0px)); animation: bob 2.4s steps(1) infinite; }
+#pet-sprite-btn { touch-action: none; background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px * var(--k, 1)); transform: translate(-50%, calc(-100% + var(--foot, 0px) * var(--k, 1))); }
+#avatar { width: calc(112px * var(--k, 1)); height: calc(112px * var(--k, 1)); display: block; transform-origin: 50% calc(100% - var(--foot, 0px) * var(--k, 1)); animation: bob 2.4s steps(1) infinite; }
 #avatar:not([src]) { visibility: hidden; }
 #pet.sleeping #avatar { animation: none; }
-#pet.ko #avatar { filter: grayscale(1) brightness(.35); animation: none; }
 /* Sleep: two Emerald "Z" letters (Sleep status animation) float up on the right, the second half a second later. */
 .zfx { position: absolute; right: -10px; top: -8px; width: 60px; height: 70px; pointer-events: none; }
 .zfx img { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; opacity: 0; transform-origin: 50% 50%;
@@ -211,7 +207,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .care-btn .count { right: -4px; top: -4px; min-width: 16px; height: 16px; font-size: 7px; line-height: 16px; padding: 0 3px; }
 #care-hint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: max-content; max-width: 92%; text-align: center;
   background: rgba(10, 13, 20, .82); border-radius: 8px; padding: 4px 10px; font-size: 8px; }
-#pet.sleeping #care, #pet.ko #care { display: none; }
+#pet.sleeping #care { display: none; }
 /* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
 @keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
 #info { position: relative; padding: 6px 14px; display: flex; flex-direction: column; justify-content: safe center; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; }
@@ -241,19 +237,11 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #sleep-btn img { width: 22px; height: 22px; }
 #exp-btn { position: absolute; top: 8px; right: 54px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #exp-btn img { width: 24px; height: 24px; }
-#exp-menu { position: absolute; top: 48px; right: 10px; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
-#exp-where { font-size: 8px; color: var(--muted); margin-bottom: 6px; }
-#exp-hours { display: flex; gap: 6px; }
-#exp-hours .btn { padding: 6px 12px; }
-#pet-away { font-size: 8px; color: var(--accent); margin: 2px 0 4px; }
 #scene-away { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-size: 9px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }
 #pet.away #mon, #pet.away #care, #pet.away #pet-emote { visibility: hidden; }
 #pet.away #info .stat { opacity: .5; }
-#pet.away #pet-perks, #pet.away #pet-evo { display: none; }
+#pet.away #pet-evo { display: none; }
 #pet.sleeping #sleep-btn { border-color: var(--xp); background: rgba(111, 168, 255, .15); }
-#pet-ko { text-align: center; font-size: 8px; color: var(--muted); }
-#pet-ko p { margin: 6px 0 8px; }
-#pet-ko .bar i { background: var(--accent); }
 .portrait #pet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .portrait #scene { width: 100%; height: auto; }
 .portrait .stat { grid-template-columns: 11.2em minmax(0, 1fr) auto; }
@@ -275,7 +263,7 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 
 /* Overlay */
 /* No vw/vh units: with the layout zoom they would be scaled twice. */
-.overlay { position: fixed; inset: 0; background: rgba(5,6,10,.88); display: grid; grid-template: 100% / 100%; place-items: center; z-index: 10; }
+.overlay { position: fixed; inset: 0; background: rgba(5,6,10,.97); display: grid; grid-template: 100% / 100%; place-items: center; z-index: 10; }
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
 
 .reward-card { text-align: center; padding: 14px 30px; }
@@ -286,7 +274,6 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
   background: radial-gradient(circle, rgba(242,201,76,.28), transparent 65%);
 }
 #reward.shiny .reveal::before { background: radial-gradient(circle, rgba(255,157,226,.45), transparent 65%); }
-#reward.sad .reveal::before { background: radial-gradient(circle, rgba(235,87,87,.25), transparent 65%); }
 #reward-img { width: 176px; height: 176px; position: relative; }
 #reward-img.pop { animation: pop .9s cubic-bezier(.2,1.4,.4,1) both; }
 #reward-img.evolve { animation: evolve 2.4s ease both; }
@@ -294,11 +281,11 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 @keyframes evolve { 0% { filter: brightness(10); transform: scale(.7); } 25% { filter: brightness(10); transform: scale(1.1); } 50% { filter: brightness(10); transform: scale(.8); } 100% { filter: none; transform: scale(1); } }
 #reward-name { font-size: 9px; margin-top: 6px; }
 /* Card with several rewards: one row per item, "name xN". */
-#reward-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 18px; width: 340px; max-height: 190px; overflow-y: auto; margin: 10px auto 0; text-align: left; }
+#reward-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 10px; width: min(380px, 92vw); max-height: 190px; overflow-y: auto; margin: 10px auto 0; text-align: left; }
 .rrow { display: flex; align-items: center; gap: 8px; }
-.rrow img { width: 40px; height: 40px; flex: none; object-fit: cover; object-position: 50% 0; }
-.rrow span { flex: 1; min-width: 0; font-size: 8px; }
-.rrow b { color: var(--accent); font-family: "PressStart", monospace; font-size: 11px; }
+.rrow img { width: 32px; height: 32px; flex: none; object-fit: cover; object-position: 50% 0; }
+.rrow span { flex: 1; min-width: 0; font-size: 8px; overflow-wrap: anywhere; }
+.rrow b { flex: none; white-space: nowrap; color: var(--accent); font-family: "PressStart", monospace; font-size: 9px; }
 button.rrow { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px 8px; color: inherit; font: inherit; text-align: left; }
 button.rrow.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245,200,66,.25); }
 button.rrow b { font-size: 9px; }
@@ -327,13 +314,12 @@ button.rrow b { font-size: 9px; }
 #pet-perks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 #pet-perks .perk { font-size: 7px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); opacity: .55; }
 #pet-perks .perk.on { opacity: 1; color: var(--accent); border-color: var(--accent); }
-.cell.ko img { filter: grayscale(1) brightness(.4); }
 .cell.current { outline: 2px solid var(--accent); }
 
 #settings-form label { display: block; margin: 10px 0; color: var(--muted); }
 #settings-form input, #settings-form select { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 9px; font: inherit; }
 #set-city { width: 100%; margin-top: 4px; }
-#set-odds, #set-night-from, #set-night-to { width: 80px; }
+#set-night-from, #set-night-to { width: 80px; }
 
 /* Centred; it moves a few pixels every 2 minutes so it does not burn into AMOLED screens */
 #night { position: fixed; inset: 0; background: #000; z-index: 20; display: flex; align-items: center; justify-content: center; }
@@ -397,6 +383,11 @@ button.rrow b { font-size: 9px; }
 #battle-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 #battle-msg { margin: 0; min-height: 4.2em; font-size: 9px; white-space: pre-line; }
 #battle-actions { display: flex; flex-direction: column; gap: 6px; }
+#b-items { display: flex; gap: 6px; margin-top: 6px; }
+#b-items button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 6px; font-size: 8px; min-width: 0; }
+#b-items button img { width: 18px; height: 18px; image-rendering: pixelated; }
+#b-items button.on { outline: 2px solid var(--accent); }
+#b-items button:disabled { opacity: .35; }
 #b-team { display: flex; gap: 6px; }
 #b-team button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 4px; font-size: 8px; }
 #b-team button img { width: 40px; height: 40px; object-fit: cover; object-position: 50% 0; }
@@ -420,3 +411,328 @@ button.rrow b { font-size: 9px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #3a4560; border-radius: 3px; }
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
+/* ---------- 2.0: moves, battles with moves, journey, profile ---------- */
+#b-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mvbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px 8px; text-align: left; font-size: 8px; min-width: 0; }
+.mvbtn span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mvbtn .row2 { display: flex; align-items: center; gap: 6px; }
+.mvbtn img { width: 30px; height: 12px; image-rendering: pixelated; }
+.mvbtn:disabled { opacity: .35; }
+.hpbox .st { font-style: normal; font-size: 7px; margin-left: 6px; padding: 1px 4px; border-radius: 4px; background: #3a4560; }
+.hpbox .st:empty { display: none; }
+.hpbox .st.par { background: #b39b1e; } .hpbox .st.brn { background: #c0521f; } .hpbox .st.psn, .hpbox .st.tox { background: #8a3fb0; }
+.hpbox .st.slp { background: #5b6a86; } .hpbox .st.frz { background: #3f94b8; }
+#trainer-pic { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+#moves-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+#moves-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; overflow-y: auto; min-height: 0; flex: 1; }
+.mvcell { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 8px; text-align: left; cursor: pointer; }
+.mvcell img { width: 30px; height: 12px; image-rendering: pixelated; }
+.mvcell small { grid-column: 1 / span 2; color: var(--muted); font-size: 7px; }
+.mvcell.sel { outline: 2px solid var(--accent); }
+.mvcell.off { opacity: .45; }
+.mvcell.slot.empty { opacity: .5; }
+.trainer-chip { display: flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px 2px 2px; color: var(--text); cursor: pointer; }
+.trainer-chip img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+#journey-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+#region-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+#region-tabs button { padding: 4px 10px; font-size: 8px; }
+#region-tabs button.on { background: var(--accent); color: #111; }
+#region-tabs button.lock { opacity: .45; }
+#region-body { display: flex; flex-direction: column; gap: 6px; }
+.jrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 9px; }
+.jrow img.ty { width: 36px; height: 14px; image-rendering: pixelated; }
+.jrow .sub { display: block; color: var(--muted); font-size: 7px; margin-top: 2px; }
+.jrow.done { opacity: .6; }
+.badges { display: flex; gap: 4px; }
+.badges i { width: 14px; height: 14px; border-radius: 50%; background: #2a3248; display: inline-block; }
+.badges i.on { background: var(--accent); }
+#avatar-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+#avatar-grid button { background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 2px; cursor: pointer; }
+#avatar-grid button.on { border-color: var(--accent); }
+#avatar-grid img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; display: block; }
+.gen-sec { grid-column: 1 / -1; }
+#reward { z-index: 20; }
+#moves, #profile { z-index: 12; }
+#moves-list { align-content: start; grid-auto-rows: min-content; }
+
+/* Expedition scene: map piece, walking Pokémon, tree tops over them */
+#ow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; pointer-events: none; }
+#ow-actors { position: absolute; inset: 0; }
+.ow-rip { position: absolute; border: 1px solid rgba(255, 255, 255, .75); border-radius: 50%; animation: ow-rip 1.4s ease-out infinite; pointer-events: none; }
+@keyframes ow-rip { from { transform: scale(.55); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+.ow-mon { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
+#ow-top { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 100; background: no-repeat 0 0 / 100% 100%; }
+#scene-away { top: auto; bottom: 6px; z-index: 101; text-align: center; line-height: 1.5; }
+#scene-place { position: absolute; right: 8px; top: 8px; z-index: 101; font-size: 9px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }
+
+/* Moves page: compact cards, slots never covered by the list, a big button in the collection */
+#moves-slots { flex: none; }
+#moves-list { flex: 1 1 0; min-height: 0; overflow-y: auto; align-content: start; grid-auto-rows: min-content; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.mvcell { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; align-self: start; height: auto; padding: 6px 8px; }
+.mvcell small { flex-basis: 100%; }
+#moves-open { margin-top: 6px; }
+#team-grid .cell { padding-bottom: 32px; }
+#moves-slots { padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+
+/* Between two trainers of the League: the foe faints, then the next trainer is introduced */
+#battle-inter { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; animation: interIn .5s ease-out; }
+#inter-pic { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
+#inter-team { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#foe-img.fall { animation: foeFall .8s ease-in forwards; }
+#foe-img.enter { animation: foeEnter .7s ease-out; }
+@keyframes foeFall { to { transform: translateY(40%); opacity: 0; } }
+@keyframes foeEnter { from { transform: translateX(120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes interIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Landscape: scene and info card are always the same height. The picture is scaled to cover the scene and cropped at the sides,
+   keeping the platform (50% / 62.5%) where the companion stands. During an expedition the walkers' layer has the picture's own 3:2 box, centred, so they stay on the map. */
+#pet { grid-template-columns: minmax(0, 1fr) clamp(270px, 34%, 400px); }
+#scene { container-type: size; width: 100%; height: 100%; aspect-ratio: auto; max-width: none; background-size: cover; background-position: 50% 62.5%; }
+#pet.away #scene { background-position: 50% 50%; }
+.portrait #pet { grid-template-columns: minmax(0, 1fr); }
+.portrait #scene { container-type: normal; height: auto; aspect-ratio: 3 / 2; background-size: 100% 100%; background-position: 0 0; }
+.portrait #ow { left: 0; top: 0; transform: none; width: 100%; }
+#info { overflow-y: auto; min-width: 0; }
+
+/* Bag: icon tiles on one side, details of the chosen item on the other (below the tiles in portrait) */
+#bag-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 38%, 380px); gap: 10px; }
+#bag-list { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; align-content: start; padding: 2px; }
+.btile { position: relative; aspect-ratio: 1; min-height: 56px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; color: var(--text); }
+.btile img { width: 70%; height: 70%; object-fit: contain; }
+.btile .q { position: absolute; right: 3px; bottom: 3px; min-width: 18px; padding: 1px 4px; border-radius: 9px; background: var(--accent); color: #1a1405; font-size: 8px; font-weight: 700; text-align: center; line-height: 14px; }
+.btile.empty { opacity: .4; }
+.btile.empty .q { background: var(--line); color: var(--muted); }
+.btile.sel { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245, 200, 66, .3); opacity: 1; }
+#bag-detail { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#bag-detail .dhead { display: flex; align-items: center; gap: 10px; }
+#bag-detail .dhead img { width: 64px; height: 64px; flex: none; object-fit: contain; }
+#bag-detail .dhead b { display: block; font-size: 10px; line-height: 1.4; }
+#bag-detail .qty { color: var(--accent); font-family: "PressStart", monospace; font-size: 11px; }
+#bag-detail p { margin: 0; font-size: 9px; line-height: 1.6; color: var(--muted); }
+#bag-detail p.why { color: var(--accent); }
+#bag-detail .pick { justify-content: flex-start; margin-top: auto; }
+#bag-detail > .btn { margin-top: auto; align-self: flex-start; min-height: 44px; padding: 0 22px; }
+.portrait #bag-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.portrait #bag-detail { max-height: 40vh; }
+#bag-detail .pick .btn { min-height: 44px; min-width: 44px; }
+#bag-detail .pick .num { min-width: 40px; font-size: 11px; }
+
+/* Quantity picker in the details: roomy buttons, "- n +  All" on one row and the Use button full width under it */
+#bag-detail .pick { gap: 10px 12px; align-items: center; justify-content: flex-start; }
+#bag-detail .pick .btn { padding: 0 18px; font-size: 10px; }
+#bag-detail .pick .step { min-width: 52px; padding: 0; font-size: 16px; }
+#bag-detail .pick .num { min-width: 48px; text-align: center; font-size: 12px; }
+#bag-detail .pick .btn:last-child { flex: 1 1 100%; min-height: 48px; }
+
+/* Collection: tiles on one side, details of the chosen Pokémon on the other (below the tiles in portrait) */
+#dex-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 38%, 380px); gap: 10px; }
+#dex-scroll { min-height: 0; overflow-y: auto; }
+#dex-body .cell { cursor: pointer; }
+#dex-body .cell.picked { outline: 2px solid var(--accent); }
+#dex-detail { padding: 12px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+#dex-detail .dhead { display: flex; align-items: center; gap: 12px; }
+#dex-detail .dhead img { width: 96px; height: 96px; flex: none; object-fit: contain; }
+#dex-detail .dhead img.silhouette { filter: brightness(0); opacity: .3; }
+#dex-detail .dhead b { display: block; font-size: 11px; line-height: 1.5; margin-bottom: 4px; }
+#dex-detail .qty { color: var(--accent); font-family: "PressStart", monospace; font-size: 12px; }
+#dex-detail .dtypes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#dex-detail .dtypes img { width: 30px; height: 12px; }
+#dex-detail h4 { margin: 4px 0 0; font-size: 8px; }
+#dex-detail p { margin: 0; font-size: 9px; line-height: 1.6; color: var(--muted); }
+#dex-detail p.why { color: var(--accent); }
+#dex-detail .dmoves { display: grid; grid-template-columns: 1fr; gap: 6px; }
+#dex-detail .dmoves .mvcell { opacity: 1; }
+#dex-detail > .btn { min-height: 48px; padding: 0 20px; }
+.portrait #dex-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.portrait #dex-detail { max-height: 42vh; }
+#dex-detail .dhead img { object-fit: cover; object-position: 50% 0; }
+#bag-detail .pick { display: flex; flex-wrap: wrap; }
+
+/* Filter dialog of the collection */
+#dex-filter { z-index: 14; }
+#ff-box { width: min(560px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+#ff-box h2 { margin: 0; font-size: 12px; color: var(--accent); }
+#ff-box h4 { margin: 4px 0 0; font-size: 8px; }
+#ff-types, #ff-gens { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 9px; }
+.chip img { width: 30px; height: 12px; }
+.chip.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245, 200, 66, .3); }
+#ff-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+#ff-actions .btn { min-height: 44px; padding: 0 22px; }
+#dex-filter-btn.active { border-color: var(--accent); color: var(--accent); }
+
+/* Perks as medals, and the Moves button as an icon */
+#pet-perks { gap: 8px; margin-top: 6px; }
+#pet-perks .perk { display: inline-flex; align-items: center; gap: 6px; font-size: 8px; padding: 4px 10px 4px 6px; }
+#pet-perks .perk img { width: 20px; height: 23px; image-rendering: pixelated; filter: grayscale(1) brightness(.6); }
+#pet-perks .perk.on img { filter: none; }
+#moves-open { position: relative; width: 52px; height: 52px; padding: 0; display: inline-grid; place-items: center; }
+#moves-open img { width: 30px; height: 30px; image-rendering: pixelated; }
+#moves-open i { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent); color: #1a1405; font: 700 9px/18px "PressStart", monospace; font-style: normal; text-align: center; }
+#pet-perks .perk { padding: 6px 10px; min-height: 40px; }
+#pet-perks .perk img { width: 24px; height: 28px; }
+#moves-open img { width: 34px; height: 34px; }
+
+/* Medals small above the name; the Moves button bottom right of the card */
+#pet-perks { gap: 4px; margin: 0 0 2px; }
+#pet-perks .perk { padding: 0; min-height: 0; border: 0; background: none; opacity: 1; }
+#pet-perks .perk img { width: 15px; height: 18px; }
+#info { padding-bottom: 54px; }
+#moves-open { position: absolute; right: 12px; bottom: 10px; width: auto; height: auto; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; font-size: 9px; }
+#moves-open i { position: static; display: inline-block; min-width: 16px; height: 16px; border-radius: 8px; font: 700 8px/16px "PressStart", monospace; }
+
+/* Ribbons earned (all of them) bottom right of a tile; the shiny star sits right after the level */
+.cell .medals { position: absolute; right: 5px; bottom: 4px; display: flex; gap: 3px; }
+.cell .medals .medal { position: static; }
+.cell .lv .star { margin-left: 4px; color: var(--shiny); font-weight: 400; }
+
+/* Shiny Pokémon get a tinted tile */
+.cell.has-shiny { background: linear-gradient(155deg, #3d2650 0%, #1f2744 100%); border-color: rgba(255, 157, 226, .5); }
+
+/* Filter dialog: only the groups scroll; Clear and OK stay fixed; types are label-only chips */
+#ff-box { overflow: hidden; max-height: calc(100% - 24px); }
+#ff-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+#ff-actions { flex: none; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 0; }
+#ff-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.icon { padding: 4px 8px; }
+.chip.icon img { width: 60px; height: 24px; }
+
+/* Filter chips: one size everywhere, laid out on the same grid */
+#ff-box { width: min(680px, calc(100% - 32px)); }
+#ff-types, #ff-gens, #ff-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+#ff-box .chip { width: 100%; height: 48px; min-height: 48px; justify-content: center; padding: 0 8px; }
+#ff-box .chip.icon img { width: 60px; height: 24px; }
+#ff-box .chip { height: 42px; min-height: 42px; }
+#ff-box .chip.icon img { width: 54px; height: 22px; }
+.cell .medal.m4 { background: conic-gradient(#ff6b6b, #ffd93d, #6bff95, #4dd2ff, #b46bff, #ff6bd6, #ff6b6b); box-shadow: 0 0 5px rgba(255, 255, 255, .55); }
+
+/* Tap-to-explain bubble for things that only inform */
+[data-info] { cursor: help; }
+#tip { position: fixed; z-index: 60; max-width: min(300px, calc(100vw - 16px)); padding: 8px 12px; border-radius: 10px; background: #f3f5fb; color: #151a28; font-size: 9px; line-height: 1.6; box-shadow: 0 6px 22px rgba(0, 0, 0, .5); pointer-events: none; }
+#tip.pop { animation: tipPop .22s ease-out; }
+@keyframes tipPop { from { transform: scale(.85) translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-info].tapped { animation: tapped .35s ease-out; }
+@keyframes tapped { 0% { filter: brightness(1.6); } 100% { filter: none; } }
+
+/* Medals: top left of the card, level with the expedition and sleep buttons */
+#pet-perks { position: absolute; left: 14px; top: 8px; height: 36px; margin: 0; align-items: center; flex-wrap: nowrap; }
+#pet-perks .perk img { width: 18px; height: 21px; }
+#info { padding-top: 50px; }
+
+/* A tall card spreads its content over the whole height instead of bunching it in the middle */
+#info { justify-content: flex-start; gap: clamp(6px, 1.6vh, 16px); }
+#pet-alive { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: clamp(2px, 1vh, 12px); }
+#pet-alive .stat { margin: 0; }
+
+/* Portrait: the card is short, so the stats go in two columns (label over bar) and Moves joins the flow: nothing overlaps */
+.portrait #scene { aspect-ratio: 16 / 9; }
+.portrait #info { padding: 46px 12px 10px; gap: 4px; }
+.portrait #pet-alive { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; justify-content: stretch; }
+.portrait #pet-alive .stat { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; font-size: 8px; }
+.portrait #pet-alive .stat .bar { grid-column: 1 / -1; grid-row: 2; }
+.portrait #pet-alive .stat em { min-width: 0; font-size: 7px; }
+.portrait #pet-evo { grid-column: 1; align-self: center; }
+.portrait #moves-open { position: static; grid-column: 2; justify-self: end; min-height: 36px; }
+.portrait #scene { aspect-ratio: 2 / 1; background-size: cover; background-position: 50% 62.5%; }
+.portrait #avatar-name { font-size: 15px; }
+.portrait #info { padding-top: 42px; gap: 2px; }
+.portrait #pet-alive { gap: 4px 14px; }
+.portrait #moves-open { min-height: 32px; padding: 0 12px; }
+.portrait #pet-buffs > * { padding-top: 4px; padding-bottom: 4px; }
+
+/* Landscape phones (short screens): same compact card as portrait, so nothing overlaps or needs scrolling */
+@media (max-height: 460px) {
+  #info { padding: 42px 10px 8px; gap: 2px; }
+  #avatar-name { font-size: 14px; }
+  #pet-alive { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; justify-content: stretch; }
+  #pet-alive .stat { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 4px; font-size: 7px; }
+  #pet-alive .stat .bar { grid-column: 1 / -1; grid-row: 2; }
+  #pet-alive .stat em { min-width: 0; font-size: 6px; }
+  #pet-evo { grid-column: 1; align-self: center; }
+  #moves-open { position: static; grid-column: 2; justify-self: end; min-height: 28px; padding: 0 10px; font-size: 8px; }
+  #pet-buffs { gap: 4px; }
+  #pet-buffs .chip { min-height: 0; height: 22px; padding: 0 6px 0 3px; gap: 3px; font-size: 7px; border-radius: 6px; }
+  #pet-buffs .chip img { width: 16px; height: 16px; }
+  #pet-buffs .chip.xp { padding: 0 6px; }
+  #pet-level { gap: 4px; }
+  #info { gap: 2px; }
+}
+@media (max-height: 460px) {
+  #info { padding: 40px 10px 6px; }
+  #avatar-name { font-size: 13px; line-height: 1.1; }
+  #pet-level .pixel, #pet-level b { line-height: 1.1; }
+  #moves-open { min-height: 24px; }
+  #pet-alive { gap: 2px 10px; }
+}
+
+/* Buff icons keep their proportions (a mobile rule made every chip image 30x12) */
+#pet-buffs .chip img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; flex: none; }
+@media (max-height: 460px) { #pet-buffs .chip img { width: 16px; height: 16px; } }
+
+#sleep-btn.off, #exp-btn.off { opacity: .35; filter: grayscale(1); }
+
+#exp-btn.recall { border-color: var(--accent); background: rgba(245, 200, 66, .12); }
+
+/* Player page */
+#player-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-right: 4px; }
+#player-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+#player-head img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
+#player-head b { font-size: 12px; }
+#profile-form { margin-bottom: 8px; }
+.sec { font-size: 9px; color: var(--accent); margin: 12px 0 6px; }
+#loc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#loc-chips .btn.on { background: var(--accent); border-color: var(--accent); color: #1a1405; }
+#loc-chips .btn:disabled { opacity: .4; }
+#loc-note { margin: 6px 0 0; }
+#badge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.brow { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.brow.locked { opacity: .45; }
+.bhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.bhead b { font-size: 8px; }
+.bhead em { font-style: normal; font-size: 8px; color: var(--muted); }
+.bgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.gb { aspect-ratio: 1; display: grid; place-items: center; cursor: help; }
+.gb img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: brightness(0) opacity(.3); }
+.gb.on img { filter: none; }
+.gb.plain { border-radius: 50%; background: #2a3248; }
+.gb.plain.on { background: var(--accent); }
+.trainer-chip { flex: none; }
+
+/* Close-up of the player's face on the home screen, next to the weather */
+.face-box { flex: none; align-self: stretch; height: auto; width: var(--wh, 60px); padding: 0; border-radius: 14px; border: 1px solid var(--line); background-color: #cfd8ea; background-repeat: no-repeat; image-rendering: pixelated; cursor: pointer; }
+/* the weather card and the face box sit together on the right and are the same height */
+#top-right { display: flex; align-items: stretch; gap: 12px; margin-left: auto; }
+.portrait #top-right { gap: 8px; }
+.portrait .face-box { width: 52px; }
+
+/* Boosted types two by two: two rows, as many columns as needed, so the card never gets taller */
+#w-boost.many { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: auto; gap: 3px 4px; justify-items: start; align-items: center; margin-top: 0; }
+#w-boost.many .up { grid-row: 1 / span 2; align-self: center; }
+#w-boost.many .type { width: 38px; height: 14px; }
+/* Portrait: the weather card shrinks to the room left by the clock and the face box; tags wrap in rows */
+.portrait #top-right { min-width: 0; flex: 1 1 0; justify-content: flex-end; }
+.portrait #weather { min-width: 0; flex: 1 1 auto; }
+.portrait #w-boost.many { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, 38px); }
+.portrait #w-boost.many .up { display: none; }
+
+#w-range:empty { display: none; }
+/* If a short screen still needs a few pixels more, the card scrolls without showing a scrollbar */
+#info { scrollbar-width: none; }
+#info::-webkit-scrollbar { display: none; }
+@media (max-height: 460px) {
+  #pet-buffs { flex-wrap: nowrap; gap: 3px; }
+  #pet-buffs .chip { flex: 0 1 auto; min-width: 0; padding: 0 4px 0 2px; font-size: 6.5px; white-space: nowrap; }
+  #pet-buffs .chip.xp { padding: 0 4px; }
+}
+/* Compact layouts: the stats grid takes the leftover height so the evolution line and Moves sit at the bottom of the card */
+.portrait #pet-alive { flex: 1 0 auto; align-content: space-between; }
+@media (max-height: 460px) { #pet-alive { flex: 1 0 auto; align-content: space-between; } }
+
+.badges .gb { width: 26px; height: 26px; aspect-ratio: auto; }
+/* The picked move cards must not touch the panel edge: their yellow border was cut */
+#moves-list { padding: 2px 3px 2px 2px; }
+
+/* Move animations */
+.fx { position: absolute; z-index: 5; pointer-events: none; opacity: 0; image-rendering: pixelated; background-repeat: no-repeat; transform: translate(-50%, -50%); }
+#battle-actions.playing { pointer-events: none; opacity: .5; }

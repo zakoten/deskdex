@@ -1,18 +1,21 @@
-"""Pokémon sprites from pret/pokeemerald: two-frame fronts (normal and shiny), two-frame icons and timings.
+"""Pokémon sprites from pokeemerald-expansion: two-frame fronts (normal and shiny), backs, icons, overworld strips.
 
-Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir> <pokeemerald_commit>  (called by tools/fetch_sprites.py)
+Usage: python -I make_mon_sprites.py <cache_dir> <sprites_dir> <expansion_commit> [--emerald-only]
+(called by tools/fetch_sprites.py)
 
 Downloads (once, into the cache) the game's indexed PNGs and JASC palettes and writes:
-  normal/<key>.png, shiny/<key>.png  64x128 front: frame 0 on top, frame 1 below
-  icons/<key>.png                    32x64 icon with the menu palette
-back/<key>.png, back-shiny/<key>.png  64x64 back view (player side of the battles)
-  anims.js                           window.ANIMS = {key: [[frame, duration in 1/60 s], ...]}
-The key is the national number (1-386) or "number-form": Unown (201-a … 201-z, 201-em, 201-qm),
+  normal/<key>.png, shiny/<key>.png     64x128 front: frame 0 on top, frame 1 below
+  back/<key>.png, back-shiny/<key>.png  64x64 back view (player side of the battles)
+  icons/<key>.png                       32x64 menu icon (two frames)
+  ow/<key>.png, ow-shiny/<key>.png      overworld walking strip (frames of 32x32, or 64x64 for big species)
+  anims.js                              window.ANIMS = {key: [[frame, duration in 1/60 s], ...]}
+The key is the national number (1-1025) or "number-form": Unown (201-a ... 201-z, 201-em, 201-qm),
 Deoxys (386-speed) and Castform (351-sunny, 351-rainy, 351-snowy).
+For species 1-386 the original Game Boy Advance artwork (the files ending in _gba) is used when there is one,
+which is the artwork of Pokémon Emerald. With --emerald-only nothing else is used and no overworld strips are made.
 The sprites are (c) Nintendo / Creatures Inc. / GAME FREAK inc.: they stay out of git.
 """
 import json
-import re
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -21,22 +24,18 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script folder out of the path
+import expansion as X  # noqa: E402
 from palette import paint, read_pal  # noqa: E402
 
-RAW = "https://raw.githubusercontent.com/pret/pokeemerald/{rev}/"   # the commit comes from fetch_sprites.py
-UNOWN = [chr(c) for c in range(ord("a"), ord("z") + 1)] + ["exclamation_mark", "question_mark"]
-UNOWN_KEY = {"exclamation_mark": "em", "question_mark": "qm"}
-CASTFORM = ["sunny", "rainy", "snowy"]
 
-
-def fetch_all(cache, paths):
+def fetch_all(src, paths):
     def get(p):
-        dst = cache / p
+        dst = src.cache / p
         if dst.exists():
             return p, True
         dst.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with urllib.request.urlopen(RAW + p, timeout=60) as r:
+            with urllib.request.urlopen(src.base + p, timeout=60) as r:
                 data = r.read()
         except Exception:
             return p, False
@@ -44,7 +43,7 @@ def fetch_all(cache, paths):
         return p, True
 
     with ThreadPoolExecutor(16) as ex:
-        return {p: ok for p, ok in ex.map(get, paths)}
+        return {p: ok for p, ok in ex.map(get, sorted(set(paths)))}
 
 
 def two_frames(img):
@@ -60,102 +59,104 @@ def two_frames(img):
 
 
 def main():
-    global RAW
-    cache, out = Path(sys.argv[1]), Path(sys.argv[2])
-    RAW = RAW.format(rev=sys.argv[3])
-    for d in ("normal", "shiny", "icons", "back", "back-shiny"):
+    cache, out, rev = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    emerald_only = "--emerald-only" in sys.argv
+    src = X.Source(cache, rev)
+    for d in ("normal", "shiny", "icons", "back", "back-shiny", "ow", "ow-shiny", "fx"):
         (out / d).mkdir(parents=True, exist_ok=True)
 
-    head = ["include/constants/pokedex.h", "src/data/pokemon_graphics/front_pic_anims.h", "src/pokemon_icon.c"]
-    head += [f"graphics/pokemon/icon_palettes/icon_palette_{i}.pal" for i in range(3)]
-    ok = fetch_all(cache, head)
-    if not all(ok.values()):
-        raise SystemExit("download failed: " + ", ".join(p for p, v in ok.items() if not v))
+    species = X.parse_species(src)
+    gfx = X.graphics_paths(src)
+    top = 386 if emerald_only else X.MAX_SPECIES
 
-    # National order -> constant name (NATIONAL_DEX_BULBASAUR -> BULBASAUR).
-    dex_h = (cache / head[0]).read_text(encoding="utf-8")
-    names = re.findall(r"^\s*NATIONAL_DEX_(\w+)\s*,", dex_h, re.M)
-    names = [n for n in names if n != "NONE"][:386]
-    if len(names) != 386:
-        raise SystemExit(f"pokedex.h: found {len(names)} species instead of 386")
+    # Entries: key -> (species number, graphics symbol, icon palette index, animation frames).
+    inv = {v: k for k, v in X.national_dex(src).items()}
+    camel = lambda n: "".join(w.title() for w in inv[n].split("_"))
+    entries = {}
+    for n in range(1, top + 1):
+        info = species.get(n, {})
+        sym = info.get("front")
+        if sym not in gfx:        # species written with C macros: look for the graphics by the species name
+            c = camel(n)
+            sym = next((k for k in (c, c + "Normal", c + "A", c + "Meadow", c + "Natural", c + "Teal", c + "Meteor",
+                                    c + "Red") if k in gfx and "front" in gfx[k]), None)
+        if sym:
+            entries[str(n)] = (n, sym, info.get("icon_pal", 0), info.get("frames", []))
+    if len(entries) < top - 15:
+        raise SystemExit(f"only {len(entries)} species found: the expansion layout may have changed")
+    forms = {k: v for k, v in X.FORM_SYMBOLS.items()}
+    for key, sym in forms.items():
+        n = int(key.split("-")[0])
+        if sym in gfx and n <= top:
+            base = species.get(n, {})
+            entries[key] = (n, sym, base.get("icon_pal", 0), base.get("frames", []))
+    # Unown, Castform and Deoxys: the plain form needs its own graphics symbol too.
+    for n, sym in ((201, "UnownA"), (351, "CastformNormal"), (386, "DeoxysNormal")):
+        if sym in gfx and str(n) in entries:
+            entries[str(n)] = (n, sym, entries[str(n)][2], entries[str(n)][3])
 
-    icon_c = (cache / head[2]).read_text(encoding="utf-8")
-    pal_idx = {m[0]: int(m[1]) for m in re.findall(r"\[SPECIES_(\w+)\]\s*=\s*(\d)\s*,", icon_c)}
-    icon_pals = [read_pal(cache / f"graphics/pokemon/icon_palettes/icon_palette_{i}.pal") for i in range(3)]
-
-    # Timings: sAnim_X_N = ANIMCMD_FRAME sequence; sAnims_X = list; species table -> sAnims_X.
-    anim_h = (cache / head[1]).read_text(encoding="utf-8")
-    seqs = {}
-    for name, body in re.findall(r"sAnim_(\w+)\[\]\s*=\s*\{(.*?)\};", anim_h, re.S):
-        seqs[name] = [[int(a), int(b)] for a, b in re.findall(r"ANIMCMD_FRAME\((\d+),\s*(\d+)", body)]
-    lists = {n: re.findall(r"sAnim_(\w+)", body)
-             for n, body in re.findall(r"sAnims_(\w+)\[\]\s*=\s*\{(.*?)\};", anim_h, re.S)}
-    table = dict(re.findall(r"\[SPECIES_(\w+)\]\s*=\s*sAnims_(\w+)", anim_h))
-
-    def seq_for(const):
-        # SINGLE_ANIMATION(X) defines sAnims_X = {sAnim_GeneralFrame0, sAnim_X_1}: the second one counts.
-        name = table.get(const, "")
-        lst = lists.get(name) or ["GeneralFrame0", name + "_1"]
-        return seqs.get(lst[1] if len(lst) > 1 else "", [])
-
-    # Entries: (key, front folder, palette folder, icon, constant for timings/icon palette, frame).
-    entries = []
-    for num, const in enumerate(names, 1):
-        folder = "graphics/pokemon/" + const.lower()
-        if const == "UNOWN":
-            for f in UNOWN:
-                k = UNOWN_KEY.get(f, f)
-                c = "UNOWN" if f == "a" else "UNOWN_" + ("EMARK" if f == "exclamation_mark" else "QMARK" if f == "question_mark" else f.upper())
-                entries.append((f"{num}-{k}", f"{folder}/{f}", folder, f"{folder}/{f}/icon.png", c, None))
-        elif const == "CASTFORM":
-            for f in ["normal"] + CASTFORM:
-                key = str(num) if f == "normal" else f"{num}-{f}"
-                entries.append((key, f"{folder}/{f}", f"{folder}/{f}", f"{folder}/icon.png", const, None))
-        elif const == "DEOXYS":
-            entries.append((str(num), folder, folder, f"{folder}/icon.png", const, 0))
-            entries.append((f"{num}-speed", folder, folder, f"{folder}/icon_speed.png", const, 1))
-        else:
-            entries.append((str(num), folder, folder, f"{folder}/icon.png", const, None))
-
-    need = set()
-    for _, front, pal, icon, _, _ in entries:
-        need |= {f"{front}/anim_front.png", f"{front}/front.png", f"{pal}/normal.pal", f"{pal}/shiny.pal", icon,
-                 f"{front}/back.png", f"{pal}/back.png"}
-    ok = fetch_all(cache, sorted(need))
+    need = [p for p in (
+        f"graphics/pokemon/icon_palettes/pal{i}.pal" for i in range(6))]
+    shared = {}                                    # symbol -> kind -> path chosen
+    for key, (n, sym, _, _) in entries.items():
+        g = gfx[sym]
+        base = {}                  # kinds the form's symbol lacks come from the species' other symbols
+        for k in [camel(n)] + [k for k in gfx if k.startswith(camel(n))] if not sym.startswith("Unown") else ["Unown"]:
+            for kind, paths in gfx.get(k, {}).items():
+                base.setdefault(kind, paths)
+        pick = {}
+        for kind in X.KINDS.values():
+            paths = g.get(kind) or base.get(kind)
+            if emerald_only and kind in ("ow", "ow_pal", "ow_shiny"):
+                continue
+            if kind == "front":
+                # the animated two-frame sheet when there is one (anim_front*.png), else the single front
+                anim = [p for p in (paths or []) if "anim_front" in p]
+                paths = anim or paths
+            pick[kind] = X.pick_gba(paths)
+        shared[key] = pick
+        need += [p for p in pick.values() if p]
+    ok = fetch_all(src, need)
+    icon_pals = [read_pal(src.cache / f"graphics/pokemon/icon_palettes/pal{i}.pal") for i in range(6)]
 
     anims, missing = {}, []
-    for key, front, pal, icon, const, only in entries:
-        src = f"{front}/anim_front.png" if ok.get(f"{front}/anim_front.png") else f"{front}/front.png"
-        if not ok.get(src) or not ok.get(f"{pal}/normal.pal"):
+    for key, (n, sym, ipal, frames) in entries.items():
+        pk = shared[key]
+        fr, pal = pk.get("front"), pk.get("pal")
+        if not (fr and ok.get(fr) and pal and ok.get(pal)):
             missing.append(key)
             continue
-        img = Image.open(cache / src)
-        if only is not None:            # Deoxys: frame 0 Normal form, frame 1 Speed form
-            img = img.crop((0, 64 * only, 64, 64 * only + 64))
-        elif img.height >= 128 and img.crop((0, 64, 64, 128)).getbbox() is None:
-            img = img.crop((0, 0, 64, 64))  # empty second frame (Unown, Spinda, Castform): single frame
+        img = Image.open(src.cache / fr)
+        if img.height >= 128 and img.crop((0, 64, 64, 128)).getbbox() is None:
+            img = img.crop((0, 0, 64, 64))     # empty second frame (Unown, Spinda, Castform): single frame
         sheet = two_frames(img)
-        paint(sheet, read_pal(cache / f"{pal}/normal.pal")).save(out / "normal" / f"{key}.png")
-        if ok.get(f"{pal}/shiny.pal"):
-            paint(sheet, read_pal(cache / f"{pal}/shiny.pal")).save(out / "shiny" / f"{key}.png")
-        # Back sprite (64x64, for the player's side of the type battle); forms without their own use the species'.
-        back = next((b for b in (f"{front}/back.png", f"{pal}/back.png") if ok.get(b)), None)
-        if back:
-            bimg = Image.open(cache / back)
-            paint(bimg, read_pal(cache / f"{pal}/normal.pal")).save(out / "back" / f"{key}.png")
-            if ok.get(f"{pal}/shiny.pal"):
-                paint(bimg, read_pal(cache / f"{pal}/shiny.pal")).save(out / "back-shiny" / f"{key}.png")
+        paint(sheet, read_pal(src.cache / pal)).save(out / "normal" / f"{key}.png")
+        shiny = pk.get("shiny")
+        has_shiny = bool(shiny and ok.get(shiny))
+        if has_shiny:
+            paint(sheet, read_pal(src.cache / shiny)).save(out / "shiny" / f"{key}.png")
+        back = pk.get("back")
+        if back and ok.get(back):
+            bimg = Image.open(src.cache / back)
+            paint(bimg, read_pal(src.cache / pal)).save(out / "back" / f"{key}.png")
+            if has_shiny:
+                paint(bimg, read_pal(src.cache / shiny)).save(out / "back-shiny" / f"{key}.png")
         else:
             missing.append(key + " (back)")
-        if ok.get(icon):
-            ic = Image.open(cache / icon)
-            paint(ic.crop((0, 0, 32, 64)), icon_pals[pal_idx.get(const, pal_idx.get(const.split("_")[0], 0))]).save(out / "icons" / f"{key}.png")
+        icon = pk.get("icon")
+        if icon and ok.get(icon):
+            ic = Image.open(src.cache / icon).crop((0, 0, 32, 64))
+            paint(ic, icon_pals[min(ipal, 5)]).save(out / "icons" / f"{key}.png")
         else:
             missing.append(key + " (icon)")
-        if only is None and img.height >= 128:
-            s = seq_for(const)
-            if s:
-                anims[key] = s
+        ow, ow_pal, ow_shiny = pk.get("ow"), pk.get("ow_pal"), pk.get("ow_shiny")
+        if ow and ok.get(ow) and ow_pal and ok.get(ow_pal):
+            oimg = Image.open(src.cache / ow)
+            paint(oimg, read_pal(src.cache / ow_pal)).save(out / "ow" / f"{key}.png")
+            if ow_shiny and ok.get(ow_shiny):
+                paint(oimg, read_pal(src.cache / ow_shiny)).save(out / "ow-shiny" / f"{key}.png")
+        if img.height >= 128 and frames:
+            anims[key] = frames
 
     # UI graphics: the "Z" of the Sleep status animation, the party's SLP tag and Brendan's bag
     # (first frame of the Bag menu). Palette in the PNG or in a .pal file; colour 0 transparent.
@@ -168,15 +169,15 @@ def main():
                   3: (2, 0), 2: (2, 1), 8: (2, 2), 7: (2, 3), 4: (3, 0), 14: (3, 1), 9: (3, 2), 17: (3, 3), 16: (4, 0)}
     for tid, (r, c) in type_cells.items():
         fx[f"type-{tid}"] = ("graphics/interface/menu_info.png", (c * 32, 16 + r * 16, c * 32 + 32, 28 + r * 16), None)
-    ok = fetch_all(cache, [p for p, _, _ in fx.values()] + [q for _, _, q in fx.values() if q])
-    (out / "fx").mkdir(exist_ok=True)
+    fx["type-18"] = ("graphics/interface/menu_info.png", (32, 0, 64, 12), None)   # Fairy sits on its own in the first row
+    ok = fetch_all(src, [p for p, _, _ in fx.values()] + [q for _, _, q in fx.values() if q])
     for key, (path, box, pal_path) in fx.items():
         if not ok.get(path) or (pal_path and not ok.get(pal_path)):
             missing.append(key)
             continue
-        img = Image.open(cache / path)
+        img = Image.open(src.cache / path)
         if pal_path:
-            pal = read_pal(cache / pal_path)
+            pal = read_pal(src.cache / pal_path)
         else:
             raw_pal = img.getpalette()
             pal = [tuple(raw_pal[i:i + 3]) for i in range(0, 48, 3)]

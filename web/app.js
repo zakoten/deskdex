@@ -1,5 +1,5 @@
 // DeskDex: a desk dashboard. Daily goals feed and entertain the companion, which also needs
-// 8 hours of sleep a day; if neglected it faints and has to be found again.
+// 8 hours of sleep a day; if neglected it grows slowly.
 // Game rules live in core.js; this file holds the state, the timers and the page.
 (function () {
   'use strict';
@@ -10,6 +10,9 @@
   const { CASTFORM, UNOWN, ENTRIES, formsOf, normForm, entryKey, clamp, xpNeed, fmtDur } = K;
   const R = K.create(window.DEX, Math.random);
   const { rarity, types, pickOne, evoInfo: evoOf, growing, autoEvery } = R;
+  const BT = window.DeskDexBattle.create(window.MOVES || {});   // battle engine (battle.js) with the move table
+  const MV = window.MOVES || {}, LEARN = window.LEARN || {};
+  const baseStats = (id) => ((window.DEX || [])[id - 1] || {}).s || [60, 60, 60, 60, 60, 60];
 
   const KEY = 'deskdex.v2';
   const $ = (s) => document.querySelector(s);
@@ -25,11 +28,10 @@
   const guessLang = () => { const l = String(navigator.language || '').slice(0, 2); return LANGS.includes(l) ? l : 'en'; };
   let lang = guessLang();
   const L = () => window.I18N[lang];
+  const tf = (str, vars) => String(str).replace(/\{(\w+)\}/g, (_, k) => (vars || {})[k]);
   function t(key, ...args) {
     const v = L()[key];
-    if (typeof v === 'function') return v(...args);
-    const vars = args[0] || {};
-    return String(v).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+    return typeof v === 'function' ? v(...args) : tf(v, args[0]);
   }
   const TYPES = (n) => L().types[n];
   const RARITY = (r) => L().rarity[r];
@@ -47,7 +49,7 @@
   // Calendar arithmetic, not "now minus 24 hours": days are 23 or 25 hours long when the clocks change.
   const yesterday = () => { const d = new Date(clockNow()); return K.dayStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime()); };
   function newPet(id, shiny, form) {
-    const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, clean: 100, health: 100, ko: false, find: 0 };
+    const p = { uid: uid(), id, shiny: !!shiny, lv: 5, xp: 0, food: 70, play: 70, clean: 100 };
     if (form) p.form = form;
     return p;
   }
@@ -65,17 +67,46 @@
     };
   };
   function fillMissing(s) {
-    s.bag = Object.assign({ candy: 0, lure: 0, medicine: 0, charm: 0, stone: 0, whistle: 0, boost: 0, leftovers: 0, master: 0 }, s.bag || {});
+    s.bag = Object.assign({ candy: 0, medicine: 0, charm: 0, whistle: 0, boost: 0, potion: 0, elixir: 0, master: 0 }, s.bag || {});
+    // One-off: Oran Berries (lure) and Leftovers are gone; what is in the bag becomes Hyper Potions.
+    if (!s.itemsV2) { s.bag.potion += (s.bag.lure || 0) + (s.bag.leftovers || 0); s.itemsV2 = 1; }
+    // One-off: the Everstone is gone too (a branch is picked at random among those you do not own).
+    if (!s.stoneGone) { s.bag.potion += s.bag.stone || 0; s.stoneGone = 1; }
+    delete s.bag.lure; delete s.bag.leftovers; delete s.bag.stone; delete s.leftoversUntil;
+    // Time that has not yet made a token: hours of expedition and minutes of sleep, carried over between expeditions and nights.
+    s.tokenCarry = Object.assign({ exp: 0, sleep: 0, focus: 0, berry: 0 }, s.tokenCarry || {});
+    // One-off: the KO and the health bar are gone. A fainted Pokémon is back on its feet, nothing is lost.
+    if (!s.koGone) {
+      for (const p of s.pets) { if (p.ko) { p.food = Math.max(p.food, 60); p.play = Math.max(p.play, 60); p.clean = Math.max(p.clean || 0, 60); } delete p.ko; delete p.find; delete p.health; }
+      s.koGone = 1;
+    }
+    // One-off: Rare Candies farmed through an exploit are wiped (requested by the owner).
+    if (!s.candyWipe) { s.bag.candy = 0; s.candyWipe = 1; }
+    // One-off: expeditions used to keep Pokémon you already owned. Extra copies (same species, form and shiny state)
+    // become Rare Candies; a normal and a shiny of the same species may both stay. The best one is kept.
+    if (!s.dupMerge) {
+      s.dupMerge = 1;
+      const groups = {};
+      for (const p of s.pets || []) (groups[entryKey(p.id, normForm(p.id, p.form)) + ':' + (p.shiny ? 1 : 0)] ||= []).push(p);
+      const drop = new Set();
+      for (const g of Object.values(groups)) {
+        if (g.length < 2) continue;
+        const rank = (p) => (p.uid === s.companion || (s.exp && p.uid === s.exp.uid) ? 1e9 : 0) + p.lv * 1e4 + (p.xp || 0);
+        g.sort((x, y) => rank(y) - rank(x));
+        for (const p of g.slice(1)) drop.add(p.uid);
+      }
+      if (drop.size) { s.pets = s.pets.filter((p) => !drop.has(p.uid)); s.bag.candy += drop.size; }
+    }
     s.boostUntil = s.boostUntil || 0;
-    s.leftoversUntil = s.leftoversUntil || 0;
     s.tbag = s.tbag || {};
     for (const ty of C.TYPE_IDS) s.tbag[ty] = s.tbag[ty] || 0;
-    s.next = Object.assign({ minRarity: 0, shinyMult: 1 }, s.next || {});
+    s.next = Object.assign({ shinyMult: 1 }, s.next || {});
+    delete s.next.minRarity;
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
     s.tokens = s.tokens || 0;
     s.battle = Object.assign({ rank: 0, best: 0 }, s.battle || {});
-    s.exp = s.exp || null;   // { uid, biome, hours, startedAt, returnAt } while the companion is away
+    s.exp = s.exp || null;   // { uid, biome, startedAt, joins, rolls } while the companion is away (no fixed end: it is recalled)
     // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
     s.best = s.best || {};
     for (const p of s.pets) { const k = entryKey(p.id, normForm(p.id, p.form)); s.best[k] = Math.max(s.best[k] || 0, p.lv); }
@@ -90,6 +121,16 @@
     delete s.focus.endsAt;
     delete s.focus.done;
     s.wx = s.wx || null;
+    // 2.0: regions and the trainer profile. Old saves start in Kanto with no badges and keep every Pokémon.
+    s.v = 2;
+    const hadLocation = !!(s.regions && 'location' in s.regions);
+    s.regions = Object.assign(K.defaultRegions(), s.regions || {});
+    s.regions.prog = s.regions.prog || {};
+    for (const k of Object.keys(s.regions.prog)) s.regions.prog[k].routes = s.regions.prog[k].routes || [];
+    if (!s.regions.unlocked.includes(s.regions.current)) s.regions.current = s.regions.unlocked[0];
+    if (!hadLocation) s.regions.location = s.regions.current;   // before 2.0.1 the Journey region was also the location
+    if (s.regions.location != null && !s.regions.unlocked.includes(s.regions.location)) s.regions.location = null;
+    s.profile = Object.assign({ name: '', avatar: 'brendan', set: false }, s.profile || {});
     // Saves from before forms existed: an Unown seen without a letter counts as Unown A.
     if (s.seen && s.seen[UNOWN]) { s.seen[UNOWN + '-a'] = s.seen[UNOWN + '-a'] || s.seen[UNOWN]; delete s.seen[UNOWN]; }
     return s;
@@ -154,8 +195,8 @@
   const fmtPct = (v) => (Math.round(v * 100) / 100).toString().replace('.', L().decimal) + '%';
   const fmtOdds = (v) => (Math.round(v * 10) / 10).toString().replace('.', L().decimal) + '%';   // shiny odds: at most 1 decimal
   const streakNow = () => K.streakNow(state.streak, today(), yesterday());
-  // The companion's level unlocks perks (see core.js), except while it is fainted.
-  const perks = () => { const p = pet(); return K.companionPerks(p && !p.ko ? p.lv : 0); };
+  // The companion's level unlocks perks (see core.js).
+  const perks = () => { const p = pet(); return K.companionPerks(p ? p.lv : 0); };
   const away = (p) => !!(state.exp && p && state.exp.uid === p.uid);
   const shinyPctNow = () => Math.min(100, K.shinyPct(state.settings.shinyPct, streakNow()) + perks().shinyBonus);
   const typeShinyPct = () => shinyPctNow() + C.TYPE_SHINY_BONUS;
@@ -282,11 +323,11 @@
     let dtH = Math.max(0, Math.min((now - state.lastTick) / HOUR, 24 * 14));
     // The time spent on an expedition leaves needs, growth and cleanliness untouched.
     if (state.exp) {
-      const awayH = Math.max(0, (Math.min(now, state.exp.returnAt) - Math.max(state.lastTick, state.exp.startedAt)) / HOUR);
+      const awayH = Math.max(0, (now - Math.max(state.lastTick, state.exp.startedAt)) / HOUR);
       dtH = Math.max(0, dtH - awayH);
     }
     state.lastTick = now;
-    if (state.exp && now >= state.exp.returnAt) finishExpedition();
+    expJoins(now);
     const sleeping = !!state.sleep.since;
     if (sleeping) state.sleep.min += dtH * 60;
 
@@ -301,20 +342,12 @@
     }
 
     const p = pet();
-    if (p && !p.ko && !away(p)) {
-      // While Leftovers are active fullness and happiness stay put (only for the covered time).
-      const fedH = Math.max(0, Math.min(dtH, (state.leftoversUntil - (now - dtH * HOUR)) / HOUR));
-      const hungryH = dtH - fedH;
+    if (p && !away(p)) {
+      const hungryH = dtH;
       p.food = clamp(p.food - (sleeping ? 2 : 5) * hungryH);       // empty in ~20 hours awake
       p.play = clamp(p.play - (sleeping ? 0 : 2.5) * hungryH);     // empty in ~40 hours
       p.clean = clamp((p.clean == null ? 100 : p.clean) - C.CLEAN_PER_H * dtH);
-      let dh = 0;
-      if (p.food <= 0) dh -= 6 * dtH;
-      if (p.play <= 0) dh -= 2 * dtH;
-      if (p.food > 40 && p.play > 30) dh += 1 * dtH;
-      p.health = clamp(p.health + dh);
-      if (p.health <= 0) knockOut();
-      else {
+      {
         autoLevel(p, dtH);
         tryLevel();
         checkEvolution(p);   // a branch may free up if the other pet evolved
@@ -322,7 +355,7 @@
     }
     morningGift();
     forage(now);
-    if (!state.nextWildAt) state.nextWildAt = now + perks().wildEvery;
+    if (!state.nextWildAt || state.nextWildAt > now + perks().wildEvery) state.nextWildAt = now + perks().wildEvery;
     $('#wild').classList.toggle('hidden', now < state.nextWildAt);
     save();
     renderPet();
@@ -335,17 +368,37 @@
     if (Date.now() < state.nextWildAt) return;
     state.nextWildAt = Date.now() + perks().wildEvery;
     $('#wild').classList.add('hidden');
-    encounter(t('encounterTitle'));
+    // From Lv. 50 a quarter of the "!" are at least uncommon.
+    encounter(t('encounterTitle'), Math.random() < perks().wildRare ? { minRarity: 1 } : {});
     save();
     renderPet();
   });
 
+  // Tokens from the games: one per hour of expedition, one per 2 hours of sleep and one per 4 hours of focus. The time
+  // does not have to be consecutive: what is left over is carried to the next expedition, night or focus session.
+  const TOKEN_EVERY_MIN = { exp: 60, sleep: 120, focus: 240, berry: 120 };   // berry: one per 2 hours of expedition
+  function carryTokens(kind, minutes) {
+    const every = TOKEN_EVERY_MIN[kind], total = state.tokenCarry[kind] + minutes, n = Math.floor(total / every);
+    state.tokenCarry[kind] = total - n * every;
+    return n;
+  }
+  function giveTokens(n, title, why) {
+    n = Math.min(n, C.TOKEN_MAX - state.tokens);
+    if (n <= 0) return;
+    state.tokens += n;
+    addReward('tokens', () => ({ img: itemIcon('ui-ball'), name: t('tokensName'), card: { title, img: itemIcon('ui-ball'), cls: 'is-item', name: t('tokensGot', { n }), note: why } }), n);
+  }
+  function giveBerries(n, title, why) {
+    if (n <= 0) return;
+    state.berries += n;
+    addReward('berries', () => ({ img: itemIcon('berry'), name: t('berriesName'), card: { title, img: itemIcon('berry'), cls: 'is-item', name: t('berriesGot', { n }), note: why } }), n);
+  }
   function restCheck(min, dayKey) {
     const p = pet();
-    if (!p || p.ko) return;
+    giveTokens(carryTokens('sleep', min), t('tokensSleepTitle'), t('tokensSleepWhy'));
+    if (!p) return;
     if (min >= C.REST_TARGET_MIN) {
       // 8 hours of sleep are worth a whole level (100% of its experience), on top of automatic growth.
-      p.health = clamp(p.health + 10);
       const lvBefore = p.lv;
       quietLevels++;
       try { gainXp(p, 1, true); } finally { quietLevels--; }
@@ -353,32 +406,15 @@
         note: t('wakeNote', { a: lvBefore, b: p.lv }) });
       // Perfect day: every daily goal of that day + 8 hours of sleep.
       if (dayKey && state.perfectFrom === dayKey) {
-        const it = pickItem(['candy', 'charm', 'stone']);
+        const it = pickItem(['candy', 'charm']);
         giveItem(it, t('perfectTitle'), t('perfectWhy'));
         encounter(t('perfectTitle'), { shinyPct: typeShinyPct() });   // base shiny +5%
       }
     } else {
       const missingH = (C.REST_TARGET_MIN - min) / 60;
-      p.health = clamp(p.health - 3 * missingH);
       p.play = clamp(p.play - 3 * missingH);
-      if (p.health <= 0) knockOut();
+      p.food = clamp(p.food - 3 * missingH);
     }
-  }
-
-  function knockOut() {
-    const p = pet();
-    if (!p || p.ko) return;
-    p.ko = true;
-    p.find = 0;
-    const lost = Math.min(p.lv - 1, Math.max(1, Math.round(p.lv * C.KO_LEVEL_LOSS)));
-    p.lv -= lost;
-    p.xp = 0;
-    state.sleep.since = null;
-    notify({
-      title: t('koTitle'), cls: 'sad', img: monSprite(p),
-      name: t('koName', { who: label(p) }),
-      note: t('koNote', lost, p.lv, C.FIND_GOALS),
-    });
   }
 
   // Automatic growth is continuous: the companion earns experience every minute, at the pace that would give a
@@ -387,7 +423,7 @@
   function autoLevel(p, dtH) {
     if (!growing(p)) return;
     let left = dtH * HOUR;
-    for (let guard = 0; left > 0 && !p.ko && guard < 500; guard++) {
+    for (let guard = 0; left > 0 && guard < 500; guard++) {
       const need = xpNeed(p.lv), rate = need / autoEvery(p) * xpMultOf(p);   // experience per millisecond
       const toNext = Math.max(0, (need - p.xp) / rate);
       if (toNext > left) { p.xp += rate * left; return; }
@@ -400,7 +436,7 @@
   // Experience levels up as soon as there is enough (several levels in a row if needed).
   function tryLevel(auto) {
     const p = pet();
-    if (!p || p.ko) return;
+    if (!p) return;
     for (let guard = 0; p.xp >= xpNeed(p.lv) && guard < 200; guard++) {
       p.xp -= xpNeed(p.lv);
       levelUp(p, null, auto);
@@ -419,7 +455,7 @@
 
   const boostActive = () => Date.now() < state.boostUntil;
   // Medals: the best level of each entry; a card when a new medal is earned.
-  const MEDAL_NAMES = () => [null, t('medal1'), t('medal2'), t('medal3')];
+  const MEDAL_NAMES = () => [null, t('medal1'), t('medal2'), t('medal3'), t('medal4')];
   function recordBest(p) {
     const k = entryKey(p.id, normForm(p.id, p.form));
     const before = state.best[k] || 0;
@@ -427,28 +463,32 @@
     state.best[k] = p.lv;
     const m = K.medalOf(p.lv);
     if (m > K.medalOf(before)) {
+      for (const ty of types(p.id)) giveTypeItem(ty, t('typeItemTitle'), t('medalWhy', { who: label(p), lv: p.lv }));   // a medal always gives them
       notify({ title: t('medalTitle', { m: MEDAL_NAMES()[m] }), img: monSprite(p), name: name(p.id, p.form), note: t('medalWhy', { who: label(p), lv: p.lv }) });
     }
   }
   // Lv. 75 perk: the companion finds an item on its own every 12 hours.
   function forage(now) {
     const p = pet();
-    if (!p || p.ko || away(p) || !K.companionPerks(p.lv).forage) return;
+    if (!p || away(p) || !K.companionPerks(p.lv).forage) return;
     if (!state.forageAt) { state.forageAt = now + C.FORAGE_EVERY; return; }
     if (now < state.forageAt || state.sleep.since) return;
     state.forageAt = now + C.FORAGE_EVERY;
     giveItem(pickItem(), t('forageTitle'), t('forageWhy', { who: label(p) }));
   }
-  // Every level gained (experience, sleep, Rare Candy) counts double while Exp Boost is active.
-  function levelUp(p, reason, auto) {
-    const gain = boostActive() ? 2 : 1;
+  // Every level gained from experience or sleep counts double while Exp Boost is active; Rare Candies never do.
+  function levelUp(p, reason, auto, noBoost) {
+    const gain = boostActive() && !noBoost ? 2 : 1;
     const from = p.lv;
-    // For every level reached and every type of the species: a chance equal to the level
-    // (6% at 6, 50% at 50, certain from 100) of getting that type's encounter item.
-    // On automatic growth levels the chance is a quarter (12.5% at 50).
+    // For every level reached and every type of the species: a chance of a quarter of the level
+    // (1.5% at 6, 12.5% at 50, 25% at 100) of getting that type's encounter item.
+    // On automatic growth levels the chance is a quarter of that (3% at 50). Rare Candies count like any other level.
+    // One is certain at every evolution and at every new medal (see recordBest).
     for (let i = 0; i < gain; i++) {
+      if (p.lv >= 100) break;
       p.lv += 1;
-      const pct = Math.min(100, auto ? p.lv / 4 : p.lv);
+      learnOnLevel(p);
+      const pct = (auto ? p.lv / 4 : p.lv) / 4;
       for (const ty of types(p.id)) {
         if (Math.random() * 100 < pct) {
           giveTypeItem(ty, t('typeItemTitle'), t('lvUpWhy', label(p), p.lv, fmtPct(pct), auto));
@@ -493,7 +533,6 @@
 
   function setCompanion(petUid) {
     const cur = pet();
-    if (cur && cur.ko && cur.uid !== petUid) return false;
     if (cur && cur.uid === petUid) return true;
     if (state.exp) { hint(t('awayNoSwap')); return false; }
     state.sleep.since = null;
@@ -507,7 +546,7 @@
   let wakeUntil = 0;
   let lastNightOn = null;
   $('#sleep-btn').addEventListener('click', () => {
-    if (away(pet())) return;
+    if (away(pet())) { hint(t('awayBtn')); return; }
     if (state.sleep.since) state.sleep.since = null;
     else { state.sleep.since = Date.now(); wakeUntil = 0; }
     save();
@@ -522,7 +561,7 @@
     if (on !== lastNightOn && window.DeskDexAndroid) { try { window.DeskDexAndroid.setNight(on); } catch (e) { /* ignore */ } }
     lastNightOn = on;
     const p = pet();
-    $('#night-hint').textContent = sleeping ? t('nightSleeping') : (p && !p.ko ? t('nightAwake') : '');
+    $('#night-hint').textContent = sleeping ? t('nightSleeping') : (p ? t('nightAwake') : '');
   }
   $('#night').addEventListener('click', () => { wakeUntil = Date.now() + 60 * 1000; updateNight(); });
   setInterval(updateNight, 5000);   // the night screen comes back on time after the one-minute wake-up
@@ -556,12 +595,12 @@
       $('#w-temp').textContent = Math.round(j.current.temperature_2m) + '°';
       $('#w-icon').src = sprite(CASTFORM, false, castformForm());
       $('#w-desc').textContent = L().wmo[j.current.weather_code] || '—';
-      $('#w-range').textContent = s.city + ' · ' + Math.round(j.daily.temperature_2m_min[0]) + '°/' + Math.round(j.daily.temperature_2m_max[0]) + '°';
+      $('#w-range').textContent = '';   // no city or min/max line: the card stays small
       save();
     } catch (e) {
       console.warn('weather: ' + e);
       $('#w-desc').textContent = t('wxUnavailable');
-      $('#w-range').textContent = s.city;
+      $('#w-range').textContent = '';
       wxRetry = setTimeout(weather, 60 * 1000);
     }
     renderSide();
@@ -626,25 +665,15 @@
     state.tokens = Math.min(C.TOKEN_MAX, state.tokens + 1);
     react('cheer');
 
+    // A goal pays in experience, a berry, a token and an encounter or an item; the bars are filled with berries and the toy.
     const p = pet();
-    if (p && p.ko) {
-      p.find += 1;
-      if (p.find >= C.FIND_GOALS) revive(p, 60, t('reviveFind'));
-    } else if (p) {
-      if (g.kind === 'play') { p.play = clamp(p.play + 30); gainXp(p, C.GOAL_XP.play); }
-      else { p.food = clamp(p.food + 50); gainXp(p, C.GOAL_XP.food); }   // 2 meals a day cover the daily drain (~96)
-    }
+    if (p) gainXp(p, g.kind === 'play' ? C.GOAL_XP.play : C.GOAL_XP.food);
     if (Math.random() < C.GOAL_ENCOUNTER_CHANCE) encounter();
     else giveItem(pickItem(), t('goalTitle'), t('itemFound'));
     checkStreak();
     save();
     renderPet();
     renderSide();
-  }
-
-  function revive(p, v, note) {
-    Object.assign(p, { ko: false, find: 0, food: v, play: v, health: v, clean: Math.max(p.clean || 0, v) });
-    notify({ title: t('reviveTitle'), img: monSprite(p), name: t('reviveName', { who: label(p) }), cls: p.shiny ? 'shiny' : '', note });
   }
 
   $('#add').addEventListener('submit', (ev) => {
@@ -681,7 +710,7 @@
   // ---------- Encounters ----------
   function findEncounter(opts) {
     const own = perks().affinity ? types(pet().id) : [];
-    opts = Object.assign({ boost: Array.from(new Set(boostTypes().concat(own))) }, opts);
+    opts = Object.assign({ boost: Array.from(new Set(boostTypes().concat(own))), region: K.regionOpt(state.regions) }, opts);
     if (opts.shinyPct == null) opts.shinyPct = shinyPctNow();
     return R.findEncounter(opts, state.pets);
   }
@@ -689,13 +718,8 @@
   function encounter(title, opts) {
     title = title || t('goalTitle');
     opts = Object.assign({}, opts);
-    // Lure and Charm are used up by the next encounter they improve.
+    // The Charm is used up by the next encounter it improves.
     const used = [];
-    if (!opts.found && state.next.minRarity > (opts.minRarity || 0)) {
-      opts.minRarity = state.next.minRarity;
-      state.next.minRarity = 0;
-      used.push(itemName('lure'));
-    }
     let pct = opts.shinyPct != null ? Math.max(opts.shinyPct, shinyPctNow()) : shinyPctNow();
     if (!opts.found && state.next.shinyMult > 1) {
       pct = Math.min(100, pct * state.next.shinyMult);
@@ -732,7 +756,7 @@
       title, img: monSprite(found), cls: found.shiny ? 'shiny' : '',
       name: label(p) + ' #' + pad3(found.id),
       note: notes.join(' · '),
-      offer: cur && cur.ko ? null : p.uid,
+      offer: p.uid,
     };
     addReward('new:' + p.uid, () => ({ img: card.img, name: card.name, tag: t('newTag'), offer: card.offer, card }));
   }
@@ -801,25 +825,17 @@
   function itemUsable(k) {
     const p = pet();
     if (state.bag[k] <= 0) return t('whyNone');
-    if (k === 'candy') return !p || p.ko ? t('whyKo') : '';
-    if (k === 'medicine') return !p ? t('whyNoPet') : (!p.ko && p.health >= 100 && p.food >= 100 ? t('whyFit') : '');
-    if (k === 'lure') return state.next.minRarity > 0 ? t('whyActiveF') : '';
+    if (k === 'candy') return !p ? t('whyNoPet') : p.lv >= 100 ? t('whyMaxLv') : '';
+    if (k === 'medicine' || k === 'potion' || k === 'elixir') return t('whyFight');
     if (k === 'charm') return state.next.shinyMult > 1 ? t('whyActiveM') : '';
-    if (k === 'stone') {
-      if (!p || p.ko) return t('whyKo');
-      const ev = evoInfo(p);
-      if (ev.all.length < 2) return t('whyMulti');
-      return ev.open.length ? '' : t('whyAll');
-    }
     return '';
   }
 
   let bagTab = 'tools';
   document.querySelectorAll('#bag .tab').forEach((b) => b.addEventListener('click', () => { bagTab = b.dataset.tab; renderBag(); }));
 
-  // Items that can be used several at a time (not the Revitalizer, the Lure, the Charm or the Everstone,
-  // which each work on one thing).
-  const MULTI_USE = new Set(['candy', 'boost', 'leftovers', 'whistle', 'master']);
+  // Items that can be used several at a time (the others work on one thing).
+  const MULTI_USE = new Set(['candy', 'boost', 'whistle', 'master']);
 
   // "- n +  All  Use n  x": lets you pick how many copies to use at once.
   function quantityPicker(max, onUse, onCancel) {
@@ -842,7 +858,7 @@
     const more = add('ghost step', '+', t('qtyMore'), () => set(n + 1));
     add('ghost', t('useMax'), '', () => set(max));
     const go = add('', '', '', () => onUse(n));
-    add('ghost', '✕', t('cancel'), onCancel);
+    if (onCancel) add('ghost', '✕', t('cancel'), onCancel);
     function set(v) {
       n = Math.max(1, Math.min(max, v));
       num.textContent = n;
@@ -854,30 +870,60 @@
     return box;
   }
 
-  // onUse(n) gets the quantity; with `multi` and more than one copy the button opens the picker first.
-  function bagRow(icon, title, qty, desc, disabled, onUse, multi) {
-    const el = document.createElement('div');
-    el.className = 'item' + (qty ? '' : ' empty');
-    el.innerHTML = '<img alt=""><b></b><button class="btn small"></button><p></p>';
-    el.querySelector('img').src = icon;
-    const b = el.querySelector('b');
-    b.textContent = title;
-    const q = document.createElement('span');
-    q.className = 'qty';
-    q.textContent = '×' + qty;
-    b.appendChild(q);
-    el.querySelector('p').textContent = desc;
-    const btn = el.querySelector('button');
-    btn.textContent = t('use');
-    btn.disabled = disabled;
-    if (disabled) btn.classList.add('ghost');
-    btn.addEventListener('click', () => {
-      if (!(multi && qty > 1)) { onUse(1); return; }
-      const box = quantityPicker(qty, onUse, () => { box.remove(); btn.classList.remove('hidden'); });
-      btn.classList.add('hidden');
-      el.appendChild(box);
-    });
-    return el;
+  // Rare Candies that still help: no more than the levels left to 100.
+  const candyCap = (p) => (p ? Math.max(0, 100 - p.lv) : 0);
+
+  // The bag is a list of icon tiles on one side and the details of the chosen item on the other.
+  // An entry is { id, icon, title, qty, desc, why, disabled, onUse(n), multi, cap }.
+  const bagSel = { tools: null, types: null };
+  function renderEntries(entries) {
+    const list = $('#bag-list');
+    list.innerHTML = '';
+    let sel = entries.find((e) => e.id === bagSel[bagTab]);
+    if (!sel) sel = entries.find((e) => e.qty && !e.disabled) || entries.find((e) => e.qty) || entries[0];
+    bagSel[bagTab] = sel && sel.id;
+    for (const e of entries) {
+      const b = document.createElement('button');
+      b.className = 'btile' + (e.qty ? '' : ' empty') + (e === sel ? ' sel' : '');
+      b.setAttribute('aria-label', e.title + ' ×' + e.qty);
+      b.innerHTML = '<img alt=""><span class="q"></span>';
+      b.querySelector('img').src = e.icon;
+      b.querySelector('.q').textContent = e.qty;
+      b.addEventListener('click', () => { bagSel[bagTab] = e.id; renderEntries(entries); });
+      list.appendChild(b);
+    }
+    renderDetail(sel);
+  }
+  function renderDetail(e) {
+    const box = $('#bag-detail');
+    box.innerHTML = '';
+    if (!e) return;
+    const head = document.createElement('div');
+    head.className = 'dhead';
+    head.innerHTML = '<img alt=""><div><b></b><span class="qty"></span></div>';
+    head.querySelector('img').src = e.icon;
+    head.querySelector('b').textContent = e.title;
+    head.querySelector('.qty').textContent = '×' + e.qty;
+    box.appendChild(head);
+    const p = document.createElement('p');
+    p.textContent = e.desc;
+    box.appendChild(p);
+    if (e.why && e.qty) {
+      const w = document.createElement('p');
+      w.className = 'why';
+      w.textContent = e.why;
+      box.appendChild(w);
+    }
+    const max = Math.min(e.qty, e.cap || e.qty);
+    if (e.multi && max > 1 && !e.disabled) box.appendChild(quantityPicker(max, e.onUse));
+    else {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (e.disabled ? ' ghost' : '');
+      btn.textContent = t('use');
+      btn.disabled = e.disabled;
+      btn.addEventListener('click', () => e.onUse(1));
+      box.appendChild(btn);
+    }
   }
 
   function renderBag() {
@@ -885,49 +931,36 @@
     const nTypes = Object.values(state.tbag).reduce((a, b) => a + b, 0);
     document.querySelector('#bag .tab[data-tab="types"]').textContent = t('tabTypes') + (nTypes ? ' (' + nTypes + ')' : '');
     if (bagTab === 'types') { renderTypeBag(); return; }
-    const list = $('#bag-list');
-    list.innerHTML = '';
-    $('#bag-hint').textContent = state.next.minRarity || state.next.shinyMult > 1 ?
-      t('nextActive', { x: [state.next.minRarity ? itemName('lure') : '', state.next.shinyMult > 1 ? itemName('charm') : ''].filter(Boolean).join(' + ') }) : '';
-    for (const k of Object.keys(C.ITEM_WEIGHTS)) {
+    $('#bag-hint').textContent = state.next.shinyMult > 1 ? t('nextActive', { x: itemName('charm') }) : '';
+    renderEntries(Object.keys(C.ITEM_WEIGHTS).map((k) => {
       const why = itemUsable(k);
-      list.appendChild(bagRow(itemIcon(k), itemName(k), state.bag[k], itemDesc(k) + (why && state.bag[k] ? ' (' + why + ')' : ''),
-        !!why, (n) => useItem(k, n), MULTI_USE.has(k)));
-    }
+      return { id: k, icon: itemIcon(k), title: itemName(k), qty: state.bag[k], desc: itemDesc(k), why, disabled: !!why,
+        onUse: (n) => useItem(k, n), multi: MULTI_USE.has(k), cap: k === 'candy' ? candyCap(pet()) : 0 };
+    }));
   }
 
   function renderTypeBag() {
-    const list = $('#bag-list');
-    list.innerHTML = '';
     $('#bag-hint').textContent = t('typeBagHint', { pct: fmtPct(typeShinyPct()), bonus: C.TYPE_SHINY_BONUS });
     // The ones you own first, then the rest in type order.
     const order = C.TYPE_IDS.slice().sort((a, b) => (state.tbag[b] > 0) - (state.tbag[a] > 0) || a - b);
-    for (const ty of order) {
+    renderEntries(order.map((ty) => {
       const n = state.tbag[ty];
-      list.appendChild(bagRow(typeIcon(ty), typeItem(ty), n, t('typeItemDesc', { type: TYPES(ty) }), !n, (q) => useTypeItem(ty, q), true));
-    }
+      return { id: ty, icon: typeIcon(ty), title: typeItem(ty), qty: n, desc: t('typeItemDesc', { type: TYPES(ty) }), why: '', disabled: !n,
+        onUse: (q) => useTypeItem(ty, q), multi: true, cap: 0 };
+    }));
   }
 
   function useItem(k, n) {
     if (itemUsable(k)) return;
     const p = pet();
-    if (k === 'stone') { chooseBranch(p); return; }
-    n = MULTI_USE.has(k) ? Math.max(1, Math.min(n || 1, state.bag[k])) : 1;
+    n = MULTI_USE.has(k) ? Math.max(1, Math.min(n || 1, state.bag[k], k === 'candy' ? candyCap(p) : Infinity)) : 1;
     state.bag[k] -= n;
     $('#bag').classList.add('hidden');
-    if (k === 'candy') for (let i = 0; i < n; i++) levelUp(p, itemName('candy'));
-    else if (k === 'medicine') {
-      if (p.ko) revive(p, 80, t('reviveMedicine'));
-      else { p.health = 100; p.food = Math.max(p.food, 80); }
-    } else if (k === 'lure') state.next.minRarity = 1;
+    if (k === 'candy') for (let i = 0; i < n; i++) levelUp(p, itemName('candy'), false, true);
     else if (k === 'charm') state.next.shinyMult = 5;
     else if (k === 'whistle') for (let i = 1; i <= 5 * n; i++) encounter(t('ultraTitle', { i, n: 5 * n }));
     else if (k === 'master') for (let i = 0; i < n; i++) encounter(t('masterTitle'), { minRarity: 3, onlyNew: true });
-    else if (k === 'leftovers') {
-      state.leftoversUntil = Math.max(Date.now(), state.leftoversUntil) + n * C.LEFTOVERS_MS;
-      notify({ title: t('leftTitle'), img: itemIcon('leftovers'), cls: 'is-item', name: t('leftName'),
-        note: t('leftNote', { d: fmtDur(state.leftoversUntil - Date.now()) }) });
-    } else if (k === 'boost') {
+    else if (k === 'boost') {
       // If it is already active, another 24 hours are added.
       state.boostUntil = Math.max(Date.now(), state.boostUntil) + n * C.BOOST_MS;
       notify({ title: t('boostTitle'), img: itemIcon('boost'), cls: 'is-item', name: t('boostName'),
@@ -938,32 +971,6 @@
     renderSide();
   }
 
-  // Everstone: pick which branch the companion evolves into.
-  function chooseBranch(p) {
-    const ev = evoInfo(p);
-    const list = $('#bag-list');
-    list.innerHTML = '';
-    $('#bag-hint').textContent = t('branchHint', { who: label(p) });
-    for (const [to] of ev.open) {
-      const b = document.createElement('button');
-      b.className = 'branch';
-      b.innerHTML = '<img alt=""><span></span>';
-      b.querySelector('img').src = sprite(to, p.shiny);
-      b.querySelector('span').textContent = name(to);
-      b.addEventListener('click', () => {
-        state.bag.stone -= 1;
-        $('#bag').classList.add('hidden');
-        evolve(p, to);
-        save(); renderPet(); renderSide();
-      });
-      list.appendChild(b);
-    }
-    const back = document.createElement('button');
-    back.className = 'btn ghost small';
-    back.textContent = t('cancel');
-    back.addEventListener('click', renderBag);
-    list.appendChild(back);
-  }
   $('#bag-btn').addEventListener('click', () => { renderBag(); $('#bag').classList.remove('hidden'); });
 
   // ---------- Focus timer (flowtime) ----------
@@ -1002,10 +1009,11 @@
     f.startedAt = null;
     f.total += r.minutes;
     const p = pet();
-    if (p && !p.ko) { p.play = clamp(p.play + r.play); gainXp(p, r.xp); }
+    if (p) { p.play = clamp(p.play + r.play); gainXp(p, r.xp); }
     state.berries += Math.floor(r.minutes / C.FOCUS_LAP_MIN);
+    giveTokens(carryTokens('focus', r.minutes), t('focusTitle'), t('tokensFocusWhy'));
     notify({ title: t('focusTitle'), img: p ? monSprite(p) : null, name: t('focusName', { m: r.minutes }),
-      note: p && !p.ko ? t('focusNote', { who: label(p), pct: Math.round(r.xp * 100), play: Math.round(r.play) }) : '' });
+      note: p ? t('focusNote', { who: label(p), pct: Math.round(r.xp * 100), play: Math.round(r.play) }) : '' });
     for (let i = 0; i < r.items; i++) giveItem(pickItem(), t('focusItemTitle'), t('focusItemWhy', { n: C.FOCUS_ITEM_MIN }));
     save();
     renderPet();
@@ -1032,7 +1040,7 @@
   }
   setInterval(() => {
     const p = pet();
-    if (p && !p.ko && !state.sleep.since && document.visibilityState !== 'hidden') playFrames($('#avatar'));
+    if (p && !state.sleep.since && document.visibilityState !== 'hidden') playFrames($('#avatar'));
   }, ANIM_EVERY);
 
   // ---------- Panels ----------
@@ -1042,19 +1050,65 @@
   }
   // Battle environment (Emerald) for the main type of the companion.
   const SCENES = { 1: 'building', 2: 'building', 3: 'sky', 4: 'cave', 5: 'sand', 6: 'rock', 7: 'long_grass', 8: 'cave', 9: 'building',
-    10: 'cave', 11: 'water', 12: 'tall_grass', 13: 'building', 14: 'sky', 15: 'sky', 16: 'cave', 17: 'cave' };
+    10: 'cave', 11: 'water', 12: 'tall_grass', 13: 'building', 14: 'sky', 15: 'sky', 16: 'cave', 17: 'cave', 18: 'sky' };
+  // Scenes of expeditions move like the games do: water, flowers, steam and lava. A scene with `frames` has a strip with all
+  // of them stacked (<key>-anim.png) and one frame is shown at a time.
+  let sceneAnim = null;
+  // The picture of an expedition must line up with the layer of the actors and of the tops (#ow, which keeps the 3:2 shape
+  // and covers the scene), whatever the shape of the scene is: the background is sized and placed from its real rectangle.
+  // sceneArt: { key, F, i, x, y, h } (frames, current frame, offset and height of one frame of #ow inside the scene).
+  let sceneArt = null;
+  function showSceneFrame() {
+    if (!sceneArt || !sceneArt.h) return;
+    const a = sceneArt;
+    $('#scene').style.backgroundPosition = a.x + 'px ' + (a.y - a.i * a.h) + 'px';
+    if (a.F > 1) $('#ow-top').style.backgroundPosition = '0 ' + (a.i * 100 / (a.F - 1)) + '%';
+  }
+  function layoutSceneArt() {
+    const a = sceneArt, sc = $('#scene'), ow = $('#ow');
+    if (!a || ow.classList.contains('hidden')) return;
+    const r = sc.getBoundingClientRect(), b = ow.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    // Rectangles are in screen pixels: a page that is zoomed or scaled (a resized preview, a pane) needs them in CSS pixels.
+    const k = sc.offsetWidth ? r.width / sc.offsetWidth : 1;
+    a.x = (b.left - r.left) / k - sc.clientLeft; a.y = (b.top - r.top) / k - sc.clientTop; a.h = b.height / k;
+    sc.style.backgroundSize = (b.width / k) + 'px ' + (a.h * a.F) + 'px';
+    $('#ow-top').style.backgroundSize = '100% ' + (a.F * 100) + '%';
+    showSceneFrame();
+  }
+  function stopSceneAnim() {
+    if (sceneAnim) clearInterval(sceneAnim.id);
+    sceneAnim = null; sceneArt = null;
+    const sc = $('#scene');
+    sc.style.backgroundSize = ''; sc.style.backgroundPosition = '';
+  }
+  function paintSceneArt(key) {
+    const def = window.OWSCENES[key], sc = $('#scene'), top = $('#ow-top');
+    const F = def.frames || 1;
+    if (F >= 2 && sceneAnim && sceneAnim.key === key) { layoutSceneArt(); return; }
+    stopSceneAnim();
+    const suffix = F >= 2 ? '-anim' : '';
+    sc.style.backgroundImage = 'url(sprites/scene/' + key + suffix + '.png)';
+    top.style.backgroundImage = 'url(sprites/scene/' + key + '-top' + suffix + '.png)';
+    sceneArt = { key, F, i: 0, x: 0, y: 0, h: 0 };
+    layoutSceneArt();
+    // Every frame also re-reads the geometry, so a resize that no observer caught heals itself.
+    if (F >= 2) sceneAnim = { key, id: setInterval(() => { sceneArt.i = (sceneArt.i + 1) % F; layoutSceneArt(); }, window.OWSCENES_FRAME_MS || 267) };
+  }
   function setScene(p) {
+    const sk = state.exp && sceneKey(state.exp);
+    if (sk) { paintSceneArt(sk); return; }
+    stopSceneAnim();
     $('#scene').style.backgroundImage = 'url(sprites/bg/' + (SCENES[types(p.id)[0]] || 'building') + '.png)';
   }
   function renderPet() {
     const p = pet();
     const box = $('#pet');
     box.classList.toggle('shiny', !!(p && p.shiny));
-    box.classList.toggle('ko', !!(p && p.ko));
     box.classList.toggle('sleeping', !!state.sleep.since);
     $('#pet-zz').classList.toggle('hidden', !state.sleep.since);
     $('#night-zz').classList.toggle('hidden', !state.sleep.since);
-    $('#pet-slp').classList.toggle('hidden', !state.sleep.since || !p || p.ko);
+    $('#pet-slp').classList.toggle('hidden', !state.sleep.since || !p);
     if (!p) return;
     const src = monSprite(p);
     if ($('#avatar').getAttribute('src') !== src) {
@@ -1062,42 +1116,40 @@
       $('#night-avatar').src = src;
       const foot = (window.FEET && window.FEET[entryKey(p.id, shownForm(p))]) || 0;
       $('#pet-sprite-btn').style.setProperty('--foot', Math.round(foot * 112 / 64) + 'px');
-      if (!p.ko && !state.sleep.since) playFrames($('#avatar'));
+      if (!state.sleep.since) playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);
-    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag">' + RARITY(rarity(p.id)) + '</span><span class="ptypes">' + typeChips(types(p.id)) + '</span>';
+    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag" data-info="infoRarity">' + RARITY(rarity(p.id)) + '</span><span class="ptypes" data-info="infoTypes">' + typeChips(types(p.id)) + '</span>';
     // Active buffs as chips with the item icon and the time left.
     const chip = (img, d) => '<span class="chip"><img src="sprites/items/' + img + '.png" alt="">' + fmtDur(d) + '</span>';
-    $('#pet-buffs').innerHTML = (boostActive() ? chip('boost', state.boostUntil - Date.now()) : '') +
-      (Date.now() < state.leftoversUntil ? chip('leftovers', state.leftoversUntil - Date.now()) : '');
+    $('#pet-buffs').innerHTML = boostActive() ? chip('boost', state.boostUntil - Date.now()) : '';
     const xm = xpMultOf(p);
     if (xm !== 1) {
       const txt = '×' + String(+xm.toFixed(2)).replace('.', lang === 'it' ? ',' : '.');
       $('#pet-buffs').insertAdjacentHTML('beforeend', '<span class="chip xp ' + (xm > 1 ? 'good' : 'bad') + '">' + t('statXp') + ' ' + txt + '</span>');
     }
     setScene(p);
-    $('#pet-alive').classList.toggle('hidden', p.ko);
     const isAway = away(p);
     $('#pet').classList.toggle('away', isAway);
-    $('#sleep-btn').classList.toggle('hidden', p.ko || isAway);
-    $('#exp-btn').classList.toggle('hidden', p.ko || isAway || !!state.sleep.since);
-    if (isAway || p.ko || state.sleep.since) $('#exp-menu').classList.add('hidden');
-    $('#pet-away').classList.toggle('hidden', !isAway);
+    // On an expedition the buttons stay visible but disabled: tapping them explains why.
+    $('#sleep-btn').classList.remove('hidden');
+    $('#exp-btn').classList.toggle('hidden', !isAway && !!state.sleep.since);
+    $('#sleep-btn').classList.toggle('off', isAway);
+    $('#exp-btn').classList.remove('off');
+    $('#exp-btn').classList.toggle('recall', isAway);
+    $('#exp-btn').setAttribute('aria-label', isAway ? t('expRecall') : t('expAria'));
+    $('#exp-btn').title = isAway ? t('expRecall') : t('expAria');
+    $('#scene-place').classList.toggle('hidden', !isAway);
     $('#scene-away').classList.toggle('hidden', !isAway);
+    if (isAway) renderExpScene(); else stopExpScene();
     if (isAway) {
-      $('#pet-away').textContent = t('expAway', { who: label(p), place: t('biome_' + state.exp.biome), time: hhmm(state.exp.returnAt) });
-      $('#scene-away').textContent = t('sceneAway');
-    }
-    $('#pet-ko').classList.toggle('hidden', !p.ko);
-    if (p.ko) {
-      $('#pet-ko-text').textContent = t('koText', { f: p.find, n: C.FIND_GOALS });
-      $('#b-find').style.width = (100 * p.find / C.FIND_GOALS) + '%';
-      return;
+      $('#scene-place').textContent = placeName(state.exp) || L().sceneBiome[state.exp.biome] || '';
+      $('#scene-away').innerHTML = '';
+      $('#scene-away').append(t('sceneAway'), document.createElement('br'), t('sceneOut', { time: fmtDur(clockNow() - state.exp.startedAt) }));
     }
     setBar($('#b-food'), p.food);
     setBar($('#b-play'), p.play);
     setBar($('#b-clean'), p.clean);
-    setBar($('#b-health'), p.health);
     const pct = Math.min(100, 100 * p.xp / xpNeed(p.lv));
     $('#b-xp').style.width = pct + '%';
     $('#v-xp').textContent = growing(p) ? Math.floor(pct) + '%' : t('pausedShort');
@@ -1105,23 +1157,47 @@
     $('#pet-evo').textContent = ev.level == null ? t('noEvo') :
       !ev.open.length ? t('noEvoOwned', { list: ev.blocked.map((x) => name(x)).join(', ') }) :
       t('evoAt', { lv: Math.min.apply(null, ev.open.map((x) => x[1])) }) + (ev.open.length > 1 ? t('randomBranch') : '');
-    $('#pet-rest').textContent = t('rest', { d: fmtDur(state.sleep.min * 60000) });
+    // On small cards the "/ 8h" would run into the label: only the hours slept are shown.
+    const tight = window.matchMedia('(max-height:460px)').matches || document.documentElement.classList.contains('portrait');
+    $('#pet-rest').textContent = tight ? fmtDur(state.sleep.min * 60000) : t('rest', { d: fmtDur(state.sleep.min * 60000) });
     const pk = K.companionPerks(p.lv);
-    $('#pet-perks').innerHTML = ['affinity', 'insight', 'forage', 'luck'].map((k) => {
+    $('#pet-perks').innerHTML = ['affinity', 'insight', 'forage', 'luck'].map((k, i) => {
       const nm = k[0].toUpperCase() + k.slice(1);
       const lv = C.PERK_LEVELS[k];
-      return '<span class="perk' + (pk[k] ? ' on' : '') + '" data-d="' + t('perk' + nm + 'D', { lv }) + '">' + lv + ' ' + t('perk' + nm) + '</span>';
+      return '<span class="perk' + (pk[k] ? ' on' : '') + '" role="button" aria-label="' + t('perk' + nm) + '" title="' + t('perk' + nm) + '" data-d="' + t('perk' + nm + 'D', { lv }).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"><img alt="" src="' + medalIcon(i) + '"></span>';
     }).join('');
+    $('#moves-open').innerHTML = t('movesBtn') + (p.newMove ? '<i>!</i>' : '');
+    $('#moves-open').setAttribute('aria-label', t('movesBtn'));
+    $('#moves-open').title = t('movesBtn');
     $('#b-rest').style.width = Math.min(100, 100 * state.sleep.min / C.REST_TARGET_MIN) + '%';
     const sl = state.sleep.since ? t('wakeUp') : t('sleep');
     $('#sleep-btn').setAttribute('aria-label', sl);
     $('#sleep-btn').title = sl;
     renderCare();
   }
+  // Pixel-art medals (bronze, silver, gold, prismatic) and a move disc, drawn as tiny SVGs so no image files are needed.
+  const svgUri = (w, h, rects) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h +
+    '" shape-rendering="crispEdges">' + rects.map(([x, y, c]) => '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>').join('') + '</svg>');
+  const iconCache = {};
+  function medalIcon(tier) {
+    if (iconCache['m' + tier]) return iconCache['m' + tier];
+    const pal = [['#c8803a', '#e6a766', '#7a4a1c'], ['#c9d3dd', '#f2f6fa', '#7b8794'], ['#f5c842', '#fff1a8', '#a77b12']][tier];
+    const r = [];
+    for (let y = 0; y < 4; y++) { r.push([3 + (y > 2 ? 1 : 0), y, '#d94f4f'], [4 + (y > 2 ? 1 : 0), y, '#d94f4f'], [7 - (y > 2 ? 1 : 0), y, '#4f7fd9'], [8 - (y > 2 ? 1 : 0), y, '#4f7fd9']); }
+    for (let y = 4; y < 14; y++) for (let x = 0; x < 12; x++) {
+      const dx = x - 5.5, dy = y - 8.5, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 5.2) continue;
+      let c;
+      if (tier === 3) { const hue = ((x * 32 + y * 24) % 360); c = d > 4.2 ? '#3b3b5c' : (dx < 0 && dy < 0 && d < 3 ? 'hsl(' + hue + ',100%,85%)' : 'hsl(' + hue + ',90%,62%)'); }
+      else c = d > 4.2 ? pal[2] : (dx < 0 && dy < 0 && d < 3 ? pal[1] : pal[0]);
+      r.push([x, y, c]);
+    }
+    return (iconCache['m' + tier] = svgUri(12, 14, r));
+  }
   function renderSide() {
     renderTokens();
     const n = streakNow();
-    $('#streak-days').innerHTML = '<b class="pixel">' + n + '</b> ' + t('streakDays', n);
+    $('#streak-days').innerHTML = '<b class="pixel">' + n + '</b>';
     $('#shiny-odds').textContent = t('shinyOdds', { pct: fmtOdds(shinyPctNow()) });
     $('#emblems').innerHTML = state.milestones.map((m) => '<span>' + m + '</span>').join('');
     const items = Object.values(state.bag).reduce((a, b) => a + b, 0) + Object.values(state.tbag).reduce((a, b) => a + b, 0);
@@ -1131,7 +1207,9 @@
     // Favoured types: the menu "^" arrow and the coloured type tags.
     $('#w-boost').innerHTML = b.length ? '<img class="up" src="sprites/fx/up.png" alt="">' +
       b.map((ty) => '<img class="type" src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('') : '';
-    $('#w-boost').classList.toggle('many', b.length > 3);   // clear nights give 4 tags: smaller, to fit one row
+    // Three or more favoured types go two by two (arrow on the left): saves horizontal space.
+    $('#w-boost').classList.toggle('many', b.length > 2);
+    $('#w-boost').style.setProperty('--rows', Math.max(1, Math.ceil(b.length / 2)));
     $('#w-boost').setAttribute('aria-label', b.length ? t('favTypes', { list: b.map(TYPES).join(', ') }) : '');
     renderFocus();
   }
@@ -1140,14 +1218,21 @@
 
   // ---------- Expeditions ----------
   const biomeOf = (p) => K.expeditionBiome(types(p.id));
-  const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  function startExpedition(hours) {
+  // Each region has its own places (sprites/scene/<region>-<biome>); a region without them falls back to Hoenn's.
+  const REGION_KEYS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea'];
+  const expRegion = () => (state.regions.location == null ? state.regions.current : state.regions.location) || 0;
+  function sceneKey(e) {
+    const sc = window.OWSCENES || {};
+    const own = REGION_KEYS[e.region == null ? 2 : e.region] + '-' + e.biome;
+    return sc[own] ? own : sc['hoenn-' + e.biome] ? 'hoenn-' + e.biome : null;
+  }
+  const placeName = (e) => { const pl = L().places, r = pl && pl[REGION_KEYS[e.region == null ? 2 : e.region]]; return (r && r[e.biome]) || ''; };
+  function startExpedition() {
     const p = pet();
     if (!p || state.exp || state.sleep.since || !K.expeditionReady(p)) { hint(t('expNotReady')); return; }
     const now = clockNow();
-    state.exp = { uid: p.uid, biome: biomeOf(p), hours, startedAt: now, returnAt: now + hours * HOUR };
+    state.exp = { uid: p.uid, biome: biomeOf(p), region: expRegion(), startedAt: now };
     tool = null;
-    $('#exp-menu').classList.add('hidden');
     save();
     renderPet();
   }
@@ -1155,10 +1240,16 @@
     const e = state.exp;
     const p = state.pets.find((x) => x.uid === e.uid);
     state.exp = null;
-    if (!p || p.ko) return;
-    const place = t('biome_' + e.biome);
-    const r = K.expeditionReward(p.lv, e.hours);
+    joinTeam(e);
+    const hours = Math.min(C.EXP_MAX_H, Math.max(0, (clockNow() - e.startedAt) / HOUR));
+    giveTokens(carryTokens('exp', hours * 60), t('expTitle'), t('tokensExpWhy'));
+    giveBerries(carryTokens('berry', hours * 60), t('expTitle'), t('berriesExpWhy'));
+    stopExpScene();
+    if (!p) return;
+    const place = placeName(e) || t('biome_' + e.biome);
+    const r = K.expeditionReward(p.lv, hours);
     notify({ title: t('expBackTitle'), img: monSprite(p), name: label(p), note: t('expBackNote', { who: label(p), place }) });
+    if (hours < C.EXP_MIN_H) { react('cheer'); return; }   // back too soon: nothing found
     p.clean = clamp(p.clean - r.cleanLoss);
     gainXp(p, r.xp);
     for (let i = 0; i < r.items; i++) giveItem(pickItem(), t('expTitle'), t('expWhy', { place }));
@@ -1166,16 +1257,224 @@
     react('cheer');
   }
   $('#exp-btn').addEventListener('click', () => {
-    const menu = $('#exp-menu');
-    if (!menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
     const p = pet();
-    if (!p || p.ko || state.exp || state.sleep.since) return;
-    $('#exp-where').textContent = t('expMenu', { place: t('biome_' + biomeOf(p)) });
-    $('#exp-hours').innerHTML = C.EXP_HOURS.map((h) => '<button class="btn" data-h="' + h + '">' + t('expHours', { h }) + '</button>').join('');
-    menu.classList.remove('hidden');
+    if (away(p)) {   // recall: any time
+      if ((clockNow() - state.exp.startedAt) / HOUR < C.EXP_MIN_H && !confirm(t('expRecallAsk'))) return;
+      finishExpedition(); save(); renderPet(); renderTokens();
+      return;
+    }
+    if (!p || state.exp || state.sleep.since) return;
+    startExpedition();
   });
-  $('#exp-hours').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) startExpedition(parseInt(b.dataset.h, 10)); });
 
+
+  // ---------- Expedition scene ----------
+  // While the companion is away the scene shows a piece of Emerald's overworld for the biome (sprites/scene, made by
+  // tools/make_overworld.py) with the explorer and a few wild Pokémon walking around on the walkable tiles. Every
+  // 30 minutes of the expedition a passing Pokémon may join (rolled in the clock tick, see expJoins), and joins the
+  // team when the expedition ends. The walking strips are 6 frames: down, up, left (two each); right is left flipped.
+  const OW_TICK = 700;
+  let ow = null;   // { biome, actors: [], timer, frameTimer }
+  const owKey = (id, form) => entryKey(id, normForm(id, form));
+  function owActor(layer, grid, id, form, shiny, opts) {
+    const el = document.createElement('div');
+    el.className = 'ow-mon';
+    layer.appendChild(el);
+    const a = Object.assign({ el, x: 0, y: 0, dir: 0, frame: 0, size: 32, strip: true, moving: false }, opts || {});
+    // On the water of a sea scene they swim: the feet are under the surface and a ripple spreads around them.
+    if (ow && ow.water) { a.swim = true; a.rip = document.createElement('i'); a.rip.className = 'ow-rip'; layer.appendChild(a.rip); el.style.clipPath = 'inset(0 0 16% 0)'; }
+    owSkin(a, grid, id, form, shiny);
+    return a;
+  }
+  // Loads the walking strip of a Pokémon into an actor (again when it evolves while it is away).
+  function owSkin(a, grid, id, form, shiny) {
+    const key = owKey(id, form), el = a.el;
+    Object.assign(a, { id, form, key, shiny });
+    const img = new Image();
+    const src = 'sprites/' + (shiny ? 'ow-shiny' : 'ow') + '/' + key + '.png';
+    img.onload = () => {
+      a.size = img.height;
+      a.strip = true;
+      // Strips have 6 frames (down, up, left; right is left flipped) or 8 (right has its own frames).
+      a.frames = Math.max(1, Math.round(img.width / img.height));
+      el.style.backgroundImage = 'url(' + src + ')';
+      el.style.backgroundSize = (100 * a.frames) + '% 100%';
+      place(a, grid, false);
+    };
+    img.onerror = () => {   // no walking strip (the Emerald-only set): the menu icon hops instead
+      a.strip = false; a.size = 32;
+      el.style.backgroundImage = 'url(sprites/icons/' + key + '.png)';
+      el.style.backgroundSize = '100% 200%';
+      place(a, grid, false);
+    };
+    img.src = src;
+  }
+  // Position of an actor: its feet stand at the bottom centre of its tile (tiles are 16 px of a 240x160 picture).
+  function place(a, grid, animate) {
+    const el = a.el, W = 240, H = 160, s = a.size;
+    el.style.width = (100 * s / W) + '%';
+    el.style.height = (100 * s / H) + '%';
+    el.style.transition = animate ? 'left ' + OW_TICK + 'ms linear, top ' + OW_TICK + 'ms linear' : 'none';
+    el.style.left = (100 * (a.x * 16 + 8 - s / 2) / W) + '%';
+    el.style.top = (100 * (a.y * 16 + 16 - s) / H) + '%';
+    el.style.zIndex = a.y;
+    if (a.rip) {
+      const r = a.rip.style;
+      r.transition = el.style.transition;
+      r.width = (100 * 20 / W) + '%'; r.height = (100 * 7 / H) + '%';
+      r.left = (100 * (a.x * 16 + 8 - 10) / W) + '%'; r.top = (100 * (a.y * 16 + 16 - 8) / H) + '%';
+      r.zIndex = a.y;
+    }
+    if (a.strip) {
+      const own = a.frames >= 8;   // a separate right-facing pair
+      const f = a.dir === 0 ? 0 : a.dir === 1 ? 2 : a.dir === 2 || !own ? 4 : 6;   // down, up, left, right
+      el.style.backgroundPosition = (100 * (f + (a.moving ? a.frame : 0)) / (a.frames - 1)) + '% 0';
+    } else {
+      el.style.backgroundPosition = '0 ' + (a.moving && a.frame ? '100%' : '0');
+    }
+    el.style.transform = a.dir === 3 && a.strip && a.frames < 8 ? 'scaleX(-1)' : '';
+  }
+  const DIRS = [[0, 1], [0, -1], [-1, 0], [1, 0]];   // down, up, left, right
+  function owStep(a, grid, taken) {
+    const open = (x, y) => y >= 0 && y < grid.length && x >= 0 && x < grid[0].length && grid[y][x] === '1' && !taken.some((o) => o !== a && o.x === x && o.y === y);
+    let dirs = DIRS.map((d, i) => i);
+    // Followers stay close to the explorer.
+    if (a.follow) {
+      const dx = a.follow.x - a.x, dy = a.follow.y - a.y;
+      if (Math.abs(dx) + Math.abs(dy) > 2) dirs = dirs.filter((i) => (DIRS[i][0] && Math.sign(dx) === DIRS[i][0]) || (DIRS[i][1] && Math.sign(dy) === DIRS[i][1]));
+      else if (Math.random() < 0.6) return false;
+    } else if (Math.random() < 0.45) return false;
+    const opts = dirs.filter((i) => open(a.x + DIRS[i][0], a.y + DIRS[i][1]));
+    if (!opts.length) return false;
+    const i = opts[Math.floor(Math.random() * opts.length)];
+    a.dir = i; a.x += DIRS[i][0]; a.y += DIRS[i][1];
+    return true;
+  }
+  function owTick() {
+    if (!ow || document.visibilityState === 'hidden') return;
+    const grid = ow.grid;
+    for (const a of ow.actors) {
+      a.moving = owStep(a, grid, ow.actors);
+      place(a, grid, a.moving);
+    }
+  }
+  function owFrames() {
+    if (!ow) return;
+    for (const a of ow.actors) if (a.moving) { a.frame ^= 1; place(a, ow.grid, true); }
+  }
+  // The tiles of the largest connected walkable area of a scene grid.
+  function largestArea(walk) {
+    const seen = new Set(), key = (x, y) => y * 100 + x;
+    let best = [];
+    walk.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c !== '1' || seen.has(key(x, y))) return;
+      const area = [], stack = [{ x, y }];
+      seen.add(key(x, y));
+      while (stack.length) {
+        const t = stack.pop();
+        area.push(t);
+        for (const [dx, dy] of DIRS) {
+          const nx = t.x + dx, ny = t.y + dy;
+          if (ny >= 0 && ny < walk.length && nx >= 0 && nx < walk[0].length && walk[ny][nx] === '1' && !seen.has(key(nx, ny))) { seen.add(key(nx, ny)); stack.push({ x: nx, y: ny }); }
+        }
+      }
+      if (area.length > best.length) best = area;
+    }));
+    return best;
+  }
+  // A Pokémon passing by: from the region of the current regions state, never legendary, favouring the biome's types.
+  function wildFor(biome, taken) {
+    // Only species of a type that lives in this biome (a Tentacool never walks in the forest).
+    // Prefers something you do not own yet (and that is not already waiting to join); falls back to any match.
+    const here = C.BIOMES[biome] || [];
+    const same = (a, b) => a.id === b.id && !!a.shiny === !!b.shiny && K.normForm(a.id, a.form) === K.normForm(b.id, b.form);
+    let any = null;
+    for (let i = 0; i < 200; i++) {
+      const f = R.findEncounter({ minRarity: 0, boost: here, region: K.regionOpt(state.regions), shinyPct: shinyPctNow() }, state.pets);
+      if (!f || rarity(f.id) >= 3 || !types(f.id).some((ty) => here.includes(ty))) continue;
+      if (!f.dup && !(taken || []).some((x) => same(x, f))) return f;
+      if (!any) any = f;
+    }
+    return any;
+  }
+  function stopExpScene() {
+    if (!ow) return;
+    clearInterval(ow.timer); clearInterval(ow.frameTimer);
+    ow = null;
+    $('#ow').classList.add('hidden');
+    $('#ow-actors').innerHTML = '';
+    stopSceneAnim();
+  }
+  function renderExpScene() {
+    const e = state.exp, p = e && state.pets.find((x) => x.uid === e.uid);
+    const key = e && sceneKey(e), def = key && window.OWSCENES[key];
+    if (!e || !p || !def) { stopExpScene(); return; }
+    const joins = (e.joins || []).length;
+    if (ow && ow.key === key && ow.joins === joins) {   // already running; but the explorer may have evolved
+      const hero = ow.actors.find((a) => a.explorer);
+      if (hero && (hero.id !== p.id || hero.form !== p.form || hero.shiny !== p.shiny)) owSkin(hero, ow.grid, p.id, p.form, p.shiny);
+      return;
+    }
+    stopExpScene();
+    const layer = $('#ow-actors');
+    ow = { key, biome: e.biome, grid: def.walk, actors: [], joins, water: !!def.water };
+    paintSceneArt(key);
+    $('#ow').classList.remove('hidden');
+    layoutSceneArt();
+    // Free tiles to start on: only the largest connected area (a map can have separate pockets nobody can walk
+    // out of, and everyone starting in a small one would stay bunched up). The explorer starts near its middle.
+    const free = largestArea(def.walk);
+    const spot = () => free.splice(Math.floor(Math.random() * free.length), 1)[0] || { x: 0, y: 0 };
+    const mid = free.reduce((m, t) => ({ x: m.x + t.x / free.length, y: m.y + t.y / free.length }), { x: 0, y: 0 });
+    const centre = () => { free.sort((a, b) => (a.x - mid.x) ** 2 + (a.y - mid.y) ** 2 - (b.x - mid.x) ** 2 - (b.y - mid.y) ** 2); return free.shift(); };
+    const hero = owActor(layer, def.walk, p.id, p.form, p.shiny, Object.assign(centre(), { explorer: true }));
+    ow.actors.push(hero);
+    for (const j of e.joins || []) ow.actors.push(owActor(layer, def.walk, j.id, j.form, j.shiny, Object.assign(spot(), { follow: hero })));
+    // Wild Pokémon walking around (stable for the session: the same ones come back when the page is reloaded).
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const f = wildFor(e.biome);
+      if (f) ow.actors.push(owActor(layer, def.walk, f.id, f.form, f.shiny, spot()));
+    }
+    ow.actors.forEach((a) => place(a, def.walk, false));
+    ow.timer = setInterval(owTick, OW_TICK);
+    ow.frameTimer = setInterval(owFrames, OW_TICK / 2);
+  }
+  // Expedition joins: every 30 minutes of the expedition a passing Pokémon has a chance to join (3 at most).
+  // Rolled here so that it also works when the app was closed: missed half hours are caught up on the next start.
+  function expJoins(now) {
+    const e = state.exp;
+    if (!e) return;
+    e.joins = e.joins || [];
+    e.rolls = e.rolls || 0;
+    const due = Math.floor((now - e.startedAt) / (C.JOIN_EVERY_MIN * 60000));
+    const reg = state.regions, prog = K.progOf(reg, reg.location == null ? reg.current : reg.location);
+    while (e.rolls < due) {
+      e.rolls += 1;
+      if (e.joins.length >= C.JOIN_MAX || Math.random() >= C.JOIN_CHANCE) continue;
+      const f = wildFor(e.biome, e.joins);
+      if (f) e.joins.push({ id: f.id, form: f.form, shiny: f.shiny, lv: K.joinLevel(prog) });
+    }
+  }
+  function joinTeam(e) {
+    const names = [];
+    for (const j of e.joins || []) {
+      if (owns(j.id, j.shiny, j.form)) {   // already owned: a Rare Candy instead of a second copy
+        state.bag.candy += 1;
+        names.push(label({ id: j.id, shiny: j.shiny, form: j.form }) + ' → ' + itemName('candy'));
+        continue;
+      }
+      const p = newPet(j.id, j.shiny, j.form);
+      p.lv = j.lv;
+      state.pets.push(p);
+      markSeen(j.id, j.shiny, j.form);
+      recordBest(p);
+      names.push(label(p) + ' Lv' + j.lv);
+      addReward('new:' + p.uid, () => ({ img: monSprite(p), name: label(p) + ' #' + pad3(p.id), tag: t('newTag'),
+        card: { title: t('joinTitle'), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p), note: t('joinNote', { who: label(p), lv: j.lv }) } }));
+    }
+    return names;
+  }
 
   // ---------- Games: tokens and the Safari Zone ----------
   function renderTokens() {
@@ -1187,6 +1486,7 @@
     $('#play-safari').disabled = n < C.SAFARI_COST;
     $('#battle-cost').textContent = t('costTag', { n: C.BATTLE_COST });
     $('#play-battle').disabled = n < C.BATTLE_COST || !battlers().length;
+    $('#journey-where').textContent = L().regionNames[state.regions.current];
   }
   let safari = null;   // { st, found, over }
   function openGames() { renderTokens(); $('#games-page').classList.remove('hidden'); }
@@ -1246,135 +1546,840 @@
   $('#safari-actions').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) safariAct(b.dataset.a); });
 
 
-  // ---------- Type battle ----------
-  // A team of up to 3 of yours against a trainer with 3 Pokémon. Attack uses the best of the attacker's own types;
-  // switching costs the turn. A win raises the streak (and the trainers' level); a loss lowers it by 2.
-  let battle = null;   // { spec, foes, picks:Set, st, over }
-  const battlers = () => state.pets.filter((p) => !p.ko && !away(p)).sort((x, y) => y.lv - x.lv);
-  const memberOf = (p) => ({ uid: p.uid, id: p.id, form: p.form, shiny: p.shiny, name: label(p), img: sprite(p.id, p.shiny, shownForm(p)), back: backSprite(p.id, p.shiny, shownForm(p)), key: entryKey(p.id, shownForm(p)), lv: p.lv, r: rarity(p.id), types: types(p.id) });
+  // ---------- Moves ----------
+  // Every Pokémon has up to 4 moves (p.moves, move ids from pokeemerald-expansion). Until chosen they are the last four
+  // it learns up to its level. On a level-up a newly learnable move takes a free slot; otherwise the Pokémon is flagged
+  // (p.newMove) and the player picks on the Moves page.
+  const moveName = (id) => (id === 0 ? t('bStruggle') : (((window.MOVENAMES || {})[lang] || (window.MOVENAMES || {}).en || {})[id] || '#' + id));
+  function movesOf(p) { if (!p.moves || !p.moves.length) p.moves = window.DeskDexBattle.defaultMoves(LEARN[p.id], p.lv); return p.moves; }
+  function learnOnLevel(p) {
+    const known = movesOf(p);
+    for (const [l, m] of LEARN[p.id] || []) {
+      if (l !== p.lv || known.includes(m) || !MV[m]) continue;
+      if (known.length < 4) known.push(m); else p.newMove = true;
+    }
+  }
+  let mvPet = null, mvSlot = null;
+  function openMoves(p) { mvPet = p; mvSlot = null; renderMoves(); $('#moves').classList.remove('hidden'); }
+  function moveInfo(id) {
+    const m = MV[id];
+    if (!m) return t('moveUnused');
+    return L().moveCat[m.c] + ' · ' + t('movePow') + ' ' + (m.p || '-') + ' · ' + t('moveAcc') + ' ' + (m.a || '-') + ' · ' + t('movePp') + ' ' + m.pp;
+  }
+  function moveCell(id, cls) {
+    const m = MV[id], c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'mvcell ' + (cls || '') + (id != null && !m ? ' off' : '');
+    c.innerHTML = (m ? '<img src="sprites/fx/type-' + m.t + '.png" alt="">' : '<span></span>') + '<b></b><small></small>';
+    c.querySelector('b').textContent = id == null ? t('slotEmpty') : moveName(id);
+    c.querySelector('small').textContent = id == null ? '' : moveInfo(id);
+    return c;
+  }
+  function renderMoves() {
+    const p = mvPet, cur = movesOf(p);
+    $('#moves-who').textContent = label(p) + ' Lv' + p.lv;
+    const slots = $('#moves-slots');
+    slots.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const c = moveCell(cur[i], 'slot' + (cur[i] == null ? ' empty' : '') + (mvSlot === i ? ' sel' : ''));
+      c.addEventListener('click', () => { mvSlot = mvSlot === i ? null : i; renderMoves(); });
+      slots.appendChild(c);
+    }
+    const list = $('#moves-list');
+    list.innerHTML = '';
+    const ids = window.DeskDexBattle.learnable(LEARN[p.id], p.lv).filter((id) => MV[id]);
+    if (!ids.length) list.innerHTML = '<p class="muted">' + t('movesNone') + '</p>';
+    for (const id of ids) {
+      const c = moveCell(id, cur.includes(id) ? 'sel' : '');
+      c.addEventListener('click', () => {
+        const at = cur.indexOf(id);
+        if (mvSlot == null) {
+          if (at >= 0 || cur.length >= 4) return;
+          cur.push(id);
+        } else if (at >= 0 && at !== mvSlot) {
+          if (mvSlot < cur.length) { const x = cur[mvSlot]; cur[mvSlot] = id; cur[at] = x; }
+        } else if (mvSlot >= cur.length) cur.push(id);
+        else cur[mvSlot] = id;
+        mvSlot = null;
+        p.newMove = false;
+        save(); renderMoves();
+      });
+      list.appendChild(c);
+    }
+  }
+  $('#moves-open').addEventListener('click', () => { const p = pet(); if (p) openMoves(p); });
+  $('#moves .close').addEventListener('click', () => { if (!$('#dex').classList.contains('hidden')) renderDex(); });
+
+  // ---------- Battles ----------
+  // One fight engine for training, gyms, the League, the rival and the legendary raid (see battle.js for the rules).
+  // A "spec" describes the fight: { title, cost, max, min, boss, smart, theme, foes: [{ cls, pic, team: [{ id, lv }] }],
+  // onStep(i), onEnd(win) } where foes is a chain of trainers fought one after the other without healing.
+  let battle = null;   // { spec, picks: Set, st, over, ci, you: [uid] }
+  const genOf = (id) => ((window.DEX || [])[id - 1] || {}).g || 1;
+  // Who can fight: with a gen only the Pokémon of that generation (the Journey is fought with the region's own Pokémon).
+  const battlers = (gen) => state.pets.filter((p) => !away(p) && (!gen || genOf(p.id) === gen)).sort((x, y) => y.lv - x.lv);
   const typeChips = (ids) => ids.map((ty) => '<img src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('');
   const backSprite = (id, shiny, form) => 'sprites/' + (shiny ? 'back-shiny' : 'back') + '/' + entryKey(id, form) + '.png';
   const multText = (m) => (m === 1 ? '' : m === 0 ? 'x0' : 'x' + m);
-  function openBattle() {
-    if (state.tokens < C.BATTLE_COST || !battlers().length) return;
-    const spec = K.makeTrainer(state.battle.rank);
-    const foes = spec.slots.map((sl) => {
-      const f = R.findEncounter({ type: sl.type, minRarity: sl.minRarity }, []) || R.findEncounter({ minRarity: 0 }, []);
-      return { id: f.id, form: f.form, shiny: false, name: name(f.id, f.form), img: sprite(f.id, false, normForm(f.id, f.form)), key: entryKey(f.id, normForm(f.id, f.form)), lv: sl.lv, r: rarity(f.id), types: types(f.id) };
-    });
-    battle = { spec, foes, picks: new Set(), st: null, over: false };
-    $('#trainer-name').textContent = t('trainerName', { cls: L().trainers[spec.theme - 1], lv: spec.slots[1].lv });
-    $('#trainer-team').innerHTML = foes.map((f) => '<div class="foe-slot"><img class="icon" src="' + monIcon(f.id, f.form) + '" alt=""><div class="tp">' + typeChips(f.types) + '</div></div>').join('');
-    $('#battle-rank').textContent = t('battleRank', { n: state.battle.rank, b: state.battle.best });
+  function mkMon(spec) {
+    const form = normForm(spec.id, spec.form);
+    const m = BT.makeMon({ id: spec.id, uid: spec.uid, lv: spec.lv, base: baseStats(spec.id), types: types(spec.id), moves: spec.moves });
+    return Object.assign(m, { name: (spec.shiny ? '★ ' : '') + name(spec.id, spec.form), img: sprite(spec.id, spec.shiny, form),
+      back: backSprite(spec.id, spec.shiny, form), key: entryKey(spec.id, form) });
+  }
+  const fighterOf = (p) => mkMon({ id: p.id, form: shownForm(p), shiny: p.shiny, lv: p.lv, uid: p.uid, moves: movesOf(p) });
+  const foeOf = (s) => mkMon({ id: s.id, form: s.form, lv: s.lv, moves: window.DeskDexBattle.defaultMoves(LEARN[s.id], s.lv) });
+
+  function showFoe(i) {
+    const f = battle.spec.foes[battle.ci = i];
+    $('#trainer-name').textContent = f.cls + ' · Lv. ' + Math.max.apply(null, f.team.map((x) => x.lv)) + (battle.spec.foes.length > 1 ? '  (' + (i + 1) + '/' + battle.spec.foes.length + ')' : '');
+    const pic = $('#trainer-pic');
+    pic.classList.add('hidden');
+    if (f.pic) { pic.onload = () => pic.classList.remove('hidden'); pic.onerror = () => pic.classList.add('hidden'); pic.src = 'sprites/trainers/' + f.pic + '.png'; }
+    $('#trainer-team').innerHTML = f.team.map((s) => '<div class="foe-slot"><img class="icon" src="' + monIcon(s.id, s.form) + '" alt=""><div class="tp">' + typeChips(types(s.id)) + '</div></div>').join('');
+  }
+  function openFight(spec) {
+    $('#battle-msg').style.display = '';
+    $('#battle-inter').classList.add('hidden');
+    if (battle) return false;
+    spec.min = spec.min || 1;
+    if (battlers(spec.gen).length < spec.min) { hint(spec.gen ? t('needRegionMons', { n: spec.min, r: regName(state.regions.current) }) : t('noTeam')); return false; }
+    battle = { spec, picks: new Set(), st: null, over: false, ci: 0, you: [], used: new Set(), reviving: false };
+    $('#battle-title').textContent = spec.title;
+    $('#pick-title').textContent = t('pickTeamN', { n: spec.max });
+    $('#battle-rank').textContent = spec.sub || '';
+    showFoe(0);
     const grid = $('#battle-pick');
     grid.innerHTML = '';
-    for (const p of battlers()) {
+    const go = $('#battle-go');
+    go.disabled = true;
+    for (const p of battlers(spec.gen)) {
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
       c.querySelector('div').textContent = label(p);
       c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span>');
       c.addEventListener('click', () => {
         if (battle.picks.has(p.uid)) battle.picks.delete(p.uid);
-        else if (battle.picks.size < C.BATTLE_TEAM) battle.picks.add(p.uid);
+        else if (battle.picks.size < spec.max) battle.picks.add(p.uid);
         c.classList.toggle('picked', battle.picks.has(p.uid));
-        $('#battle-go').disabled = !battle.picks.size;
+        go.disabled = battle.picks.size < spec.min;
       });
       grid.appendChild(c);
     }
-    $('#battle-go').disabled = true;
     $('#battle-prep').classList.remove('hidden');
     $('#battle-fight').classList.add('hidden');
     $('#games-page').classList.add('hidden');
+    $('#journey').classList.add('hidden');
     $('#battle').classList.remove('hidden');
+    return true;
   }
-  function startBattle() {
-    if (!battle || !battle.picks.size || state.tokens < C.BATTLE_COST) return;
-    state.tokens -= C.BATTLE_COST;
-    const you = [...battle.picks].map((uid) => memberOf(state.pets.find((p) => p.uid === uid)));
-    battle.st = K.battleStart(you, battle.foes);
+  function startFight() {
+    const sp = battle && battle.spec;
+    if (!sp || battle.picks.size < sp.min || state.tokens < (sp.cost || 0)) return;
+    state.tokens -= sp.cost || 0;
+    const you = [...battle.picks].map((uid) => fighterOf(state.pets.find((p) => p.uid === uid)));
     battle.you = you.map((m) => m.uid);
+    battle.used = new Set();
+    battle.st = BT.start(you, sp.foes[0].team.map(foeOf), { bossHp: sp.boss, smart: sp.smart });
     $('#battle-prep').classList.add('hidden');
     $('#battle-fight').classList.remove('hidden');
     $('#battle-done').classList.add('hidden');
     $('#battle-actions').classList.remove('hidden');
-    $('#arena').style.backgroundImage = 'url(sprites/bg/battle-' + (SCENES[battle.spec.theme] || 'building') + '.png)';
-    $('#battle-msg').textContent = t('bGo', { a: battle.st.you[0].name });
+    $('#arena').style.backgroundImage = 'url(sprites/bg/battle-' + (SCENES[sp.theme] || 'building') + '.png)';
+    $('#battle-msg').textContent = t('bSend', { who: battle.st.you[0].name });
     save(); renderTokens();
     renderFight();
   }
   const hpPct = (m) => (100 * m.hp / m.max);
+  // Items of the Journey fights (Hyper Potion, Ether, Revive): one of each kind per fight, and they take the turn.
+  const FIGHT_ITEMS = [['potion', 'potion'], ['elixir', 'elixir'], ['revive', 'medicine']];   // [action item, bag key]
+  function renderItems(s, y) {
+    const box = $('#b-items');
+    box.innerHTML = '';
+    box.classList.toggle('hidden', !battle.spec.items);
+    if (!battle.spec.items) return;
+    for (const [it, key] of FIGHT_ITEMS) {
+      const b = document.createElement('button');
+      b.className = 'btn ghost' + (it === 'revive' && battle.reviving ? ' on' : '');
+      b.innerHTML = '<img alt=""><span></span>';
+      b.querySelector('img').src = itemIcon(key);
+      b.querySelector('span').textContent = itemName(key) + ' ×' + state.bag[key];
+      let off = battle.over || state.bag[key] <= 0 || battle.used.has(it);
+      if (it === 'potion') off = off || s.must || (y.hp >= y.max && !y.status);
+      else if (it === 'elixir') off = off || s.must || y.moves.every((m) => m.pp >= ((MV[m.id] || { pp: 10 }).pp));
+      else off = off || !s.you.some((m) => m.hp <= 0);
+      b.disabled = off;
+      b.title = battle.used.has(it) ? t('bItemUsed') : itemDesc(key);
+      b.addEventListener('click', () => {
+        if (it === 'revive') { battle.reviving = !battle.reviving; if (battle.reviving) $('#battle-msg').textContent = t('bItemRevive'); renderFight(); }
+        else { battle.reviving = false; battleAct({ kind: 'item', item: it }); }
+      });
+      box.appendChild(b);
+    }
+  }
   function renderFight() {
     const s = battle.st, y = s.you[s.ya], f = s.foe[s.fa];
     // Like in Emerald: your Pokémon from behind on the near platform, the opponent's front view on the far one.
-    const yi = $('#you-img'), fi = $('#foe-img');
-    yi.onerror = () => { yi.onerror = null; yi.src = y.img; };
-    yi.src = y.back; fi.src = f.img;
-    yi.style.setProperty('--footp', (100 * ((window.FEETB || {})[y.key] || 0) / 64) + '%');
-    fi.style.setProperty('--footp', (100 * ((window.FEET || {})[f.key] || 0) / 64) + '%');
-    $('#you-name').textContent = y.name + ' Lv' + y.lv;
-    $('#foe-name').textContent = f.name + ' Lv' + f.lv;
-    $('#you-hp').style.width = hpPct(y) + '%';
-    $('#foe-hp').style.width = hpPct(f) + '%';
-    const mine = K.typeEff(y.types, f.types);
-    $('#b-attack').innerHTML = t('bAttack') + ' <span class="mult">' + multText(mine) + '</span>';
-    $('#b-attack').disabled = battle.over || s.must;
-    $('#b-team').innerHTML = s.you.map((m, i) => '<button class="btn ghost" data-i="' + i + '"' + (battle.over || m.hp <= 0 || (i === s.ya && !s.must) ? ' disabled' : '') + '>' +
-      '<img src="' + m.img + '" alt=""><span>' + Math.round(hpPct(m)) + '%</span><span class="mult">' + multText(K.typeEff(m.types, f.types)) + '</span></button>').join('');
+    paintMon('you', y);
+    paintMon('foe', f);
+    const box = $('#b-moves');
+    box.innerHTML = '';
+    const mk = (slot, id, ppTxt, off) => {
+      const mo = MV[id], b = document.createElement('button');
+      b.className = 'btn mvbtn';
+      b.dataset.s = slot;
+      b.innerHTML = '<span class="n"></span><span class="row2">' + (mo ? '<img src="sprites/fx/type-' + mo.t + '.png" alt="">' : '') + '<span></span><span class="mult"></span></span>';
+      b.querySelector('.n').textContent = moveName(id);
+      b.querySelector('.row2 span').textContent = ppTxt;
+      b.querySelector('.mult').textContent = multText(mo && mo.p ? K.typeEff([mo.t], f.types) : 1);
+      b.disabled = battle.over || s.must || off;
+      box.appendChild(b);
+    };
+    if (!BT.usable(y).length) mk(-1, 0, '', false);
+    else y.moves.forEach((m, i) => mk(i, m.id, m.pp + '/' + (MV[m.id] || { pp: '' }).pp, m.pp <= 0));
+    renderItems(s, y);
+    $('#b-team').innerHTML = s.you.map((m, i) => '<button class="btn ghost" data-i="' + i + '"' + (battle.over || (battle.reviving ? m.hp > 0 : (m.hp <= 0 || (i === s.ya && !s.must))) ? ' disabled' : '') + '>' +
+      '<img src="' + m.img + '" alt=""><span>' + Math.round(hpPct(m)) + '%</span></button>').join('');
   }
-  function describe(events, st) {
-    const lines = [];
-    const cls = L().trainers[battle.spec.theme - 1];
+  // Event list of one turn to lines of text. Names are tracked because a Pokémon can faint and be replaced mid-turn.
+  function describe(events, before, after, cls, curIn) {
+    const cur = curIn || { you: before.you[before.ya].name, foe: before.foe[before.fa].name };
+    const L2 = L(), out = [];
+    const nameAt = (side, a) => (side === 'you' ? after.you : after.foe)[a].name;
     for (const e of events) {
-      if (e.switchTo != null) {
-        lines.push(e.side === 'you' ? t('bGo', { a: st.you[e.switchTo].name }) : t('bFoeNext', { cls, d: st.foe[e.switchTo].name }));
-        continue;
+      const who = e.side ? cur[e.side] : '';
+      switch (e.e) {
+        case 'move': out.push(t('bUse', { who, move: moveName(e.move) })); break;
+        case 'miss': out.push(t('bMiss', { who })); break;
+        case 'immune': out.push(t('bImmune', { who })); break;
+        case 'hit':
+          if (e.crit) out.push(t('bCrit'));
+          if (e.n <= 1) { if (e.eff > 1) out.push(t('bSuper')); else if (e.eff < 1) out.push(t('bWeak')); }
+          break;
+        case 'hits': out.push(t('bHits', { n: e.n })); break;
+        case 'recoil': out.push(t('bRecoil', { who })); break;
+        case 'drain': out.push(t('bDrain', { who })); break;
+        case 'heal': out.push(t('bHeal', { who })); break;
+        case 'item': out.push(t(e.item === 'potion' ? 'bItemPotion' : e.item === 'elixir' ? 'bItemElixir' : 'bItemRevived', { who: (e.side === 'you' ? after.you : after.foe)[e.a].name })); break;
+        case 'fail': out.push(t('bFail')); break;
+        case 'status': out.push(tf(L2.bStatus[e.s], { who })); break;
+        case 'stage': out.push(L2.bStage(who, L2.bStat[e.stat], e.d, e.wanted)); break;
+        case 'confuse': out.push(t('bConfuse', { who })); break;
+        case 'confused': out.push(t('bConfused', { who })); break;
+        case 'hitself': out.push(t('bHitSelf', { who })); break;
+        case 'unconfused': out.push(t('bUnconfused', { who })); break;
+        case 'skip': out.push(tf(L2.bSkip[e.why], { who })); break;
+        case 'wake': out.push(t('bWake', { who })); break;
+        case 'thaw': out.push(t('bThaw', { who })); break;
+        case 'residual': out.push(tf(L2.bResidual[e.s], { who })); break;
+        case 'faint': out.push(t('bFaint', { d: nameAt(e.side, e.a) })); break;
+        case 'send':
+          cur[e.side] = nameAt(e.side, e.a);
+          out.push(e.side === 'you' ? t('bSend', { who: cur.you }) : t('bFoeSend', { cls, who: cur.foe }));
+          break;
+        default: break;
       }
-      const A = (e.side === 'you' ? st.you : st.foe)[e.a], D = (e.side === 'you' ? st.foe : st.you)[e.d];
-      if (e.mult === 0) lines.push(t('bNone'));
-      else {
-        lines.push(t('bAtk', { a: A.name, d: D.name, dmg: e.dmg }) + (e.mult > 1 ? ' ' + t('bSuper') : e.mult < 1 ? ' ' + t('bWeak') : ''));
-      }
-      if (e.faint) lines.push(t('bFaint', { d: D.name }));
     }
-    return lines.join('\n');
+    return out.join('\n');
   }
-  function battleAct(action, idx) {
-    if (!battle || battle.over) return;
-    const r = K.battleAct(battle.st, action, idx);
-    if (r.st === battle.st) return;
+  // ---------- Move animations ----------
+  // Particles are the Emerald battle sprites (sprites/fx/anim, window.FXSHEETS says how many frames each has).
+  // A move is split in a "go" part (lunge, projectiles) and a "hit" part (burst on the target) played at its hit event.
+  const FX_POS = { you: [27, 72], foe: [73, 22] };   // centres of the two Pokémon, in % of the arena
+  const FX_TYPE = { 1: 'hit', 2: 'fists', 3: 'gust', 4: 'poison', 5: 'sand', 6: 'rocks', 7: 'needle', 8: 'spirit', 9: 'metal', 10: 'fire',
+    11: 'water', 12: 'leaf', 13: 'bolt', 14: 'psy', 15: 'ice', 16: 'dragon', 17: 'dark', 18: 'heart' };
+  const FX_STATUS = { slp: 'zzz', psn: 'poison', tox: 'poison', brn: 'ember', par: 'spark', frz: 'ice' };
+  // Moves with their own animation: id -> [recipe, particle]. Recipes: strike, shot, beam, rain, wave, quake, self.
+  const MOVE_FX = {
+    1: ['strike', 'punch'], 2: ['strike', 'fists'], 3: ['strike', 'punch'], 4: ['strike', 'fists'], 5: ['strike', 'fists'],
+    7: ['strike', 'fists'], 8: ['strike', 'fists'], 9: ['strike', 'fists'], 10: ['strike', 'scratch'], 15: ['strike', 'slash'],
+    16: ['shot', 'gust'], 17: ['strike', 'feather'], 22: ['strike', 'razor'], 33: ['strike', 'impact'], 40: ['shot', 'needle'],
+    42: ['shot', 'needle'], 44: ['strike', 'teeth'], 52: ['shot', 'ember'], 53: ['beam', 'fire'], 55: ['beam', 'jet'],
+    56: ['beam', 'jet'], 57: ['wave', 'water'], 58: ['beam', 'ice'], 59: ['wave', 'ice'], 61: ['beam', 'bubble'],
+    63: ['beam', 'beam'], 75: ['shot', 'razor'], 76: ['beam', 'beam'], 84: ['shot', 'spark'], 85: ['rain', 'bolt'],
+    87: ['rain', 'bolt'], 88: ['shot', 'rocks'], 89: ['quake', 'sand'], 93: ['shot', 'psy'], 94: ['shot', 'spiral'],
+    126: ['shot', 'fire'], 127: ['rain', 'water'], 145: ['shot', 'bubble'], 146: ['strike', 'fists'], 154: ['strike', 'scratch'],
+    157: ['rain', 'rocks'], 158: ['strike', 'teeth'], 162: ['strike', 'teeth'], 163: ['strike', 'slash'], 188: ['shot', 'poison'],
+    242: ['strike', 'teeth'], 247: ['shot', 'shadow'], 337: ['strike', 'claws'], 406: ['shot', 'dragon'], 421: ['strike', 'claws'],
+    422: ['strike', 'fang'], 423: ['strike', 'fang'], 424: ['strike', 'fang'], 427: ['strike', 'slash'],
+  };
+  let fxSpeed = 1;
+  const fxSleep = (ms) => new Promise((r) => setTimeout(r, ms / fxSpeed));
+  // One particle at (x, y) in % of the arena; null when the sheet is not there.
+  function fxSpawn(name, x, y, k) {
+    const sh = window.FXSHEETS && window.FXSHEETS[name];
+    if (!sh) return null;
+    const arena = $('#arena'), z = arena.offsetWidth / 240 * (k || 1);
+    const el = document.createElement('div');
+    el.className = 'fx';
+    el.style.cssText = 'width:' + sh.w * z + 'px;height:' + sh.h * z + 'px;background-image:url(sprites/fx/anim/' + name + '.png);' +
+      'background-size:' + sh.w * z + 'px ' + sh.n * sh.h * z + 'px;left:' + x + '%;top:' + y + '%';
+    arena.appendChild(el);
+    return { el, sh, z, x, y };
+  }
+  // Moves a particle to `to` (in %), stepping through its frames `loops` times; resolves when it is done and gone.
+  function fxPlay(p, o) {
+    if (!p) return Promise.resolve();
+    o = o || {};
+    const arena = $('#arena'), W = arena.offsetWidth, H = arena.offsetHeight;
+    const dur = (o.dur || 400) / fxSpeed, delay = (o.delay || 0) / fxSpeed;
+    const dx = o.to ? (o.to[0] - p.x) * W / 100 : 0, dy = o.to ? (o.to[1] - p.y) * H / 100 : 0;
+    const base = 'translate(-50%,-50%)' + (o.flip ? ' scaleY(-1)' : '') + (o.mirror ? ' scaleX(-1)' : '');
+    const mv = p.el.animate([{ transform: base, opacity: 1 }, { transform: base + ' translate(' + dx + 'px,' + dy + 'px)', opacity: o.fade ? 0 : 1 }],
+      { duration: dur, delay, fill: 'forwards', easing: o.ease || 'linear' });
+    if (p.sh.n > 1) {
+      p.el.animate([{ backgroundPosition: '0 0' }, { backgroundPosition: '0 ' + (-p.sh.n * p.sh.h * p.z) + 'px' }],
+        { duration: dur / (o.loops || 1), delay, iterations: o.loops || 1, easing: 'steps(' + p.sh.n + ')', fill: 'forwards' });
+    }
+    return mv.finished.then(() => p.el.remove(), () => p.el.remove());
+  }
+  const fxBurst = (name, pos, k, ms) => fxPlay(fxSpawn(name, pos[0], pos[1], k || 1.4), { dur: ms || 380, ease: 'steps(1, end)' });
+  // Shifts a Pokémon sprite (margins, so its own transform stays as it is).
+  function fxMove(side, dx, dy, ms, o) {
+    const img = $('#' + side + '-img'), W = $('#arena').offsetWidth;
+    o = o || {};
+    return img.animate([{ marginLeft: '0px', marginTop: '0px', opacity: 1 }, { marginLeft: dx * W / 100 + 'px', marginTop: dy * W / 100 + 'px', opacity: o.fade ? 0 : 1 }],
+      { duration: ms / fxSpeed, fill: o.keep ? 'forwards' : 'none', direction: o.back ? 'alternate' : 'normal', iterations: o.back ? 2 : 1, easing: 'ease-out' }).finished.catch(() => {});
+  }
+  const fxFlash = (side, times) => $('#' + side + '-img').animate(
+    Array.from({ length: (times || 3) * 2 + 1 }, (_, i) => ({ opacity: i % 2 ? 0.15 : 1 })), { duration: 380 * (times || 3) / 3 / fxSpeed }).finished.catch(() => {});
+  function fxShake(el, px, ms) {
+    return el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + px + 'px)' }, { transform: 'translateX(-' + px + 'px)' },
+      { transform: 'translateX(' + px / 2 + 'px)' }, { transform: 'translateX(0)' }], { duration: ms / fxSpeed }).finished.catch(() => {});
+  }
+  // The animation plan of one move: go() is the approach, hit() the burst on the target.
+  function fxPlan(side, id) {
+    const mo = MV[id] || {}, other = side === 'you' ? 'foe' : 'you', A = FX_POS[side], T = FX_POS[other];
+    const ov = MOVE_FX[id], cat = mo.c, ty = mo.t || 1;
+    const rec = ov ? ov[0] : cat === 0 ? 'strike' : cat === 1 ? 'shot' : 'self';
+    const sheet = ov ? ov[1] : FX_TYPE[ty];
+    const dir = side === 'you' ? 1 : -1;
+    const stream = (n, gap, ms, loops) => Promise.all(Array.from({ length: n }, (_, i) =>
+      fxPlay(fxSpawn(sheet, A[0], A[1] - 4, 1.2), { to: [T[0], T[1]], dur: ms, delay: i * gap, loops: loops || 2 })));
+    if (rec === 'strike') {
+      return {
+        go: () => fxMove(side, dir * 22, -dir * 12, 160, { back: true }),
+        hit: () => Promise.all([fxBurst(ov ? sheet : 'hit', T, 1.3), !ov && ty !== 1 ? fxBurst(FX_TYPE[ty], [T[0] + 6, T[1] - 6], 1) : null]),
+      };
+    }
+    if (rec === 'beam') return { go: () => stream(8, 45, 240, 2), hit: () => fxBurst(sheet, T, 1.4, 420) };
+    if (rec === 'shot') return { go: () => stream(3, 110, 360, 2), hit: () => fxBurst(sheet, T, 1.6, 420) };
+    if (rec === 'rain') {
+      return { go: () => fxSleep(120), hit: () => Promise.all(Array.from({ length: 5 }, (_, i) =>
+        fxPlay(fxSpawn(sheet, T[0] - 12 + i * 6, T[1] - 40, 1.3), { to: [T[0] - 12 + i * 6, T[1] + 2], dur: 260, delay: i * 70, loops: 2 }))) };
+    }
+    if (rec === 'wave') {
+      return { go: () => Promise.all(Array.from({ length: 6 }, (_, i) =>
+        fxPlay(fxSpawn(sheet, A[0], 30 + i * 9, 1.3), { to: [T[0] + 12, 30 + i * 9], dur: 520, delay: i * 40, loops: 3 }))), hit: () => fxSleep(60) };
+    }
+    if (rec === 'quake') {
+      return { go: () => fxShake($('#arena'), 4, 700), hit: () => Promise.all(Array.from({ length: 4 }, (_, i) =>
+        fxPlay(fxSpawn(sheet, T[0] - 9 + i * 6, T[1] + 8, 1.6), { to: [T[0] - 9 + i * 6, T[1] - 4], dur: 320, fade: true }))) };
+    }
+    // A status move: the user glows; what it does shows through the status, stage and heal events that follow.
+    return { go: () => $('#' + side + '-img').animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.9)' }, { filter: 'brightness(1)' }],
+      { duration: 420 / fxSpeed }).finished.catch(() => {}), hit: () => Promise.resolve() };
+  }
+  // Sets one side of the arena from a battler: picture, name, bar, status. Also used to show a Pokémon being sent in.
+  function paintMon(side, m) {
+    const img = $('#' + side + '-img');
+    img.getAnimations().forEach((a) => a.cancel());
+    if (side === 'you') { img.onerror = () => { img.onerror = null; img.src = m.img; }; img.src = m.back; } else img.src = m.img;
+    img.style.setProperty('--footp', (100 * ((window[side === 'you' ? 'FEETB' : 'FEET'] || {})[m.key] || 0) / 64) + '%');
+    img.style.opacity = m.hp > 0 ? '' : '0';
+    $('#' + side + '-name').textContent = m.name + ' Lv' + m.lv;
+    $('#' + side + '-hp').style.width = hpPct(m) + '%';
+    const el = $('#' + side + '-st');
+    el.textContent = m.status ? m.status.toUpperCase() : '';
+    el.className = 'st ' + (m.status || '');
+  }
+  // Plays the events of one turn one after the other, with their lines of text.
+  async function playTurn(events, before, after, cls) {
+    const shown = { you: before.you[before.ya], foe: before.foe[before.fa] };
+    const hp = { you: shown.you.hp, foe: shown.foe.hp };
+    const cur = { you: shown.you.name, foe: shown.foe.name };
+    const lines = [];
+    const bar = (side) => { $('#' + side + '-hp').style.width = Math.max(0, 100 * hp[side] / shown[side].max) + '%'; };
+    const say = (e) => {
+      const txt = describe([e], before, after, cls, cur);
+      if (txt) { lines.push(txt); $('#battle-msg').textContent = lines.join('\n'); }
+    };
+    const damage = async (side, n, times) => { hp[side] = Math.max(0, hp[side] - n); bar(side); await Promise.all([fxFlash(side, times || 2), fxShake($('#' + side + '-img'), 3, 260)]); };
+    let plan = null;
+    for (const e of events) {
+      if (!battle || battle.st !== after) return;
+      const side = e.side;
+      switch (e.e) {
+        case 'move':
+          say(e);
+          plan = fxPlan(side, e.move);
+          await plan.go();
+          break;
+        case 'miss':
+        case 'immune':
+          plan = null;
+          say(e);
+          await fxSleep(350);
+          break;
+        case 'hit':
+          if (plan) { const p = plan; plan = null; await p.hit(); }
+          say(e);
+          await damage(side, e.dmg, e.crit ? 3 : 2);
+          await fxSleep(e.n > 1 ? 120 : 300);
+          break;
+        case 'recoil': case 'residual': case 'hitself':
+          say(e);
+          if (e.e === 'residual' && FX_STATUS[e.s]) fxBurst(FX_STATUS[e.s], FX_POS[side], 1.2, 420);
+          await damage(side, e.dmg, 1);
+          await fxSleep(250);
+          break;
+        case 'drain': case 'heal':
+          say(e);
+          fxBurst('heal', FX_POS[side], 1.4, 480);
+          hp[side] = Math.min(shown[side].max, hp[side] + e.n); bar(side);
+          await fxSleep(500);
+          break;
+        case 'item':
+          say(e);
+          fxBurst('heal', FX_POS[side], 1.4, 480);
+          if (e.item === 'potion') { hp[side] = shown[side].max; bar(side); $('#' + side + '-st').textContent = ''; $('#' + side + '-st').className = 'st'; }
+          await fxSleep(520);
+          break;
+        case 'status':
+          say(e);
+          if (FX_STATUS[e.s]) fxBurst(FX_STATUS[e.s], FX_POS[side], 1.4, 480);
+          $('#' + side + '-st').textContent = e.s.toUpperCase();
+          $('#' + side + '-st').className = 'st ' + e.s;
+          await fxSleep(520);
+          break;
+        case 'stage':
+          say(e);
+          fxPlay(fxSpawn('arrows', FX_POS[side][0], FX_POS[side][1] + (e.d < 0 ? -8 : 8), 1.4), { to: [FX_POS[side][0], FX_POS[side][1] + (e.d < 0 ? 8 : -8)], dur: 520, flip: e.d < 0, loops: 2, fade: true });
+          await fxSleep(560);
+          break;
+        case 'faint':
+          say(e);
+          await fxMove(side, 0, 12, 480, { fade: true, keep: true });
+          await fxSleep(150);
+          break;
+        case 'send': {
+          say(e);
+          const m = before[side][e.a];
+          shown[side] = m; hp[side] = m.hp; cur[side] = m.name;
+          paintMon(side, m);
+          $('#' + side + '-img').animate([{ opacity: 0, marginTop: '-10px' }, { opacity: 1, marginTop: '0px' }], { duration: 350 / fxSpeed });
+          await fxSleep(450);
+          break;
+        }
+        default:
+          say(e);
+          await fxSleep(250);
+      }
+    }
+    $('#arena').querySelectorAll('.fx').forEach((n) => n.remove());
+  }
+  async function battleAct(action) {
+    if (!battle || battle.over || battle.playing) return;
+    const before = battle.st;
+    const r = BT.act(before, action, Math.random);
+    if (r.st === before) return;
+    const mine = battle;
     battle.st = r.st;
-    let msg = describe(r.events, r.st);
-    if (r.st.must) msg += '\n' + t('bForce');
-    if (r.outcome) msg += '\n' + finishBattle(r.outcome === 'win');
+    battle.reviving = false;
+    if (action.kind === 'item') { state.bag[action.item === 'revive' ? 'medicine' : action.item] -= 1; battle.used.add(action.item); save(); }
+    const cls = battle.spec.foes[battle.ci].cls;
+    let msg = describe(r.events, before, r.st, cls);
+    // The turn is played event by event (a tap on the arena speeds it up); buttons are off meanwhile.
+    battle.playing = true;
+    fxSpeed = 1;
+    $('#battle-actions').classList.add('playing');
+    try { await playTurn(r.events, before, r.st, cls); } catch (e) { console.warn('battle animation: ' + e); }
+    if (battle !== mine) return;
+    battle.playing = false;
+    $('#battle-actions').classList.remove('playing');
+    if (r.outcome === 'win') msg += '\n' + stepWin();
+    else if (r.outcome === 'lose') msg += '\n' + endFight(false);
+    else if (r.st.must) msg += '\n' + t('bForce');
     $('#battle-msg').textContent = msg;
     renderFight();
   }
-  function finishBattle(win) {
-    battle.over = true;
-    const b = state.battle;
-    b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
-    b.best = Math.max(b.best, b.rank);
-    const r = K.battleReward(win, win ? b.rank : 0);
+  $('#arena').addEventListener('click', () => { if (battle && battle.playing) fxSpeed = 3; });
+  // Experience for the Pokémon that fought: more against stronger trainers.
+  function fightXp(team) {
+    const avg = team.reduce((a, x) => a + x.lv, 0) / team.length;
     const takers = battle.you.map((uid) => state.pets.find((p) => p.uid === uid)).filter(Boolean);
-    for (const p of takers) gainXpFor(p, r.xp);
-    if (r.item) giveItem(pickItem(), t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
-    if (r.typeItem) giveTypeItem(battle.spec.theme, t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
-    $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
+    for (const p of takers) gainXpFor(p, Math.max(0.05, Math.min(0.6, 0.08 + 0.12 * avg / p.lv)));
+  }
+  function stepWin() {
+    const sp = battle.spec;
+    fightXp(sp.foes[battle.ci].team);
+    if (battle.ci + 1 >= sp.foes.length) return endFight(true);
+    // Next trainer of the chain: an interlude (picture, team, button), then the new opponent walks in.
+    // HP, PP and status carry over.
+    const i = battle.ci + 1, nf = sp.foes[i];
+    battle.pending = i;
+    $('#foe-img').classList.add('fall');
+    $('#battle-actions').classList.add('hidden');
+    $('#inter-name').textContent = nf.cls + ' · Lv. ' + Math.max.apply(null, nf.team.map((x) => x.lv)) + '  (' + (i + 1) + '/' + sp.foes.length + ')';
+    const pic = $('#inter-pic');
+    pic.classList.add('hidden');
+    if (nf.pic) { pic.onload = () => pic.classList.remove('hidden'); pic.onerror = () => pic.classList.add('hidden'); pic.src = 'sprites/trainers/' + nf.pic + '.png'; }
+    $('#inter-team').innerHTML = nf.team.map((s) => '<div class="foe-slot"><img class="icon" src="' + monIcon(s.id, s.form) + '" alt=""><div class="tp">' + typeChips(types(s.id)) + '</div></div>').join('');
+    $('#battle-inter').classList.remove('hidden');
+    $('#battle-msg').style.display = 'none';
+    return t('bNextFoe', { cls: nf.cls });
+  }
+  function nextTrainer() {
+    if (!battle || battle.pending == null) return;
+    const sp = battle.spec, i = battle.pending, s = battle.st;
+    battle.pending = null;
+    showFoe(i);
+    s.foe = sp.foes[i].team.map(foeOf);
+    s.fa = 0;
+    battle.used = new Set();
+    if (sp.healBetween) { BT.healAll(s.you); s.must = false; }
+    if (sp.onStep) sp.onStep(i);
+    if (s.you[s.ya].hp <= 0) s.must = true;
+    $('#battle-inter').classList.add('hidden');
+    $('#battle-msg').style.display = '';
+    $('#battle-actions').classList.remove('hidden');
+    const fi = $('#foe-img');
+    fi.classList.remove('fall');
+    fi.classList.remove('enter'); void fi.offsetWidth; fi.classList.add('enter');
+    $('#battle-msg').textContent = t('bFoeSend', { cls: sp.foes[i].cls, who: s.foe[0].name }) + (s.must ? '\n' + t('bForce') : '');
+    renderFight();
+  }
+  $('#inter-go').addEventListener('click', nextTrainer);
+  function endFight(win) {
+    battle.over = true;
+    const sp = battle.spec;
     $('#battle-actions').classList.add('hidden');
     $('#battle-done').classList.remove('hidden');
-    save(); renderPet();
-    return (win ? t('bWin', { n: b.rank }) : t('bLose', { n: b.rank })) + ' ' + t('battleXpNote', { n: takers.length });
+    const extra = sp.onEnd ? sp.onEnd(win) : '';
+    save(); renderPet(); renderSide();
+    return (win ? t('bWinTrain') : t('bLoseTrain')) + (extra ? ' ' + extra : '') + (win ? ' ' + t('bXp') : '');
   }
   function closeBattle() {
     $('#battle').classList.add('hidden');
+    const back = battle && battle.spec.back;
     battle = null;
     renderTokens();
+    if (back) back();
   }
-  $('#play-battle').addEventListener('click', openBattle);
-  $('#battle-go').addEventListener('click', startBattle);
+
+  // Training: the old type battle, now with moves. A team of up to 3 against a trainer with 3 Pokémon of a theme type.
+  function openTraining() {
+    if (state.tokens < C.BATTLE_COST || !battlers().length) return;
+    const tr = K.makeTrainer(state.battle.rank);
+    const regOpt = K.regionOpt(state.regions);
+    const team = tr.slots.map((sl) => {
+      const f = R.findEncounter({ type: sl.type, minRarity: sl.minRarity, region: regOpt }, []) || R.findEncounter({ type: sl.type, minRarity: 0 }, []) || R.findEncounter({ minRarity: 0 }, []);
+      return { id: f.id, form: f.form, lv: sl.lv };
+    });
+    const b = state.battle;
+    openFight({
+      title: t('trainTitle'), sub: t('battleRank', { n: b.rank, b: b.best }), cost: C.BATTLE_COST, max: C.BATTLE_TEAM, theme: tr.theme,
+      foes: [{ cls: L().trainers[tr.theme - 1], team }],
+      onEnd: (win) => {
+        b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
+        b.best = Math.max(b.best, b.rank);
+        const r = K.battleReward(win, win ? b.rank : 0);
+        if (r.item) giveItem(pickItem(), t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
+        if (r.typeItem) giveTypeItem(tr.theme, t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
+        $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
+        return '';
+      },
+    });
+  }
+  $('#play-battle').addEventListener('click', openTraining);
+  $('#battle-go').addEventListener('click', startFight);
   $('#battle-close').addEventListener('click', closeBattle);
   $('#battle-done').addEventListener('click', closeBattle);
-  $('#b-attack').addEventListener('click', () => battleAct('attack'));
-  $('#b-team').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct('switch', parseInt(b.dataset.i, 10)); });
+  $('#b-moves').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct({ kind: 'move', slot: parseInt(b.dataset.s, 10) }); });
+  $('#b-team').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct(battle && battle.reviving ? { kind: 'item', item: 'revive', to: parseInt(b.dataset.i, 10) } : { kind: 'switch', to: parseInt(b.dataset.i, 10) }); });
+
+  // ---------- Trainer profile ----------
+  const AVATARS = ['brendan', 'may', 'red', 'leaf'];
+  const avatarSrc = (a) => 'sprites/trainers/' + a + '.png';
+  const trainerName = () => state.profile.name || t('trainerDefault');
+  function renderProfile() {
+    for (const id of ['profile', 'games-profile']) {
+      $('#' + id + '-img').src = avatarSrc(state.profile.avatar);
+      $('#' + id + '-name').textContent = trainerName();
+    }
+    // Close-up of the avatar's face for the home screen: the head sits near the top of the 64x64 picture.
+    const HEAD = { brendan: [29, 17], may: [27, 17], red: [30, 17], leaf: [31, 18] }[state.profile.avatar] || [30, 17];
+    const box = $('#home-profile-btn');
+    box.style.backgroundImage = 'url(' + avatarSrc(state.profile.avatar) + ')';
+    box.dataset.head = HEAD.join(',');
+    box.title = trainerName();
+    paintFace();
+  }
+  // Frames the head in the box (its size follows the weather card): the picture is scaled from the box size.
+  function paintFace() {
+    const box = $('#home-profile-btn'), w = box.offsetWidth, h = box.offsetHeight;
+    if (!w || !h || !box.dataset.head) return;
+    const [cx, cy] = box.dataset.head.split(',').map(Number), z = Math.min(w, h) * 3.2 / 64;
+    box.style.backgroundSize = (64 * z) + 'px';
+    box.style.backgroundPosition = (w / 2 - cx * z) + 'px ' + (h / 2 - cy * z) + 'px';
+  }
+  function markAvatar() { document.querySelectorAll('#avatar-grid button').forEach((b, i) => b.classList.toggle('on', AVATARS[i] === state.profile.avatar)); }
+  // The player page: name and avatar, the location (drives the encounters) and the gym badges of every region.
+  // One gym badge: the artwork when it exists, a plain dot otherwise.
+  function badgeEl(i, g, on) {
+    const ty = ((REG()[i] || {}).gyms || [])[g];
+    const el = document.createElement('span');
+    el.className = 'gb' + (on ? ' on' : '');
+    el.dataset.tip = t('badgeTip', { n: g + 1, type: ty ? TYPES(ty[0]) : '' });
+    el.innerHTML = '<img alt="" src="sprites/badges/' + C.REGIONS[i] + '-' + (g + 1) + '.png">';
+    el.querySelector('img').addEventListener('error', (ev) => { ev.target.remove(); el.classList.add('plain'); });
+    return el;
+  }
+  function renderPlayer() {
+    renderProfile();
+    $('#player-img').src = avatarSrc(state.profile.avatar);
+    $('#player-name').textContent = trainerName();
+    const r = state.regions, chips = $('#loc-chips');
+    chips.innerHTML = '';
+    const chip = (label, value, open) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small ghost' + (r.location === value ? ' on' : '') + (open ? '' : ' lock');
+      b.textContent = label;
+      b.disabled = !open;
+      b.addEventListener('click', () => { r.location = value; save(); renderPet(); renderPlayer(); });
+      chips.appendChild(b);
+    };
+    chip(t('locationNone'), null, true);
+    for (let i = 0; i < C.REGION_COUNT; i++) chip(regName(i), i, r.unlocked.includes(i));
+    $('#loc-note').textContent = r.location == null ? t('locationNoneNote') : t('locationNote', { r: regName(r.location) });
+    const list = $('#badge-list');
+    list.innerHTML = '';
+    for (let i = 0; i < C.REGION_COUNT; i++) {
+      const open = r.unlocked.includes(i), n = K.progOf(r, i).badges;
+      const row = document.createElement('div');
+      row.className = 'brow' + (open ? '' : ' locked');
+      row.innerHTML = '<div class="bhead"><b class="pixel"></b><em></em></div><div class="bgrid"></div>';
+      row.querySelector('b').textContent = regName(i);
+      row.querySelector('em').textContent = open ? n + '/' + C.GYMS : t('regionLocked');
+      const grid = row.querySelector('.bgrid');
+      for (let g = 0; g < C.GYMS; g++) {
+        grid.appendChild(badgeEl(i, g, open && g < n));
+      }
+      list.appendChild(row);
+    }
+  }
+  function openProfile() {
+    $('#profile-input').value = state.profile.name || '';
+    const grid = $('#avatar-grid');
+    grid.innerHTML = '';
+    for (const a of AVATARS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<img alt="">';
+      b.querySelector('img').src = avatarSrc(a);
+      b.addEventListener('click', () => { state.profile.avatar = a; save(); markAvatar(); renderPlayer(); });
+      grid.appendChild(b);
+    }
+    markAvatar();
+    $('#profile-form').classList.toggle('hidden', !!state.profile.set);   // first start: ask for the name straight away
+    renderPlayer();
+    $('#profile').classList.remove('hidden');
+  }
+  $('#profile-btn').addEventListener('click', openProfile);
+  $('#games-profile-btn').addEventListener('click', openProfile);
+  $('#home-profile-btn').addEventListener('click', openProfile);
+  $('#player-edit').addEventListener('click', () => $('#profile-form').classList.toggle('hidden'));
+  $('#profile-form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    state.profile.name = $('#profile-input').value.trim().slice(0, 14);
+    state.profile.set = true;
+    save(); renderPlayer();
+    $('#profile-form').classList.add('hidden');
+  });
+
+  // ---------- Journey: regions, gyms, League, rival, legendary ----------
+  const REG = () => window.REGIONS || [];
+  const regName = (i) => L().regionNames[i];
+  const prog = () => { const r = state.regions; if (!r.prog[r.current]) r.prog[r.current] = K.newProg(); return r.prog[r.current]; };
+  const trainerCls = (who, ty) => t('trainerLabel', { who, type: TYPES(ty) });
+  // Trainers without a picture of their own get a generic class picture of their type (names from pokeemerald-expansion).
+  const GENERIC_PIC = ['gentleman', 'black_belt', 'bird_keeper', 'scientist_frlg', 'hiker', 'hiker', 'bug_catcher', 'hex_maniac', 'expert_m', 'kindler', 'swimmer_m', 'aroma_lady', 'engineer_frlg', 'psychic_m', 'expert_f', 'dragon_tamer', 'burglar_frlg', 'lass'];
+  const picOf = (tr) => tr[1] || GENERIC_PIC[tr[0] - 1];
+  // A trainer's team at the level of your best six Pokémon (see core.js scaleTeam); "size" fills it up with the type.
+  const regGen = () => REG()[state.regions.current].gen;
+  // The Journey's opponents match your best six of the region's generation.
+  const regLevel = () => R.bestLevel(state.pets.filter((p) => genOf(p.id) === regGen()));
+  const toTeam = (tr, o) => R.scaleTeam(tr[2], Object.assign({ level: regLevel(), type: tr[0], gen: regGen(), seed: state.regions.current * 100 + 1 }, o));
+  const GYM_SIZE = [3, 3, 4, 4, 5, 5, 6, 6];
+  let jView = null;   // a locked region being looked at
+
+  function renderJourney() {
+    renderProfile();
+    $('#journey-tokens').textContent = state.tokens + '/' + C.TOKEN_MAX;
+    const r = state.regions;
+    const tabs = $('#region-tabs');
+    tabs.innerHTML = '';
+    for (let i = 0; i < C.REGION_COUNT; i++) {
+      const open = r.unlocked.includes(i);
+      const b = document.createElement('button');
+      b.className = 'btn small' + (i === r.current && jView == null ? ' on' : '') + (open ? '' : ' lock ghost');
+      b.textContent = regName(i);
+      b.addEventListener('click', () => {
+        if (open) { r.current = i; jView = null; save(); renderPet(); renderSide(); } else jView = i;
+        renderJourney();
+      });
+      tabs.appendChild(b);
+    }
+    const body = $('#region-body');
+    body.innerHTML = '';
+    const row = (img, title, sub, btn, cls) => {
+      const el = document.createElement('div');
+      el.className = 'jrow ' + (cls || '');
+      el.innerHTML = '<span class="ic"></span><span><b></b><span class="sub"></span></span><span class="act"></span>';
+      el.querySelector('.ic').innerHTML = img || '';
+      el.querySelector('b').textContent = title;
+      el.querySelector('.sub').textContent = sub || '';
+      if (btn) el.querySelector('.act').appendChild(btn);
+      body.appendChild(el);
+      return el;
+    };
+    const button = (text, fn, off) => { const b = document.createElement('button'); b.className = 'btn small' + (off ? ' ghost' : ''); b.textContent = text; b.disabled = !!off; b.addEventListener('click', fn); return b; };
+    const a = K.regionActions(r), p = prog();
+    // A locked region: what is needed and the unlock button.
+    if (jView != null && !r.unlocked.includes(jView)) {
+      const why = a.unlock.open ? '' : t('needRegionDone');
+      row('', regName(jView), why || t('unlockNote'), button(t('unlockBtn', { n: C.UNLOCK_COST }), () => unlockRegion(jView), !a.unlock.open || state.tokens < C.UNLOCK_COST));
+      return;
+    }
+    const D = REG()[r.current];
+    if (!D) return;
+    const badgeBox = row('', t('badges') + ' ' + p.badges + '/' + C.GYMS, '', null).querySelector('.act');
+    badgeBox.innerHTML = '<span class="badges"></span>';
+    for (let g = 0; g < C.GYMS; g++) badgeBox.firstChild.appendChild(badgeEl(r.current, g, g < p.badges));
+    const cost = (n) => (n ? t('costTag', { n }) : t('free'));
+    const tyImg = (ty) => '<img class="ty" src="sprites/fx/type-' + ty + '.png" alt="">';
+    // The route before the next gym, the League or the raid: unlock it with tokens, then 3 trainers for free.
+    if (!a.route.done) {
+      const rt = a.route, ri = rt.index, types3 = routeTypes(D, ri);
+      const nm = L().routeNames[r.current][ri];
+      if (!rt.open) {
+        row(tyImg(types3[0]), t('routeTitle', { name: nm }), t('routeLocked', { n: rt.cost }),
+          button(t('routeUnlock', { n: rt.cost }), () => unlockRoute(ri), state.tokens < rt.cost));
+      } else {
+        row(tyImg(types3[rt.n]), t('routeTitle', { name: nm }) + ' (' + rt.n + '/' + C.ROUTE_TRAINERS + ')',
+          t('routeNext', { n: rt.n + 1, m: C.ROUTE_TRAINERS }), button(t('routeGo'), () => startRoute(ri), false));
+      }
+    }
+    if (p.badges < C.GYMS) {
+      const g = D.gyms[a.gym.index];
+      row(tyImg(g[0]), trainerCls(t('gymTrainer', { n: a.gym.index + 1 }), g[0]),
+        (a.gym.open ? '' : t('routeNeed') + ' · ') + cost(a.gym.cost) + ' · ' + C.GYM_REWARD.candy + ' ' + itemName('candy') + ' + ' + C.GYM_REWARD.typeItems + ' ' + typeItem(g[0]),
+        button(t('go'), () => startGym(a.gym.index), !a.gym.open || state.tokens < a.gym.cost));
+    }
+    const lg = D.league[4];
+    row(tyImg(lg[0]), t('leagueTrainer', { n: '1-4' }) + ' + ' + t('champion'), a.league.open ? cost(a.league.cost) : p.league ? t('done') : p.badges >= C.GYMS ? t('routeNeed') : t('needBadges'),
+      p.league ? null : button(t('go'), startLeague, !a.league.open || state.tokens < a.league.cost), p.league ? 'done' : '');
+    row(tyImg(D.rival[0]), t('rivalName'), a.rival.open ? cost(a.rival.cost) : p.rival ? t('done') : t('needLeague'),
+      p.rival ? null : button(t('go'), startRival, !a.rival.open || state.tokens < a.rival.cost), p.rival ? 'done' : '');
+    row('<img class="icon" src="' + monIcon(D.legend) + '" alt="" style="width:40px;height:40px">', t('legendName') + ': ' + baseName(D.legend),
+      a.raid.open ? t('raidNote') + ' · ' + cost(a.raid.cost) : p.league ? t('routeNeed') : t('needLeague'),
+      button(p.legend ? t('again') : t('go'), startRaid, !a.raid.open || state.tokens < a.raid.cost), p.legend ? 'done' : '');
+    if (a.done) row('', regName(r.current), a.unlock.open ? t('unlockReady') : t('regionDoneNote'), null);
+  }
+  // The types of the 3 trainers of a route: the theme of what it leads to first, then two more.
+  function routeTypes(D, ri) {
+    const th = ri < C.GYMS ? D.gyms[ri][0] : ri === C.GYMS ? D.league[4][0] : types(D.legend)[0];
+    return [th, (th * 7 + 3) % 18 + 1, (th * 5 + 11) % 18 + 1];
+  }
+  function unlockRoute(ri) {
+    const p = prog();
+    if (state.tokens < C.ROUTE_UNLOCK_COST || K.routeState(p, ri).open) return;
+    state.tokens -= C.ROUTE_UNLOCK_COST;
+    p.routes[ri] = { open: 1, n: 0 };
+    save(); renderTokens(); renderJourney();
+  }
+  // One trainer of the route, 5 levels below the League's level. Beating them all opens the gym (or the League, or the raid).
+  function startRoute(ri) {
+    const D = REG()[state.regions.current], p = prog(), rs = K.routeState(p, ri);
+    if (!rs.open || rs.done) return;
+    const ty = routeTypes(D, ri)[rs.n], n = rs.n + 1;
+    const lv = Math.max(5, regLevel() - 5);
+    const team = R.scaleTeam([], { level: lv, size: 2 + rs.n, type: ty, gen: D.gen, seed: state.regions.current * 1000 + ri * 10 + rs.n });
+    openFight({
+      title: t('routeTitle', { name: L().routeNames[state.regions.current][ri] }), sub: t('routeTrainer', { n }), cost: 0, max: 6, items: true, gen: regGen(), theme: ty, back: journeyBack,
+      foes: [{ cls: trainerCls(t('routeTrainer', { n }), ty), pic: picOf([ty]), team }],
+      onEnd: (win) => {
+        if (!win) return '';
+        p.routes[ri] = { open: 1, n: rs.n + 1 };
+        giveTypeItem(ty, t('routeWin'), t('routeTitle', { name: L().routeNames[state.regions.current][ri] }));
+        return t('routeWin');
+      },
+    });
+  }
+  function unlockRegion(i) {
+    const a = K.regionActions(state.regions);
+    if (!a.unlock.open || state.tokens < C.UNLOCK_COST || state.regions.unlocked.includes(i)) return;
+    state.tokens -= C.UNLOCK_COST;
+    state.regions.unlocked.push(i);
+    jView = null;
+    notify({ title: t('unlockedTitle'), img: monIcon(REG()[i].legend), cls: 'is-item', name: regName(i), note: t('unlockedNote', { r: regName(i) }) });
+    save(); renderTokens(); renderJourney();
+  }
+  const journeyBack = () => { renderJourney(); $('#journey').classList.remove('hidden'); };
+  function startGym(i) {
+    const D = REG()[state.regions.current], g = D.gyms[i], p = prog();
+    if (state.tokens < C.GYM_COST || p.badges !== i) return;
+    openFight({
+      title: t('gymTrainer', { n: i + 1 }), sub: regName(state.regions.current), cost: C.GYM_COST, max: 6, items: true, gen: regGen(), theme: g[0], back: journeyBack,
+      foes: [{ cls: trainerCls(t('gymTrainer', { n: i + 1 }), g[0]), pic: picOf(g), team: toTeam(g, { size: GYM_SIZE[i], seed: state.regions.current * 100 + i }) }],
+      onEnd: (win) => {
+        if (!win) return '';
+        p.badges = i + 1;
+        const why = t('gymWin', { n: p.badges });
+        for (let k = 0; k < C.GYM_REWARD.candy; k++) giveItem('candy', why, '');
+        for (let k = 0; k < C.GYM_REWARD.typeItems; k++) giveTypeItem(g[0], why, '');
+        return why;
+      },
+    });
+  }
+  function startLeague() {
+    const D = REG()[state.regions.current], p = prog();
+    if (state.tokens < C.LEAGUE_COST || p.badges < C.GYMS || p.league) return;
+    openFight({
+      title: t('champion'), sub: regName(state.regions.current), cost: C.LEAGUE_COST, max: 6, items: true, gen: regGen(), healBetween: true, theme: D.league[4][0], back: journeyBack,
+      foes: D.league.map((tr, i) => ({ cls: trainerCls(i < 4 ? t('leagueTrainer', { n: i + 1 }) : t('champion'), tr[0]), pic: picOf(tr), team: toTeam(tr, { size: 6, seed: state.regions.current * 100 + 20 + i }) })),
+      onStep: (i) => { $('#battle-rank').textContent = t('leagueProg', { n: i }); },
+      onEnd: (win) => { if (win) { p.league = true; return t('leagueWin'); } return t('leagueLose'); },
+    });
+  }
+  function startRival() {
+    const D = REG()[state.regions.current], p = prog();
+    if (state.tokens < C.RIVAL_COST || !p.league || p.rival) return;
+    openFight({
+      title: t('rivalName'), sub: regName(state.regions.current), cost: C.RIVAL_COST, max: 6, items: true, gen: regGen(), theme: D.rival[0], back: journeyBack,
+      foes: [{ cls: trainerCls(t('rivalName'), D.rival[0]), pic: picOf(D.rival), team: toTeam(D.rival, { size: 6, seed: state.regions.current * 100 + 40 }) }],
+      onEnd: (win) => { if (win) { p.rival = true; return t('rivalWin'); } return ''; },
+    });
+  }
+  // The legendary: one Pokémon at Lv. 70 with four times the HP, against a team of 6. The first tries are free;
+  // after the first win each fight costs a token (winning again gives another chance at a shiny).
+  function startRaid() {
+    const D = REG()[state.regions.current], p = prog();
+    const cost = p.legend > 0 ? C.RAID_COST : 0;
+    if (!p.league || state.tokens < cost) return;
+    openFight({
+      title: t('legendName'), sub: t('raidNote'), cost, max: C.RAID_TEAM, items: true, gen: regGen(), min: C.RAID_TEAM, boss: 4, smart: true, theme: types(D.legend)[0], back: journeyBack,
+      foes: [{ cls: baseName(D.legend), team: [{ id: D.legend, lv: C.RAID_LEVEL }] }],
+      onEnd: (win) => {
+        if (!win) return '';
+        p.legend += 1;
+        encounter(t('raidTitle'), { found: { id: D.legend, form: null, shiny: Math.random() * 100 < shinyPctNow(), dup: false } });
+        return t('raidWin');
+      },
+    });
+  }
+  const openJourney = () => { jView = null; $('#games-page').classList.add('hidden'); renderJourney(); $('#journey').classList.remove('hidden'); };
+  $('#play-journey').addEventListener('click', openJourney);
 
   // ---------- Care ----------
   // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.
@@ -1419,6 +2424,43 @@
     clearTimeout(hintTimer);
     if (text) hintTimer = setTimeout(() => el.classList.add('hidden'), 3500);
   }
+  // The companion keeps the same size relative to the platform when the scene is resized: --k scales it with the picture
+  // (the picture is drawn at 240x160 and covers the scene; 112px is the companion's size at twice that).
+  const sceneEl = $('#scene');
+  const scaleScene = () => {
+    const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
+    if (w && h) sceneEl.style.setProperty('--k', (Math.max(w / 240, h / 160) / 2).toFixed(3));
+  };
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { scaleScene(); layoutSceneArt(); }); ro.observe(sceneEl); ro.observe($('#ow')); }
+  window.addEventListener('resize', () => requestAnimationFrame(() => { scaleScene(); layoutSceneArt(); }));
+  scaleScene();
+  // The face box is a square as tall as the weather card.
+  const weatherEl = $('#weather');
+  const squareFace = () => { $('#top-right').style.setProperty('--wh', weatherEl.offsetHeight + 'px'); paintFace(); };
+  if (window.ResizeObserver) new ResizeObserver(squareFace).observe(weatherEl);
+  squareFace();
+  // Anything that only informs (not a button) explains itself when tapped: a small bubble next to it.
+  let tipTimer = 0;
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-info], [data-tip]');
+    const tip = $('#tip');
+    if (!el || ev.target.closest('button, a, input, select')) { tip.classList.add('hidden'); return; }
+    tip.textContent = el.dataset.tip || t(el.dataset.info);
+    tip.classList.remove('hidden');
+    tip.style.visibility = 'hidden';
+    // The page may be zoomed (root zoom): measure in screen pixels, then convert to the zoomed CSS pixels.
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const r = el.getBoundingClientRect(), tb = tip.getBoundingClientRect(), w = tb.width, h = tb.height;
+    const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+    let y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    tip.style.left = (x / z) + 'px'; tip.style.top = (y / z) + 'px';
+    tip.style.visibility = '';
+    tip.classList.remove('pop'); void tip.offsetWidth; tip.classList.add('pop');
+    el.classList.remove('tapped'); void el.offsetWidth; el.classList.add('tapped');
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => tip.classList.add('hidden'), 4000);
+  });
   function setTool(next) {
     tool = tool === next ? null : next;
     rubbed = 0; lastPt = null;
@@ -1436,11 +2478,11 @@
     const tc = toy.querySelector('.count');
     tc.textContent = wait > 0 ? Math.ceil(wait / 60000) + 'm' : '';
     tc.classList.toggle('hidden', wait <= 0);
-    if (!p || p.ko || state.sleep.since || away(p)) tool = null;
+    if (!p || state.sleep.since || away(p)) tool = null;
   }
   function pat() {
     const p = pet();
-    if (!p || p.ko || state.sleep.since || away(p)) return;
+    if (!p || state.sleep.since || away(p)) return;
     if (tool === 'berry') {
       if (state.berries <= 0) { hint(t('noBerries')); return; }
       if (p.food >= 99) { emote('full', 1800); hint(t('fullUp')); return; }
@@ -1465,7 +2507,7 @@
   }
   function rub(ev) {
     const p = pet();
-    if (tool !== 'clean' || !p || p.ko || ev.buttons === 0 && ev.pointerType === 'mouse') return;
+    if (tool !== 'clean' || !p || ev.buttons === 0 && ev.pointerType === 'mouse') return;
     if (lastPt) {
       rubbed += Math.hypot(ev.clientX - lastPt[0], ev.clientY - lastPt[1]);
       const pts = Math.floor(rubbed / C.RUB_PX_PER_POINT);
@@ -1481,7 +2523,7 @@
   }
   function toyPlay() {
     const p = pet();
-    if (!p || p.ko || state.sleep.since || away(p)) return;
+    if (!p || state.sleep.since || away(p)) return;
     if (Date.now() < state.care.toyAt) { hint(t('toyWait', { m: Math.ceil((state.care.toyAt - Date.now()) / 60000) })); return; }
     hint(t('toyDone', { n: C.TOY_PLAY }));
     state.care.toyAt = Date.now() + C.TOY_COOLDOWN;
@@ -1505,11 +2547,11 @@
   $('#care-clean').addEventListener('click', () => setTool('clean'));
   $('#care-toy').addEventListener('click', toyPlay);
   // The companion turns around now and then.
-  setInterval(() => { if (!state.sleep.since && !(pet() || {}).ko && Math.random() < 0.6) monEl().classList.toggle('flip'); }, 25 * 1000);
+  setInterval(() => { if (!state.sleep.since && Math.random() < 0.6) monEl().classList.toggle('flip'); }, 25 * 1000);
   // Greeting at the first look of the day (from 8:00) and a yawn an hour before the night screen.
   function dailyMoods() {
     const p = pet(), h = new Date(clockNow()).getHours(), c = state.care;
-    if (!p || p.ko || state.sleep.since || away(p)) return;
+    if (!p || state.sleep.since || away(p)) return;
     if (c.greetDay !== today() && h >= C.GIFT_HOUR) { c.greetDay = today(); react('greet'); save(); }
     else if (c.yawnDay !== today() && (h + 1) % 24 === state.settings.nightFrom) { c.yawnDay = today(); react('yawn'); save(); }
   }
@@ -1527,43 +2569,153 @@
   function addMedal(c, id, form) {
     const m = K.medalOf(state.best[entryKey(id, normForm(id, form))]);
     if (!m) return;
-    const el = document.createElement('span');
-    el.className = 'medal m' + m;
-    c.appendChild(el);
+    // Every ribbon earned (25, 50, 100), side by side.
+    const box = document.createElement('span');
+    box.className = 'medals';
+    for (let i = 1; i <= m; i++) { const el = document.createElement('span'); el.className = 'medal m' + i; box.appendChild(el); }
+    c.appendChild(box);
   }
   function renderDex() {
     let medals = 0;
     for (const { id, form } of ENTRIES) medals += K.medalOf(state.best[entryKey(id, form)]);
     $('#medal-count').textContent = medals + '/' + ENTRIES.length * C.MEDAL_LEVELS.length;
     const cur = pet();
-    $('#dex-hint').textContent = cur && cur.ko ? t('dexKo', { who: label(cur) }) : state.exp ? t('awayNoSwap') : t('dexHint');
+    $('#dex-hint').textContent = state.exp ? t('awayNoSwap') : '';
     const team = $('#team-grid');
     team.innerHTML = '';
+    dexTiles = [];
     const fi = (p) => formsOf(p.id).indexOf(normForm(p.id, p.form));
     const sorted = state.pets.slice().sort((a, b) => a.id - b.id || fi(a) - fi(b) || a.shiny - b.shiny);
+    let teamShown = 0;
     for (const p of sorted) {
-      const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.ko ? ' ko' : '') + (p.uid === state.companion ? ' current' : ''),
+      if (!dexPasses(p.id, true, p.shiny)) continue;
+      teamShown++;
+      const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.uid === state.companion ? ' current' : ''),
         'Lv' + p.lv, 'lv');
-      c.querySelector('div').textContent = label(p);
+      c.querySelector('div').textContent = name(p.id, p.form);
+      if (p.shiny) { const st = document.createElement('b'); st.className = 'star'; st.textContent = '★'; c.querySelector('.lv').appendChild(st); }
       addMedal(c, p.id, p.form);
-      c.addEventListener('click', () => { if (setCompanion(p.uid)) renderDex(); });
+      c.addEventListener('click', () => selectDex({ k: 't', uid: p.uid }));
+      dexTiles.push({ el: c, sel: { k: 't', uid: p.uid } });
       team.appendChild(c);
     }
-    $('#team-count').textContent = state.pets.length;
+    $('#team-count').textContent = dexFilterOn() ? teamShown + '/' + state.pets.length : state.pets.length;
     const grid = $('#dex-grid');
     grid.innerHTML = '';
     const frag = document.createDocumentFragment();
     let seenN = 0;
+    let lastGen = 0;
     for (const { id, form } of ENTRIES) {
+      const gen = genOf(id);
+      if (!dexPasses(id, !!state.seen[entryKey(id, form)], !!(state.seen[entryKey(id, form)] || {}).s)) continue;
+      if (gen !== lastGen) {
+        lastGen = gen;
+        const h = document.createElement('h4');
+        h.className = 'gen-sec muted';
+        h.textContent = L().regionNames[gen - 1] + (state.regions.unlocked.includes(gen - 1) ? '' : ' · ' + t('locked'));
+        frag.appendChild(h);
+      }
       const e = state.seen[entryKey(id, form)];
       if (e) seenN++;
       const c = cell(id, form, e ? 'seen' : 'locked', e && e.s ? '★' : '', 'badge');
       c.querySelector('div').textContent = e ? name(id, form) : '#' + pad3(id) + (form ? ' ' + (formName(form) || form.toUpperCase()) : '');
       if (e) addMedal(c, id, form);
+      c.addEventListener('click', () => selectDex({ k: 's', id, form }));
+      dexTiles.push({ el: c, sel: { k: 's', id, form } });
       frag.appendChild(c);
     }
     grid.appendChild(frag);
     $('#seen-count').textContent = seenN + '/' + ENTRIES.length;
+    if (!dexSel || (dexSel.k === 't' && !state.pets.some((p) => p.uid === dexSel.uid))) dexSel = { k: 't', uid: state.companion };
+    dexFilterLabel();
+    if (dexFilterOn() && !dexTiles.length) grid.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
+    markDex();
+  }
+
+  // Filter by type and generation (several of each: a Pokémon passes if it has any chosen type and is of any chosen generation).
+  const dexFilter = { types: new Set(), gens: new Set(), kinds: new Set() };
+  const dexFilterOn = () => dexFilter.types.size > 0 || dexFilter.gens.size > 0 || dexFilter.kinds.size > 0;
+  function dexPasses(id, known, shiny) {
+    // Shiny and normal both chosen (or none) means no restriction.
+    if (dexFilter.kinds.size === 1 && dexFilter.kinds.has('shiny') !== !!shiny) return false;
+    if (dexFilter.gens.size && !dexFilter.gens.has(genOf(id))) return false;
+    if (dexFilter.types.size) return known && types(id).some((ty) => dexFilter.types.has(ty));
+    return true;
+  }
+  function renderFilter() {
+    const mk = (box, items, set, label, icon, iconOnly) => {
+      box.innerHTML = '';
+      for (const v of items) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (set.has(v) ? ' on' : '');
+        b.innerHTML = (icon ? '<img alt="" src="' + icon(v) + '">' : '') + (iconOnly ? '' : '<span></span>');
+        if (iconOnly) { b.classList.add('icon'); b.setAttribute('aria-label', label(v)); b.title = label(v); } else b.querySelector('span').textContent = label(v);
+        b.addEventListener('click', () => { if (set.has(v)) set.delete(v); else set.add(v); renderFilter(); });
+        box.appendChild(b);
+      }
+    };
+    mk($('#ff-types'), C.TYPE_IDS, dexFilter.types, TYPES, (ty) => 'sprites/fx/type-' + ty + '.png', true);
+    const gens = []; for (let g = 1; g <= C.REGION_COUNT; g++) gens.push(g);
+    mk($('#ff-gens'), gens, dexFilter.gens, (g) => g + ' · ' + L().regionNames[g - 1]);
+    mk($('#ff-kinds'), ['shiny', 'normal'], dexFilter.kinds, (k) => t(k === 'shiny' ? 'filterShiny' : 'filterNormal'));
+  }
+  function dexFilterLabel() {
+    const n = dexFilter.types.size + dexFilter.gens.size + dexFilter.kinds.size;
+    $('#dex-filter-btn').textContent = t('filter') + (n ? ' (' + n + ')' : '');
+    $('#dex-filter-btn').classList.toggle('active', n > 0);
+  }
+  $('#dex-filter-btn').addEventListener('click', () => { renderFilter(); $('#dex-filter').classList.remove('hidden'); });
+  $('#ff-reset').addEventListener('click', () => { dexFilter.types.clear(); dexFilter.gens.clear(); dexFilter.kinds.clear(); renderFilter(); });
+  $('#ff-ok').addEventListener('click', () => { $('#dex-filter').classList.add('hidden'); dexFilterLabel(); renderDex(); });
+
+  // The collection: tiles on one side, the details of the chosen Pokémon on the other (below the tiles in portrait).
+  let dexSel = null, dexTiles = [];
+  const sameDex = (a, b) => a.k === b.k && (a.k === 't' ? a.uid === b.uid : a.id === b.id && a.form === b.form);
+  function selectDex(sel) { dexSel = sel; markDex(); }
+  function markDex() {
+    for (const t of dexTiles) t.el.classList.toggle('picked', sameDex(t.sel, dexSel));
+    renderDexDetail();
+  }
+  function renderDexDetail() {
+    const box = $('#dex-detail');
+    box.innerHTML = '';
+    const sel = dexSel;
+    if (!sel) return;
+    const add = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; box.appendChild(e); return e; };
+    const btn = (text, fn, ghost, disabled) => {
+      const b = document.createElement('button');
+      b.className = 'btn' + (ghost ? ' ghost' : '');
+      b.textContent = text; b.disabled = !!disabled;
+      b.addEventListener('click', fn);
+      box.appendChild(b);
+      return b;
+    };
+    if (sel.k === 't') {
+      const p = state.pets.find((x) => x.uid === sel.uid);
+      if (!p) return;
+      const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
+      head.querySelector('img').src = sprite(p.id, p.shiny, p.form);
+      head.querySelector('b').textContent = name(p.id, p.form);
+      head.querySelector('.qty').textContent = t('lv', { lv: p.lv }) + (p.shiny ? ' ★' : '');
+      add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(p.id)) + '</span>' + typeChips(types(p.id)));
+      const isCur = p.uid === state.companion;
+      if (isCur) add('p', 'why', '').textContent = t('dexIsBuddy');
+      else btn(t('dexMake'), () => { if (setCompanion(p.uid)) renderDex(); });
+      btn(t('movesBtn') + (p.newMove ? ' !' : ''), () => openMoves(p), !p.newMove);
+      add('h4', 'muted', '').textContent = t('dexMovesTitle');
+      const ml = add('div', 'dmoves', '');
+      for (const id of movesOf(p)) { const c = moveCell(id, 'static'); c.disabled = true; ml.appendChild(c); }
+    } else {
+      const e = state.seen[entryKey(sel.id, sel.form)];
+      const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
+      const img = head.querySelector('img');
+      img.src = sprite(sel.id, e && e.s, sel.form);
+      if (!e) img.classList.add('silhouette');
+      head.querySelector('b').textContent = e ? name(sel.id, sel.form) : '???';
+      head.querySelector('.qty').textContent = '#' + pad3(sel.id);
+      if (e) add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(sel.id)) + '</span>' + typeChips(types(sel.id)));
+      add('p', '', '').textContent = e ? (state.pets.some((x) => x.id === sel.id && normForm(x.id, x.form) === normForm(sel.id, sel.form)) ? '' : t('dexSeenOnly')) : t('dexUnknown');
+    }
   }
   const openDex = () => { renderDex(); $('#dex').classList.remove('hidden'); };
   $('#dex-btn').addEventListener('click', openDex);
@@ -1648,6 +2800,7 @@
 
   // ---------- Start ----------
   applyLang();
+  renderProfile();
   renderGoals();
   checkStreak();   // also counts goals completed before this start
   tickClock();
@@ -1659,7 +2812,8 @@
   setInterval(() => { if (state.focus.startedAt) renderFocus(); }, 1000);
   setInterval(pixelShift, 2 * 60 * 1000);
   setInterval(weather, 30 * 60 * 1000);
+  if (!state.profile.set) openProfile();   // first start after the 2.0 update: name and avatar
   // Debug handle for the browser console.
   window.__deskdex = { state: () => state, simulate, save, findEncounter, rarity, evoInfo, checkEvolution, boostTypes, useItem, restCheck,
-    finishFocus, useTypeItem, types, autoEvery, shinyPctNow, typeShinyPct, encounter, markSeen, playFrames, ENTRIES, castformForm, owns, t, applyLang, name };
+    finishFocus, useTypeItem, openJourney, openMoves, movesOf, types, autoEvery, shinyPctNow, typeShinyPct, encounter, markSeen, playFrames, ENTRIES, castformForm, owns, t, applyLang, name };
 })();
