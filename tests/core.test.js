@@ -69,14 +69,6 @@ test('night hours wrap around midnight', () => {
   assert.ok(!K.isNightHour({ nightFrom: 5, nightTo: 5 }, 5));   // same hour: never night
 });
 
-test('a rest day runs from noon to noon', () => {
-  const morning = new Date(2026, 5, 10, 9, 0).getTime();
-  const evening = new Date(2026, 5, 9, 22, 0).getTime();
-  const noon = new Date(2026, 5, 10, 12, 0).getTime();
-  assert.equal(K.restKey(morning), K.restKey(evening));
-  assert.notEqual(K.restKey(noon), K.restKey(morning));
-});
-
 test('streak and shiny odds', () => {
   const s = { count: 5, lastDay: '2026-06-09' };
   assert.equal(K.streakNow(s, '2026-06-10', '2026-06-09'), 5);
@@ -206,13 +198,11 @@ test('weighted picks respect the weights', () => {
 
 test('the companion shows its most urgent need', () => {
   const p = (o) => Object.assign({ food: 80, play: 80, clean: 80, ko: false }, o);
-  assert.equal(K.needOf(p({ food: 30, clean: 10 }), false, false), 'hungry');
-  assert.equal(K.needOf(p({ clean: 30, play: 10 }), false, false), 'dirty');
-  assert.equal(K.needOf(p({ play: 20 }), false, false), 'bored');
-  assert.equal(K.needOf(p(), true, false), 'sleepy');
-  assert.equal(K.needOf(p(), false, false), null);
-  assert.equal(K.needOf(p({ food: 0 }), true, true), null);   // asleep: no bubble
-  assert.equal(K.needOf({ food: 80, play: 80 }, false, false), null);   // old saves have no cleanliness yet
+  assert.equal(K.needOf(p({ food: 30, clean: 10 })), 'hungry');
+  assert.equal(K.needOf(p({ clean: 30, play: 10 })), 'dirty');
+  assert.equal(K.needOf(p({ play: 20 })), 'bored');
+  assert.equal(K.needOf(p()), null);
+  assert.equal(K.needOf({ food: 80, play: 80 }), null);   // old saves have no cleanliness yet
 });
 
 test('medals and companion perks follow the level', () => {
@@ -240,7 +230,7 @@ test('expeditions: destination, readiness and rewards', () => {
   assert.equal(K.expeditionReady(Object.assign({}, ok, { food: 29 })), false);
   assert.equal(K.expeditionReady(null), false);
   const low = () => 0, high = () => 0.99;
-  assert.deepEqual(K.expeditionReward(10, 2, low), { xp: 1, items: 2, encounter: true, minRarity: 0, cleanLoss: 30 });
+  assert.deepEqual(K.expeditionReward(10, 2, low), { xp: 2, items: 2, encounter: true, minRarity: 0, cleanLoss: 30 });
   assert.equal(K.expeditionReward(10, 1, high).encounter, false);   // 25% for one hour
   assert.equal(K.expeditionReward(10, 4, high).encounter, true);    // always for four hours
   assert.equal(K.expeditionReward(30, 1, high).minRarity, 1);
@@ -308,14 +298,6 @@ test('trainers grow with the series', () => {
   assert.equal(lo.slots[2].minRarity, 0);
   assert.ok(hi.slots[2].minRarity >= 2 && hi.slots[2].minRarity <= 3);
   assert.ok(K.makeTrainer(200, () => 0.99).slots.every((s) => s.lv <= 100 && s.type >= 1 && s.type <= 18));
-});
-
-test('battle rewards', () => {
-  assert.equal(K.battleReward(true, 5).typeItem, true);
-  assert.equal(K.battleReward(true, 4).typeItem, false);
-  assert.equal(K.battleReward(false, 5).typeItem, false);
-  assert.equal(K.battleReward(false, 0).item, false);
-  assert.equal(K.battleReward(true, 1).item, true);
 });
 
 test('every type is favoured by some weather condition', () => {

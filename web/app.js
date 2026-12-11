@@ -1,5 +1,4 @@
-// DeskDex: a desk dashboard. Daily goals feed and entertain the companion, which also needs
-// 8 hours of sleep a day; if neglected it grows slowly.
+// DeskDex: a desk dashboard. Daily goals feed and entertain the companion; if neglected it grows slowly.
 // Game rules live in core.js; this file holds the state, the timers and the page.
 (function () {
   'use strict';
@@ -60,7 +59,6 @@
       pets: [first],
       companion: first.uid,
       seen: { [C.START_SPECIES]: { n: 1, s: 0 } },
-      sleep: { since: null, min: 0, key: K.restKey(Date.now()) },
       lastTick: Date.now(),
       // No weather city until the user sets one: the weather card asks for it.
       settings: { shinyPct: 2, nightFrom: 23, nightTo: 7, lang, city: '', lat: null, lon: null },
@@ -73,8 +71,10 @@
     // One-off: the Everstone is gone too (a branch is picked at random among those you do not own).
     if (!s.stoneGone) { s.bag.potion += s.bag.stone || 0; s.stoneGone = 1; }
     delete s.bag.lure; delete s.bag.leftovers; delete s.bag.stone; delete s.leftoversUntil;
-    // Time that has not yet made a token: hours of expedition and minutes of sleep, carried over between expeditions and nights.
-    s.tokenCarry = Object.assign({ exp: 0, sleep: 0, focus: 0, berry: 0 }, s.tokenCarry || {});
+    // Time that has not yet made a token: minutes of expedition and focus, carried over from one session to the next.
+    s.tokenCarry = Object.assign({ exp: 0, focus: 0, berry: 0 }, s.tokenCarry || {});
+    // The sleep is gone (and the perfect day with it).
+    delete s.tokenCarry.sleep; delete s.sleep; delete s.perfectFrom;
     // One-off: the KO and the health bar are gone. A fainted Pokémon is back on its feet, nothing is lost.
     if (!s.koGone) {
       for (const p of s.pets) { if (p.ko) { p.food = Math.max(p.food, 60); p.play = Math.max(p.play, 60); p.clean = Math.max(p.clean || 0, 60); } delete p.ko; delete p.find; delete p.health; }
@@ -112,7 +112,7 @@
     for (const p of s.pets) { const k = entryKey(p.id, normForm(p.id, p.form)); s.best[k] = Math.max(s.best[k] || 0, p.lv); }
     for (const p of s.pets) if (p.clean == null) p.clean = 100;
     s.berries = s.berries == null ? 3 : s.berries;   // a few to start with
-    s.care = Object.assign({ petDay: null, petN: 0, toyAt: 0, greetDay: null, yawnDay: null }, s.care || {});
+    s.care = Object.assign({ petDay: null, petN: 0, toyAt: 0, greetDay: null }, s.care || {});
     s.focus = s.focus || { startedAt: null, total: 0 };
     // Saves from the fixed 25-minute timer: finished sessions become minutes, a running one keeps going.
     if (s.focus.total == null) s.focus.total = (s.focus.done || 0) * C.FOCUS_LAP_MIN;
@@ -149,7 +149,6 @@
         s.pets = s.pets || [];
         s.seen = s.seen || {};
         s.goals = (s.goals || []).map((g) => Object.assign({ kind: 'food' }, g));
-        s.sleep = s.sleep || d.sleep;
         s.lastTick = s.lastTick || Date.now();
         if (!s.pets.length) { const p = newPet(C.START_SPECIES, false); s.pets.push(p); s.companion = p.uid; }
         if (!s.pets.some((p) => p.uid === s.companion)) s.companion = s.pets[0].uid;
@@ -272,12 +271,12 @@
   };
 
   // ---------- Reward batching ----------
-  // Everything one action gives (a goal, a bag item, a long sleep, a focus session...) is gathered while
+  // Everything one action gives (a goal, a bag item, a focus session...) is gathered while
   // it runs and shown at its end: one card for the levels gained, one list "name x total" for the items.
   // A single item still gets its own detailed card.
   const pending = { items: new Map(), dupCandy: 0, lv: null };
   let flushQueued = false;
-  let quietLevels = 0;   // above 0 the caller shows the levels itself (the wake-up card)
+  let quietLevels = 0;   // above 0 the caller shows the levels itself (the end of a fight)
   function queueFlush() {
     if (flushQueued) return;
     flushQueued = true;
@@ -340,24 +339,13 @@
     }
     state.lastTick = now;
     expJoins(now);
-    const sleeping = !!state.sleep.since;
-    if (sleeping) state.sleep.min += dtH * 60;
-
-    // End of the rest day (at noon): check the 8 hours.
-    const key = K.restKey(now);
-    if (key !== state.sleep.key) {
-      const missed = Math.min(7, Math.round((Date.parse(key) - Date.parse(state.sleep.key)) / (24 * HOUR)));
-      restCheck(state.sleep.min, state.sleep.key);
-      for (let i = 1; i < missed; i++) restCheck(0, null);
-      state.sleep.key = key;
-      state.sleep.min = 0;
-    }
+    const night = K.isNightHour(state.settings, new Date(now).getHours());   // at night the needs fall more slowly
 
     const p = pet();
     if (p && !away(p)) {
       const hungryH = dtH;
-      p.food = clamp(p.food - (sleeping ? 2 : 5) * hungryH);       // empty in ~20 hours awake
-      p.play = clamp(p.play - (sleeping ? 0 : 2.5) * hungryH);     // empty in ~40 hours
+      p.food = clamp(p.food - (night ? 2 : 5) * hungryH);       // empty in ~20 hours by day
+      p.play = clamp(p.play - (night ? 0 : 2.5) * hungryH);     // empty in ~40 hours by day
       p.clean = clamp((p.clean == null ? 100 : p.clean) - C.CLEAN_PER_H * dtH);
       {
         autoLevel(p, dtH);
@@ -386,9 +374,9 @@
     renderPet();
   });
 
-  // Tokens from the games: one per hour of expedition, one per 2 hours of sleep and one per 4 hours of focus. The time
-  // does not have to be consecutive: what is left over is carried to the next expedition, night or focus session.
-  const TOKEN_EVERY_MIN = { exp: 60, sleep: 120, focus: 240, berry: 120 };   // berry: one per 2 hours of expedition
+  // Tokens from the games: one per hour of expedition and one per 4 hours of focus. The time does not have to be
+  // consecutive: what is left over is carried to the next expedition or focus session.
+  const TOKEN_EVERY_MIN = { exp: 60, focus: 240, berry: 120 };   // berry: one per 2 hours of expedition
   function carryTokens(kind, minutes) {
     const every = TOKEN_EVERY_MIN[kind], total = state.tokenCarry[kind] + minutes, n = Math.floor(total / every);
     state.tokenCarry[kind] = total - n * every;
@@ -405,30 +393,6 @@
     state.berries += n;
     addReward('berries', () => ({ img: itemIcon('berry'), name: t('berriesName'), card: { title, img: itemIcon('berry'), cls: 'is-item', name: t('berriesGot', { n }), note: why } }), n);
   }
-  function restCheck(min, dayKey) {
-    const p = pet();
-    giveTokens(carryTokens('sleep', min), t('tokensSleepTitle'), t('tokensSleepWhy'));
-    if (!p || away(p)) return;   // away on an expedition its needs stay untouched
-    if (min >= C.REST_TARGET_MIN) {
-      // 8 hours of sleep are worth a whole level (100% of its experience), on top of automatic growth.
-      const lvBefore = p.lv;
-      quietLevels++;
-      try { gainXp(p, 1, true); } finally { quietLevels--; }
-      notify({ title: t('wakeTitle'), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p),
-        note: t('wakeNote', { a: lvBefore, b: p.lv }) });
-      // Perfect day: every daily goal of that day + 8 hours of sleep.
-      if (dayKey && state.perfectFrom === dayKey) {
-        const it = pickItem(['candy', 'charm']);
-        giveItem(it, t('perfectTitle'), t('perfectWhy'));
-        encounter(t('perfectTitle'), { shinyPct: typeShinyPct() });   // base shiny +5%
-      }
-    } else {
-      const missingH = (C.REST_TARGET_MIN - min) / 60;
-      p.play = clamp(p.play - 3 * missingH);
-      p.food = clamp(p.food - 3 * missingH);
-    }
-  }
-
   // Automatic growth is continuous: the companion earns experience every minute, at the pace that would give a
   // whole level every autoEvery(p). If the phone was off, the missed time is caught up level by level.
   // Below 30% fullness or happiness it does not grow.
@@ -454,9 +418,8 @@
       levelUp(p, null, auto);
     }
   }
-  // raw: a fixed amount that care and weather do not change (the whole level for 8 hours of sleep).
-  function gainXp(p, part, raw) {
-    p.xp += Math.round(xpNeed(p.lv) * part * (raw ? 1 : xpMultOf(p)));
+  function gainXp(p, part) {
+    p.xp += Math.round(xpNeed(p.lv) * part * xpMultOf(p));
     tryLevel();
   }
   // Same for any Pokémon of the team, in levels (a battle's experience, a fraction of a level too). The companion's multiplier
@@ -489,11 +452,11 @@
     const p = pet();
     if (!p || away(p) || !K.companionPerks(p.lv).forage) return;
     if (!state.forageAt) { state.forageAt = now + C.FORAGE_EVERY; return; }
-    if (now < state.forageAt || state.sleep.since) return;
+    if (now < state.forageAt) return;
     state.forageAt = now + C.FORAGE_EVERY;
     giveItem(pickItem(), t('forageTitle'), t('forageWhy', { who: label(p) }));
   }
-  // Every level gained from experience or sleep counts double while Exp Boost is active; Rare Candies never do.
+  // Every level gained from experience counts double while Exp Boost is active; Rare Candies never do.
   function levelUp(p, reason, auto, noBoost) {
     const gain = boostActive() && !noBoost ? 2 : 1;
     const from = p.lv;
@@ -557,33 +520,22 @@
     const cur = pet();
     if (cur && cur.uid === petUid) return true;
     if (state.exp) { hint(t('awayNoSwap')); return false; }
-    state.sleep.since = null;
     state.companion = petUid;
     save();
     renderPet();
     return true;
   }
 
-  // ---------- Sleep and night screen ----------
+  // ---------- Night screen ----------
+  // In the night hours of the settings the screen goes almost black (AMOLED); a tap lights it up for a minute.
   let wakeUntil = 0;
   let lastNightOn = null;
-  $('#sleep-btn').addEventListener('click', () => {
-    if (away(pet())) { hint(t('awayBtn')); return; }
-    if (state.sleep.since) state.sleep.since = null;
-    else { state.sleep.since = Date.now(); wakeUntil = 0; }
-    save();
-    renderPet();
-    updateNight();
-  });
   function updateNight() {
-    const sleeping = !!state.sleep.since;
-    const on = (sleeping || K.isNightHour(state.settings, new Date().getHours())) && Date.now() > wakeUntil;
+    const on = K.isNightHour(state.settings, new Date().getHours()) && Date.now() > wakeUntil;
     $('#night').classList.toggle('hidden', !on);
     // In the Android app: minimum brightness on the night screen, to save power.
     if (on !== lastNightOn && window.DeskDexAndroid) { try { window.DeskDexAndroid.setNight(on); } catch (e) { /* ignore */ } }
     lastNightOn = on;
-    const p = pet();
-    $('#night-hint').textContent = sleeping ? t('nightSleeping') : (p ? t('nightAwake') : '');
   }
   $('#night').addEventListener('click', () => { wakeUntil = Date.now() + 60 * 1000; updateNight(); });
   setInterval(updateNight, 5000);   // the night screen comes back on time after the one-minute wake-up
@@ -716,7 +668,6 @@
     if (!daily.length || !daily.every(isDone) || state.streak.lastDay === today()) return;
     state.streak.count = state.streak.lastDay === yesterday() ? state.streak.count + 1 : 1;
     state.streak.lastDay = today();
-    state.perfectFrom = today();   // with 8 hours of sleep tonight, noon brings a "perfect day"
     const n = state.streak.count;
     const title = t('streakTitle', { n });
     if (n % 30 === 0) encounter(title, { minRarity: 3 });
@@ -1062,7 +1013,7 @@
   }
   setInterval(() => {
     const p = pet();
-    if (p && !state.sleep.since && document.visibilityState !== 'hidden') playFrames($('#avatar'));
+    if (p && document.visibilityState !== 'hidden') playFrames($('#avatar'));
   }, ANIM_EVERY);
 
   // ---------- Panels ----------
@@ -1127,10 +1078,6 @@
     const p = pet();
     const box = $('#pet');
     box.classList.toggle('shiny', !!(p && p.shiny));
-    box.classList.toggle('sleeping', !!state.sleep.since);
-    $('#pet-zz').classList.toggle('hidden', !state.sleep.since);
-    $('#night-zz').classList.toggle('hidden', !state.sleep.since);
-    $('#pet-slp').classList.toggle('hidden', !state.sleep.since || !p);
     if (!p) return;
     const src = monSprite(p);
     if ($('#avatar').getAttribute('src') !== src) {
@@ -1138,7 +1085,7 @@
       $('#night-avatar').src = src;
       const foot = (window.FEET && window.FEET[entryKey(p.id, shownForm(p))]) || 0;
       $('#pet-sprite-btn').style.setProperty('--foot', Math.round(foot * 112 / 64) + 'px');
-      if (!state.sleep.since) playFrames($('#avatar'));
+      playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);
     $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag" data-info="infoRarity">' + RARITY(rarity(p.id)) + '</span><span class="ptypes" data-info="infoTypes">' + typeChips(types(p.id)) + '</span>';
@@ -1154,9 +1101,6 @@
     const isAway = away(p);
     $('#pet').classList.toggle('away', isAway);
     // On an expedition the buttons stay visible but disabled: tapping them explains why.
-    $('#sleep-btn').classList.remove('hidden');
-    $('#exp-btn').classList.toggle('hidden', !isAway && !!state.sleep.since);
-    $('#sleep-btn').classList.toggle('off', isAway);
     $('#exp-btn').classList.remove('off');
     $('#exp-btn').classList.toggle('recall', isAway);
     $('#exp-btn').setAttribute('aria-label', isAway ? t('expRecall') : t('expAria'));
@@ -1179,9 +1123,6 @@
     $('#pet-evo').textContent = ev.level == null ? t('noEvo') :
       !ev.open.length ? t('noEvoOwned', { list: ev.blocked.map((x) => name(x)).join(', ') }) :
       t('evoAt', { lv: Math.min.apply(null, ev.open.map((x) => x[1])) }) + (ev.open.length > 1 ? t('randomBranch') : '');
-    // On small cards the "/ 8h" would run into the label: only the hours slept are shown.
-    const tight = window.matchMedia('(max-height:460px)').matches || document.documentElement.classList.contains('portrait');
-    $('#pet-rest').textContent = tight ? fmtDur(state.sleep.min * 60000) : t('rest', { d: fmtDur(state.sleep.min * 60000) });
     const pk = K.companionPerks(p.lv);
     $('#pet-perks').innerHTML = ['affinity', 'insight', 'forage', 'luck'].map((k, i) => {
       const nm = k[0].toUpperCase() + k.slice(1);
@@ -1191,10 +1132,6 @@
     $('#moves-open').innerHTML = t('movesBtn') + (p.newMove ? '<i>!</i>' : '');
     $('#moves-open').setAttribute('aria-label', t('movesBtn'));
     $('#moves-open').title = t('movesBtn');
-    $('#b-rest').style.width = Math.min(100, 100 * state.sleep.min / C.REST_TARGET_MIN) + '%';
-    const sl = state.sleep.since ? t('wakeUp') : t('sleep');
-    $('#sleep-btn').setAttribute('aria-label', sl);
-    $('#sleep-btn').title = sl;
     renderCare();
   }
   // Pixel-art medals (bronze, silver, gold, prismatic) and a move disc, drawn as tiny SVGs so no image files are needed.
@@ -1251,7 +1188,7 @@
   const placeName = (e) => { const pl = L().places, r = pl && pl[REGION_KEYS[e.region == null ? 2 : e.region]]; return (r && r[e.biome]) || ''; };
   function startExpedition() {
     const p = pet();
-    if (!p || state.exp || state.sleep.since || !K.expeditionReady(p)) { hint(t('expNotReady')); return; }
+    if (!p || state.exp || !K.expeditionReady(p)) { hint(t('expNotReady')); return; }
     const now = clockNow();
     state.exp = { uid: p.uid, biome: biomeOf(p), region: expRegion(), startedAt: now };
     tool = null;
@@ -1285,7 +1222,7 @@
       finishExpedition(); save(); renderPet(); renderTokens();
       return;
     }
-    if (!p || state.exp || state.sleep.since) return;
+    if (!p || state.exp) return;
     startExpedition();
   });
 
@@ -1502,8 +1439,8 @@
     $('#games-tokens').textContent = n + '/' + C.TOKEN_MAX;
     $('#safari-cost').textContent = t('costTag', { n: C.SAFARI_COST });
     $('#play-safari').disabled = n < C.SAFARI_COST;
-    $('#battle-cost').textContent = t('costTag', { n: C.BATTLE_COST });
-    $('#play-battle').disabled = n < C.BATTLE_COST || !battlers().length;
+    $('#battle-cost').textContent = t('free');
+    $('#play-battle').disabled = !battlers().length;
     $('#journey-where').textContent = L().regionNames[state.regions.current];
   }
   let safari = null;   // { st, found, over }
@@ -2160,9 +2097,9 @@
     if (back) back();
   }
 
-  // Training: the old type battle, now with moves. A team of up to 3 against a trainer with 3 Pokémon of a theme type.
+  // Training: free, with no prizes but the experience of the fight. A team of up to 3 against a trainer with 3 Pokémon of a theme type.
   function openTraining() {
-    if (state.tokens < C.BATTLE_COST || !battlers().length) return;
+    if (!battlers().length) return;
     const tr = K.makeTrainer(state.battle.rank);
     const regOpt = K.regionOpt(state.regions);
     const team = tr.slots.map((sl) => {
@@ -2176,10 +2113,6 @@
       onEnd: (win) => {
         b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
         b.best = Math.max(b.best, b.rank);
-        if (win) b.wins = (b.wins || 0) + 1;   // the type item comes every 5 wins, not whenever the rank is a multiple of 5
-        const r = K.battleReward(win, b.wins || 0);
-        if (r.item) giveItem(pickItem(), t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
-        if (r.typeItem) giveTypeItem(tr.theme, t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
         $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
         return '';
       },
@@ -2373,13 +2306,23 @@
     }
     const lg = D.league[4];
     row(tyImg(lg[0]), t('leagueTrainer', { n: '1-4' }) + ' + ' + t('champion'), a.league.open ? cost(a.league.cost) : p.league ? t('done') : p.badges >= C.GYMS ? t('routeNeed') : t('needBadges'),
-      p.league ? null : button(t('go'), startLeague, !a.league.open || state.tokens < a.league.cost), p.league ? 'done' : '');
+      p.league ? null : button(t('go'), () => startLeague(), !a.league.open || state.tokens < a.league.cost), p.league ? 'done' : '');
     row(tyImg(D.rival[0]), t('rivalName'), a.rival.open ? cost(a.rival.cost) : p.rival ? t('done') : t('needLeague'),
       p.rival ? null : button(t('go'), startRival, !a.rival.open || state.tokens < a.rival.cost), p.rival ? 'done' : '');
     row('<img class="icon" src="' + monIcon(D.legend) + '" alt="" style="width:40px;height:40px">', t('legendName') + ': ' + baseName(D.legend),
       a.raid.open ? t('raidNote') + ' · ' + cost(a.raid.cost) : p.league ? t('routeNeed') : t('needLeague'),
       button(p.legend ? t('again') : t('go'), startRaid, !a.raid.open || state.tokens < a.raid.cost), p.legend ? 'done' : '');
     if (a.done) row('', regName(r.current), a.unlock.open ? t('unlockReady') : t('regionDoneNote'), null);
+    // Rematches: the gyms and the League you already beat, for 1 token each and with no prizes but the experience of the fight.
+    if (p.badges > 0 || p.league) {
+      const act = row('', t('rematch'), t('rematchNote'), null, 'rematch').querySelector('.act');
+      for (let g = 0; g < p.badges; g++) {
+        const b = button('', () => startGym(g, true), state.tokens < C.REMATCH_COST);
+        b.innerHTML = tyImg(D.gyms[g][0]) + (g + 1);
+        act.appendChild(b);
+      }
+      if (p.league) act.appendChild(button(t('rematchLeague'), () => startLeague(true), state.tokens < C.REMATCH_COST));
+    }
   }
   // The types of the 3 trainers of a route: the theme of what it leads to first, then two more.
   function unlockRoute(ri) {
@@ -2417,14 +2360,16 @@
     save(); renderTokens(); renderJourney();
   }
   const journeyBack = () => { renderJourney(); $('#journey').classList.remove('hidden'); };
-  function startGym(i) {
+  // rematch: a gym you already beat, for 1 token, with no prizes (the experience of the fight is all it gives).
+  function startGym(i, rematch) {
     const D = REG()[state.regions.current], g = D.gyms[i], p = prog();
-    if (state.tokens < C.GYM_COST || p.badges !== i) return;
+    if (rematch ? i >= p.badges || state.tokens < C.REMATCH_COST : state.tokens < C.GYM_COST || p.badges !== i) return;
     openFight({
-      title: t('gymTrainer', { n: i + 1 }), sub: regName(state.regions.current), cost: C.GYM_COST, max: 6, items: true, gen: regGen(), theme: g[0], back: journeyBack,
+      title: t('gymTrainer', { n: i + 1 }), sub: regName(state.regions.current), cost: rematch ? C.REMATCH_COST : C.GYM_COST, max: 6, items: true, gen: regGen(), theme: g[0], back: journeyBack,
       foes: [{ cls: trainerCls(t('gymTrainer', { n: i + 1 }), g[0]), pic: picOf(g), team: toTeam(g, { size: GYM_SIZE[i], seed: state.regions.current * 100 + i }) }],
       onEnd: (win) => {
         if (!win) return '';
+        if (rematch) return t('rematchWin');
         p.badges = i + 1;
         const why = t('gymWin', { n: p.badges });
         for (let k = 0; k < C.GYM_REWARD.candy; k++) giveItem('candy', why, '');
@@ -2433,14 +2378,14 @@
       },
     });
   }
-  function startLeague() {
+  function startLeague(rematch) {
     const D = REG()[state.regions.current], p = prog();
-    if (state.tokens < C.LEAGUE_COST || p.badges < C.GYMS || p.league) return;
+    if (rematch ? !p.league || state.tokens < C.REMATCH_COST : state.tokens < C.LEAGUE_COST || p.badges < C.GYMS || p.league) return;
     openFight({
-      title: t('champion'), sub: regName(state.regions.current), cost: C.LEAGUE_COST, max: 6, items: true, gen: regGen(), healBetween: true, theme: D.league[4][0], back: journeyBack,
+      title: t('champion'), sub: regName(state.regions.current), cost: rematch ? C.REMATCH_COST : C.LEAGUE_COST, max: 6, items: true, gen: regGen(), healBetween: true, theme: D.league[4][0], back: journeyBack,
       foes: D.league.map((tr, i) => ({ cls: trainerCls(i < 4 ? t('leagueTrainer', { n: i + 1 }) : t('champion'), tr[0]), pic: picOf(tr), team: toTeam(tr, { size: 6, seed: state.regions.current * 100 + 20 + i }) })),
       onStep: (i) => { $('#battle-rank').textContent = t('leagueProg', { n: i }); },
-      onEnd: (win) => { if (win) { p.league = true; return t('leagueWin'); } return t('leagueLose'); },
+      onEnd: (win) => { if (rematch) return win ? t('rematchWin') : ''; if (win) { p.league = true; return t('leagueWin'); } return t('leagueLose'); },
     });
   }
   function startRival() {
@@ -2480,7 +2425,7 @@
   function bubble(kind) {
     const el = $('#pet-emote');
     if (!kind) { el.classList.add('hidden'); return; }
-    const img = { hungry: 'items/berry', dirty: 'items/pail', bored: 'items/ui-ball', sleepy: 'fx/z' }[kind];
+    const img = { hungry: 'items/berry', dirty: 'items/pail', bored: 'items/ui-ball' }[kind];
     el.className = kind === 'heart' ? 'heart' : '';
     el.innerHTML = img ? '<img src="sprites/' + img + '.png" alt="">' : { heart: '♥', cheer: '!', sparkle: '✦', full: '…' }[kind] || '';
   }
@@ -2493,8 +2438,7 @@
   function renderMood() {
     if (emoteTimer) return;
     const p = pet();
-    const night = K.isNightHour(state.settings, new Date(clockNow()).getHours());
-    bubble(p && !away(p) ? K.needOf(p, night, !!state.sleep.since) : null);
+    bubble(p && !away(p) ? K.needOf(p) : null);
   }
   function jump() {
     const m = monEl();
@@ -2503,11 +2447,9 @@
     m.classList.add('jump');
   }
   function react(kind) {
-    if (state.sleep.since) return;
     if (kind === 'cheer') { emote('cheer', 2500); jump(); }
     else if (kind === 'jump') jump();
     else if (kind === 'greet') { emote('heart', 3500); jump(); }
-    else if (kind === 'yawn') emote('sleepy', 6000);
   }
   function hint(text) {
     const el = $('#care-hint');
@@ -2570,11 +2512,11 @@
     const tc = toy.querySelector('.count');
     tc.textContent = wait > 0 ? Math.ceil(wait / 60000) + 'm' : '';
     tc.classList.toggle('hidden', wait <= 0);
-    if (!p || state.sleep.since || away(p)) tool = null;
+    if (!p || away(p)) tool = null;
   }
   function pat() {
     const p = pet();
-    if (!p || state.sleep.since || away(p)) return;
+    if (!p || away(p)) return;
     if (tool === 'berry') {
       if (state.berries <= 0) { hint(t('noBerries')); return; }
       if (p.food >= 99) { emote('full', 1800); hint(t('fullUp')); return; }
@@ -2615,7 +2557,7 @@
   }
   function toyPlay() {
     const p = pet();
-    if (!p || state.sleep.since || away(p)) return;
+    if (!p || away(p)) return;
     if (Date.now() < state.care.toyAt) { hint(t('toyWait', { m: Math.ceil((state.care.toyAt - Date.now()) / 60000) })); return; }
     hint(t('toyDone', { n: C.TOY_PLAY }));
     state.care.toyAt = Date.now() + C.TOY_COOLDOWN;
@@ -2639,13 +2581,12 @@
   $('#care-clean').addEventListener('click', () => setTool('clean'));
   $('#care-toy').addEventListener('click', toyPlay);
   // The companion turns around now and then.
-  setInterval(() => { if (!state.sleep.since && Math.random() < 0.6) monEl().classList.toggle('flip'); }, 25 * 1000);
-  // Greeting at the first look of the day (from 8:00) and a yawn an hour before the night screen.
+  setInterval(() => { if (Math.random() < 0.6) monEl().classList.toggle('flip'); }, 25 * 1000);
+  // Greeting at the first look of the day (from 8:00).
   function dailyMoods() {
     const p = pet(), h = new Date(clockNow()).getHours(), c = state.care;
-    if (!p || state.sleep.since || away(p)) return;
+    if (!p || away(p)) return;
     if (c.greetDay !== today() && h >= C.GIFT_HOUR) { c.greetDay = today(); react('greet'); save(); }
-    else if (c.yawnDay !== today() && (h + 1) % 24 === state.settings.nightFrom) { c.yawnDay = today(); react('yawn'); save(); }
   }
 
   // ---------- Collection ----------
@@ -2842,7 +2783,6 @@
       const daily = state.goals.filter((x) => x.daily);
       state.streak.count = sd;
       state.streak.lastDay = sd === 0 ? null : (daily.length && daily.every(isDone) ? today() : yesterday());
-      if (sd > 0 && state.streak.lastDay === today()) state.perfectFrom = state.perfectFrom || today();
       renderSide();
     }
     if ($('#set-lang').value !== lang) { s.lang = lang = $('#set-lang').value; applyLang(); }
@@ -2907,6 +2847,6 @@
   if (loadFailed) notify({ title: t('saveLostTitle'), note: t('saveLostNote') });
   if (!state.profile.set) openProfile();   // first start after the 2.0 update: name and avatar
   // Debug handle for the browser console.
-  window.__deskdex = { state: () => state, simulate, save, findEncounter, rarity, evoInfo, checkEvolution, boostTypes, useItem, restCheck,
+  window.__deskdex = { state: () => state, simulate, save, findEncounter, rarity, evoInfo, checkEvolution, boostTypes, useItem,
     finishFocus, useTypeItem, openJourney, openMoves, movesOf, types, autoEvery, shinyPctNow, typeShinyPct, encounter, markSeen, playFrames, ENTRIES, castformForm, owns, t, applyLang, name };
 })();

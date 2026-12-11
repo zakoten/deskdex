@@ -11,7 +11,6 @@
   const C = {
     MAX_ID: CFG.maxId || 1025,           // species 1-1025 (Generations I-IX); 386 with --emerald-only
     HOUR,
-    REST_TARGET_MIN: 8 * 60,              // 8 hours of sleep per rest day
     WILD_EVERY: 30 * 60 * 1000,           // a "!" encounter shows up every 30 minutes
     // Focus (flowtime): the timer counts up until you stop it. Rewards grow with the minutes.
     FOCUS_MIN_MIN: 5,                     // shorter sessions give nothing
@@ -56,12 +55,12 @@
     WILD_RARE_CHANCE: 0.25,               // Lv. 50: a quarter of the "!" encounters are at least uncommon
     // Expeditions: the companion leaves and you recall it any time (not below 30% fullness or happiness).
     EXP_MIN_NEED: 30, EXP_MAX_H: 12, EXP_MIN_H: 0.5,   // no fixed length: you recall the companion any time; rewards grow with the time away (12 h at most)
-    EXP_XP_PER_H: 0.5,                    // half a level of experience per hour
+    EXP_XP_PER_H: 1,                      // a level of experience per hour
     EXP_CLEAN_LOSS: 30,
     // Tokens pay for the minigames: one per goal ticked for the first time in the day.
     TOKEN_MAX: 30, SAFARI_COST: 1,
     // Safari Zone: Safari Balls, then catch and flee odds in % by rarity (common, uncommon, rare, legendary).
-    BATTLE_COST: 1, BATTLE_TEAM: 3,
+    BATTLE_COST: 0, BATTLE_TEAM: 3,   // Training is free: it only gives experience
     SAFARI_BALLS: 6, SAFARI_CATCH: [60, 40, 25, 10], SAFARI_FLEE: [10, 15, 25, 35],
   };
   C.TYPE_IDS = Array.from({ length: 18 }, (_, i) => i + 1);   // the 18 types, Fairy included
@@ -172,7 +171,7 @@
   C.REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'paldea'];
   C.GYMS = 8; C.LEAGUE_SIZE = 5;
   C.REGION_COUNT = Math.min(C.REGIONS.length, CFG.maxGen || 9);   // the 3 of Emerald in the --emerald-only variant
-  C.GYM_COST = 3; C.LEAGUE_COST = 20; C.RIVAL_COST = 3; C.UNLOCK_COST = 5;
+  C.GYM_COST = 3; C.REMATCH_COST = 1; C.LEAGUE_COST = 20; C.RIVAL_COST = 3; C.UNLOCK_COST = 5;
   C.RAID_COST = 1;                         // after the first win (the first attempts are free)
   C.GYM_REWARD = { candy: 5, typeItems: 5 };
   C.RAID_LEVEL = 100; C.RAID_TEAM = 6;
@@ -294,16 +293,13 @@
       { type: theme, lv: lvl(base + 2), minRarity: last },
     ] };
   }
-  // After a Training battle: an item for a win and a type item every 5 wins (wins: all the wins so far, this one included).
-  const battleReward = (win, wins) => ({ item: win, typeItem: win && wins > 0 && wins % 5 === 0 });
-
-  // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
-  function needOf(p, nightNow, sleeping) {
-    if (!p || sleeping) return null;
+  // What the companion needs most right now (the speech bubble): hungry, dirty, bored, or null.
+  function needOf(p) {
+    if (!p) return null;
     if (p.food < 40) return 'hungry';
     if ((p.clean == null ? 100 : p.clean) < 40) return 'dirty';
     if (p.play < 40) return 'bored';
-    return nightNow ? 'sleepy' : null;
+    return null;
   }
 
   function isNightHour(settings, hour) {
@@ -317,8 +313,6 @@
     const d = new Date(ts);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-  // A "rest day" runs from noon to noon, so a whole night counts together.
-  const restKey = (ts) => dayStr(ts - 12 * HOUR);
 
   // ---------- Streak and shiny odds ----------
   // The streak is still alive if its last day is today or yesterday.
@@ -550,7 +544,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, makeTrainer, battleReward,
-    dayStr, restKey, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, makeTrainer,
+    dayStr, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

@@ -46,8 +46,6 @@
         <span id="mon"><img id="avatar" alt=""></span>
         <!-- Mood bubble: what the companion needs or feels -->
         <span id="pet-emote" class="hidden"></span>
-        <!-- Sleep: the "Z" letters of Emerald's Sleep status animation -->
-        <span id="pet-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span>
       </button>
       <!-- Expedition: a piece of the overworld with Pokémon walking around -->
       <div id="ow" class="hidden"><div id="ow-actors"></div><div id="ow-top"></div></div>
@@ -63,9 +61,8 @@
     </div>
     <div id="info" class="card">
       <button id="exp-btn" class="btn ghost" aria-label="Expedition" data-i18n-aria="expAria"><img src="sprites/items/rope.png" alt=""></button>
-      <button id="sleep-btn" class="btn ghost" aria-label="Put to sleep"><img src="sprites/fx/z.png" alt=""></button>
       <div id="pet-perks"></div>
-      <div class="name-row"><div id="avatar-name" class="pixel">—</div><img id="pet-slp" class="hidden" src="sprites/fx/slp.png" alt="SLP"></div>
+      <div class="name-row"><div id="avatar-name" class="pixel">—</div></div>
       <div id="pet-level"></div>
       <div id="pet-buffs"></div>
       <div id="pet-alive">
@@ -74,7 +71,6 @@
         <div class="stat" data-info="infoClean"><span data-i18n="statClean">Cleanliness</span><div class="bar"><i id="b-clean"></i></div><em></em></div>
 
         <div class="stat" data-info="infoXp"><span data-i18n="statXp">Exp.</span><div class="bar xp"><i id="b-xp"></i></div><em id="v-xp"></em></div>
-        <div class="stat" data-info="infoRest"><span data-i18n="statRest">Rest</span><div class="bar rest"><i id="b-rest"></i></div><em id="pet-rest"></em></div>
         <div id="pet-evo" class="muted tiny"></div>
         <button id="moves-open" class="btn ghost" aria-label="Moves"></button>
       </div>
@@ -351,12 +347,11 @@
   </div>
 </div>
 
-<!-- Night / sleep: almost all black for AMOLED screens -->
+<!-- Night: almost all black for AMOLED screens -->
 <div id="night" class="hidden">
   <div id="night-box">
     <div id="night-clock" class="pixel">--:--</div>
-    <div id="night-mon"><img id="night-avatar" alt=""><span id="night-zz" class="zfx hidden"><img src="sprites/fx/z.png" alt=""><img src="sprites/fx/z.png" alt=""></span></div>
-    <div id="night-hint" class="muted"></div>
+    <div id="night-mon"><img id="night-avatar" alt=""></div>
   </div>
 </div>
 

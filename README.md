@@ -4,7 +4,7 @@
 
 Turn an old Android phone into an always-on desk screen: clock, weather, a focus timer and a short
 list of daily goals. Every goal you complete feeds and plays with a small pixel-art companion that
-grows, evolves, sleeps at night and brings encounters to collect.
+grows, evolves and brings encounters to collect.
 
 This is a non-profit fan project. **This repository contains no game graphics or data**: a script
 downloads them to your own computer from the public sources listed below.
@@ -83,8 +83,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
   they repeat. Completing one feeds or cheers up your companion, gives experience and can trigger
   an encounter.
 - **Companion**: it gets hungry and sad if you neglect it, which slows its growth (below 30% fullness or
-  happiness it does not grow and cannot go on expeditions). It never faints and never loses levels. It levels up,
-  evolves, and sleeps at night: put it to bed, and 8 hours of rest give bonus experience.
+  happiness it does not grow and cannot go on expeditions). It never faints and never loses levels. It levels up
+  and evolves. The screen goes almost black in the night hours of the settings, to save power.
 - **Encounters and collection**: new species join your team; duplicates turn into Rare Candy. Tap a
   team member in the collection to make it your companion. The weather favours some types.
 - **Streak**: consecutive days with all the *every day* goals done. Every 3, 7 and 30 days you get a better
@@ -106,7 +106,7 @@ guide for your exact model: unlocking the bootloader erases the phone.
   wind, night), and below 5 °C Ice and Steel are favoured even where it never snows.
 - **Ribbons and perks**: collection ribbons at level 25, 50, 75 and 100 (bronze, silver, gold, prismatic), and companion perks as it grows
   (affinity, insight, foraging, luck).
-- **Expeditions**: send the companion out with one tap and recall it whenever you like (rewards grow with the time away, up to 12 hours); the main type decides where it goes
+- **Expeditions**: send the companion out with one tap and recall it whenever you like (rewards grow with the time away, up to 12 hours; a level of experience per hour); the main type decides where it goes
   and what it brings back. Each region has its own scenes and places (forest, cave, volcano, sea...), animated like the games
   with wild Pokémon walking around the explorer. Every 30 minutes a passing Pokémon has a chance to
   join, and it joins your team when the expedition ends, at a random level that depends on your
@@ -125,7 +125,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
   Pokémon of the region's generation (the only ones that can fight there; never below their original level), evolved to the form they have at that level, with teams of 3 to 6
   Pokémon of their type; route trainers are 5 levels lower. In these fights you can use a Hyper Potion
   (heals the Pokémon in the field), an Ether (restores its PP) and a Revive (brings back a fainted Pokémon with half
-  its HP), once each per fight; they take the turn.
+  its HP), once each per fight; they take the turn. Once you have beaten a gym or the League you can
+  fight it again from the **Rematches** row: 1 token, with no prizes but the experience of the fight.
   Every Pokémon in the team you picked for the fight gets experience for each opposing Pokémon that faints, as if it had
   fought, the whole amount to all of them (even those that never entered the field or fainted), using the games' formula: the higher the defeated Pokémon's level and base experience, the
   more it gives, and the lower the level of the one that receives it, the more it gains. A Lv. 100 gains almost nothing
@@ -139,9 +140,9 @@ guide for your exact model: unlocking the bootloader erases the phone.
   Emerald's battle particles, by type and move (a tap on the arena speeds it up).
 - **Player page** (tap your avatar): name and avatar, the *location* that decides the encounters (90% its generation, 10% the other unlocked ones, or *None* for every unlocked generation equally) and the gym badges of every region.
 - **Games**: tokens (up to 30) come from every daily goal ticked for the first time in a day, one per
-  hour of expedition, one per 2 hours of sleep and one per 4 hours of focus (the time does not have to
-  be consecutive). Spend them on the **Safari Zone** (6 balls, bait and rocks change the odds), on **Training** (your team of up
-  to 3 against a type trainer, with moves) or on the **Journey**.
+  hour of expedition and one per 4 hours of focus (the time does not have to be consecutive). Spend
+  them on the **Safari Zone** (6 balls, bait and rocks change the odds) or on the **Journey**. **Training** (your team of up
+  to 3 against a type trainer, with moves) is free and gives only experience.
 - **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 

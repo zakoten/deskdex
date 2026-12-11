@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 (2026-12-11)
+
+### Added
+- **Rematches.** A new "Rematches" row in the Journey lets you fight again any gym you already beat, and the League once you are the Champion. They cost 1 token each and have no prizes: only the experience of the fight (the whole team gets it, as in every fight). They use the same teams and levels as the first time, and the same items (Hyper Potion, Ether, Revive).
+
+### Changed
+- **More experience from expeditions:** a level per hour instead of half a level (12 hours: 12 levels, 18 with the care bonus).
+- **The sleep is gone.** There is no sleep button, no "Rest" bar, no tokens from sleeping and no bonus level for 8 hours of rest; the perfect day went with it. The night screen stays (it goes almost black in the night hours of the settings, and a tap lights it up for a minute). At night fullness and happiness fall more slowly, and expeditions can run through the night. Tokens now come from the daily goals (the first time each day), expeditions (one per hour) and focus (one per 4 hours).
+- **Training is free and gives only experience.** No more items or type items for wins: with no cost, they would have brought back the endless Rare Candy loop of 2.0.
+
 ## 2.0.3 (2026-12-11)
 
 ### Changed

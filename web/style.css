@@ -168,24 +168,11 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 #pet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
 #scene { height: 100%; aspect-ratio: 3 / 2; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
   background: #1d2a3a center / 100% 100% no-repeat; image-rendering: pixelated; transition: filter 1s; }
-#pet.sleeping #scene { filter: brightness(.55); }
 /* The platform is drawn at the middle of the picture (50% / 62.5%): the companion's feet stand on its centre. --foot is the empty space under that
    sprite's feet (sprites/feet.js), so the feet themselves land on it. */
 #pet-sprite-btn { touch-action: none; background: none; border: 0; padding: 0; position: absolute; left: 50%; top: calc(62.5% + 9px * var(--k, 1)); transform: translate(-50%, calc(-100% + var(--foot, 0px) * var(--k, 1))); }
 #avatar { width: calc(112px * var(--k, 1)); height: calc(112px * var(--k, 1)); display: block; transform-origin: 50% calc(100% - var(--foot, 0px) * var(--k, 1)); animation: bob 2.4s steps(1) infinite; }
 #avatar:not([src]) { visibility: hidden; }
-#pet.sleeping #avatar { animation: none; }
-/* Sleep: two Emerald "Z" letters (Sleep status animation) float up on the right, the second half a second later. */
-.zfx { position: absolute; right: -10px; top: -8px; width: 60px; height: 70px; pointer-events: none; }
-.zfx img { position: absolute; left: 0; bottom: 0; width: 32px; height: 32px; opacity: 0; transform-origin: 50% 50%;
-  animation: sleepz 2.4s linear infinite; }
-.zfx img + img { animation-delay: .5s; }
-@keyframes sleepz {
-  0% { transform: translate(0, 0) scale(.4); opacity: 0; }
-  12% { opacity: 1; }
-  70% { opacity: 1; }
-  100% { transform: translate(26px, -40px) scale(1); opacity: 0; }
-}
 /* Flip (it turns around now and then) and jump (cheering) share one transform through --fx */
 #mon { display: block; transform: scaleX(var(--fx, 1)); }
 #mon.flip { --fx: -1; }
@@ -207,12 +194,10 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .care-btn .count { right: -4px; top: -4px; min-width: 16px; height: 16px; font-size: 7px; line-height: 16px; padding: 0 3px; }
 #care-hint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: max-content; max-width: 92%; text-align: center;
   background: rgba(10, 13, 20, .82); border-radius: 8px; padding: 4px 10px; font-size: 8px; }
-#pet.sleeping #care { display: none; }
 /* Breathing: the sprite stretches up from its feet, it never leaves the platform. */
 @keyframes bob { 0% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
 #info { position: relative; padding: 6px 14px; display: flex; flex-direction: column; justify-content: safe center; gap: 3px; min-width: 0; min-height: 0; overflow-y: auto; }
 .name-row { display: flex; align-items: center; gap: 8px; }
-#pet-slp { width: 48px; height: 12px; }
 #avatar-name { font-size: 14px; line-height: 1.2; }
 #pet.shiny #avatar-name { color: var(--shiny); }
 #pet-level { display: flex; align-items: center; gap: 10px; }
@@ -230,18 +215,14 @@ img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s st
 .bar i.mid { background: var(--warn); }
 .bar i.low { background: var(--bad); }
 .bar.xp i { background: var(--xp); }
-.bar.rest i { background: #9b8cff; }
 #pet-evo { margin-top: 2px; }
-/* Sleep: just the Z icon, in the top right corner of the info card */
-#sleep-btn { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
-#sleep-btn img { width: 22px; height: 22px; }
-#exp-btn { position: absolute; top: 8px; right: 54px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+/* Expedition: just the rope icon, in the top right corner of the info card */
+#exp-btn { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #exp-btn img { width: 24px; height: 24px; }
 #scene-away { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); font-size: 9px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }
 #pet.away #mon, #pet.away #care, #pet.away #pet-emote { visibility: hidden; }
 #pet.away #info .stat { opacity: .5; }
 #pet.away #pet-evo { display: none; }
-#pet.sleeping #sleep-btn { border-color: var(--xp); background: rgba(111, 168, 255, .15); }
 .portrait #pet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .portrait #scene { width: 100%; height: auto; }
 .portrait .stat { grid-template-columns: 11.2em minmax(0, 1fr) auto; }
@@ -327,9 +308,7 @@ button.rrow b { font-size: 9px; }
 #night-clock { font-size: 36px; color: #3a3f4a; }
 #night-avatar { width: 96px; height: 96px; opacity: .35; filter: grayscale(.6); }
 #night-mon { position: relative; }
-#night-zz { opacity: .35; filter: grayscale(.6); }
 #night-avatar:not([src]) { display: none; }
-#night-hint { color: #3a3f4a; font-size: 8px; white-space: nowrap; }
 
 /* Games menu and Safari Zone */
 #games-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
@@ -460,6 +439,10 @@ button.rrow b { font-size: 9px; }
 .jrow img.ty { width: 36px; height: 14px; image-rendering: pixelated; }
 .jrow .sub { display: block; color: var(--muted); font-size: 7px; margin-top: 2px; }
 .jrow.done { opacity: .6; }
+.jrow.rematch { grid-template-columns: minmax(0, 1fr); }
+.jrow.rematch .ic { display: none; }
+.jrow.rematch .act { display: flex; flex-wrap: wrap; gap: 4px; }
+.jrow.rematch .act .btn { display: inline-flex; align-items: center; gap: 4px; }
 .badges { display: flex; gap: 4px; }
 .badges i { width: 14px; height: 14px; border-radius: 50%; background: #2a3248; display: inline-block; }
 .badges i.on { background: var(--accent); }
@@ -631,7 +614,7 @@ button.rrow b { font-size: 9px; }
 [data-info].tapped { animation: tapped .35s ease-out; }
 @keyframes tapped { 0% { filter: brightness(1.6); } 100% { filter: none; } }
 
-/* Medals: top left of the card, level with the expedition and sleep buttons */
+/* Medals: top left of the card, level with the expedition button */
 #pet-perks { position: absolute; left: 14px; top: 8px; height: 36px; margin: 0; align-items: center; flex-wrap: nowrap; }
 #pet-perks .perk img { width: 18px; height: 21px; }
 #info { padding-top: 50px; }
@@ -686,7 +669,7 @@ button.rrow b { font-size: 9px; }
 #pet-buffs .chip img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; flex: none; }
 @media (max-height: 460px) { #pet-buffs .chip img { width: 16px; height: 16px; } }
 
-#sleep-btn.off, #exp-btn.off { opacity: .35; filter: grayscale(1); }
+#exp-btn.off { opacity: .35; filter: grayscale(1); }
 
 #exp-btn.recall { border-color: var(--accent); background: rgba(245, 200, 66, .12); }
 

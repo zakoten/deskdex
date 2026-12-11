@@ -4,7 +4,7 @@
 
 Un vecchio telefono Android diventa uno schermo fisso da scrivania: orologio, meteo, timer di
 concentrazione e una lista di obiettivi del giorno. Ogni obiettivo completato sfama e fa giocare un
-piccolo compagno in pixel art da accudire, che cresce, si evolve, dorme di notte e porta incontri
+piccolo compagno in pixel art da accudire, che cresce, si evolve e porta incontri
 da collezionare.
 
 È un progetto personale fatto da un fan, senza scopo di lucro. **Questo repository non contiene
@@ -87,8 +87,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   ripetono. Completarne uno sfama o rallegra il compagno, dà esperienza e può far partire un
   incontro.
 - **Compagno**: se lo trascuri ha fame ed è triste, e cresce più piano (sotto il 30% di sazietà o
-  felicità non cresce e non può andare in spedizione). Non va mai KO e non perde mai livelli. Sale di livello,
-  si evolve e di notte dorme: mettilo a letto, e 8 ore di riposo danno esperienza in più.
+  felicità non cresce e non può andare in spedizione). Non va mai KO e non perde mai livelli. Sale di livello
+  e si evolve. Nelle ore notturne delle impostazioni lo schermo diventa quasi nero, per risparmiare energia.
 - **Incontri e collezione**: le specie nuove entrano in squadra, i doppioni diventano Caramelle
   Rare. Nella collezione tocca un membro della squadra per farlo diventare il compagno. Il meteo
   favorisce alcuni tipi.
@@ -112,7 +112,7 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   neve, vento, notte), e sotto i 5 °C Ghiaccio e Acciaio sono favoriti anche dove non nevica mai.
 - **Coccarde e doti**: coccarde nella collezione a livello 25, 50, 75 e 100 (bronzo, argento, oro, prismatica), e doti del compagno man mano
   che cresce (affinità, intuito, raccolta, fortuna).
-- **Spedizioni**: manda il compagno fuori con un tocco e richiamalo quando vuoi (le ricompense crescono col tempo fuori, fino a 12 ore); il tipo principale decide dove va e cosa
+- **Spedizioni**: manda il compagno fuori con un tocco e richiamalo quando vuoi (le ricompense crescono col tempo fuori, fino a 12 ore; un livello di esperienza all'ora); il tipo principale decide dove va e cosa
   riporta. Ogni regione ha le sue scene e i suoi luoghi (bosco, grotta, vulcano, mare...), animati come nei giochi con Pokémon
   selvatici che camminano intorno all'esploratore. Ogni 30 minuti un Pokémon di passaggio ha una
   probabilità di unirsi, ed entra in squadra alla fine della spedizione, a un livello casuale che
@@ -131,7 +131,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   migliori della generazione della regione, gli unici che possono combattere lì (mai sotto il loro livello originale), evoluti alla forma che hanno a quel livello, con squadre da 3 a 6
   Pokémon del loro tipo; gli allenatori dei percorsi sono 5 livelli sotto. In queste lotte puoi usare un'Iperpozione
   (cura del tutto il Pokémon in campo), un Etere (ripristina i PP) e un Revitalizzante (rianima un Pokémon esausto con
-  metà dei PS), una volta ciascuno per lotta: usarli consuma il turno.
+  metà dei PS), una volta ciascuno per lotta: usarli consuma il turno. Dopo aver battuto una palestra o la Lega puoi
+  rifarla dalla riga **Rivincite**: 1 gettone, senza premi a parte l'esperienza della lotta.
   Ogni Pokémon della squadra scelta per la lotta prende esperienza per ogni avversario che va KO, come se avesse
   lottato, la quantità intera a tutti (anche a quelli che non sono mai entrati in campo o sono esausti), con la formula dei giochi: più il Pokémon sconfitto ha livello ed esperienza base alti, più ne dà,
   e più è basso il livello di chi la riceve, più ne guadagna. Un Lv. 100 prende quasi niente da un Lv. 99, ma un Lv. 5
@@ -147,10 +148,9 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   Smeraldo, per tipo e per mossa (un tocco sull'arena lo accelera).
 - **Pagina giocatore** (tocca l'avatar): nome e avatar, la *location* che decide gli incontri (90% la sua generazione, 10% le altre sbloccate, oppure *Nessuna* per tutte le generazioni sbloccate alla pari) e le medaglie delle palestre di ogni regione.
 - **Giochi**: i gettoni (fino a 30) arrivano da ogni obiettivo giornaliero spuntato per la prima volta
-  nel giorno, uno per ogni ora di spedizione, uno ogni 2 ore di sonno e uno ogni 4 ore di focus (il
-  tempo non deve essere consecutivo). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità), in un
-  **Allenamento** (la tua squadra fino a 3 contro un allenatore di tipo, con le mosse) o nel
-  **Viaggio**.
+  nel giorno, uno per ogni ora di spedizione e uno ogni 4 ore di focus (il tempo non deve essere
+  consecutivo). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità) o nel
+  **Viaggio**. L'**Allenamento** (la tua squadra fino a 3 contro un allenatore di tipo, con le mosse) è gratis e dà solo esperienza.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.
