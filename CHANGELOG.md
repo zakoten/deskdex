@@ -1,11 +1,11 @@
 # Changelog
 
-## 2.0.1 (unreleased)
+## 2.0.1 (2026-12-11)
+
+This release includes everything planned for 2.0.0.
 
 ### Fixed
 - Leaving a fight in the middle of a turn no longer leaves the buttons of the next fight switched off, so moves can be chosen again.
-
-## 2.0.0 (unreleased)
 
 ### Battles
 - **Move animations**: every turn is played event by event (lunge, projectiles, beams, rain, bursts, flashes, bars going down, KOs, switches) with the Emerald battle particles chosen by type and move category, and about 50 moves with their own animation. A tap on the arena speeds the turn up. The particles come from `tools/make_battle_fx.py` and are not in the repository.
