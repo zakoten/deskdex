@@ -105,7 +105,9 @@
     s.streak = s.streak || { count: 0, lastDay: null };
     s.milestones = s.milestones || [];
     s.tokens = s.tokens || 0;
-    s.battle = Object.assign({ rank: 0, best: 0 }, s.battle || {});
+    delete s.battle;
+    s.daycare = (Array.isArray(s.daycare) ? s.daycare : []).filter((e) => e && s.pets.some((p) => p.uid === e.uid)).slice(0, C.DAYCARE_MAX);   // { uid, since, rolls }
+    s.eggs = Array.isArray(s.eggs) ? s.eggs : [];   // { type, hatchAt }: hatchAt is null while the egg waits in the bag
     s.exp = s.exp || null;   // { uid, biome, startedAt, joins, rolls } while the companion is away (no fixed end: it is recalled)
     // Highest level reached by each collection entry (medals). Saves start from the levels of the current team.
     s.best = s.best || {};
@@ -264,9 +266,9 @@
   // Android Back key (called by MainActivity): dismisses the current card, otherwise closes the panels.
   window.deskdexBack = () => {
     if (showing) { nextCard(); return; }
-    // A fight or a Safari that is only hidden would stay open in memory and block the next one.
+    // A fight that is only hidden would stay open in memory and block the next one.
     if (battle) { closeBattle(); return; }
-    if (safari) { closeSafari(); return; }
+    stopWorld(yardWorld);
     document.querySelectorAll('.overlay:not(.hidden)').forEach((o) => o.classList.add('hidden'));
   };
 
@@ -339,6 +341,8 @@
     }
     state.lastTick = now;
     expJoins(now);
+    daycareTick(now);
+    hatchTick(now);
     const night = K.isNightHour(state.settings, new Date(now).getHours());   // at night the needs fall more slowly
 
     const p = pet();
@@ -520,6 +524,7 @@
     const cur = pet();
     if (cur && cur.uid === petUid) return true;
     if (state.exp) { hint(t('awayNoSwap')); return false; }
+    if (inDaycare(state.pets.find((p) => p.uid === petUid))) { hint(t('dcBusy')); return false; }
     state.companion = petUid;
     save();
     renderPet();
@@ -903,7 +908,9 @@
     document.querySelectorAll('#bag .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === bagTab));
     const nTypes = Object.values(state.tbag).reduce((a, b) => a + b, 0);
     document.querySelector('#bag .tab[data-tab="types"]').textContent = t('tabTypes') + (nTypes ? ' (' + nTypes + ')' : '');
+    document.querySelector('#bag .tab[data-tab="eggs"]').textContent = t('tabEggs') + (state.eggs.length ? ' (' + state.eggs.length + ')' : '');
     if (bagTab === 'types') { renderTypeBag(); return; }
+    if (bagTab === 'eggs') { renderEggs(); return; }
     $('#bag-hint').textContent = state.next.shinyMult > 1 ? t('nextActive', { x: itemName('charm') }) : '';
     renderEntries(Object.keys(C.ITEM_WEIGHTS).map((k) => {
       const why = itemUsable(k);
@@ -1026,52 +1033,57 @@
     10: 'cave', 11: 'water', 12: 'tall_grass', 13: 'building', 14: 'sky', 15: 'sky', 16: 'cave', 17: 'cave', 18: 'sky' };
   // Scenes of expeditions move like the games do: water, flowers, steam and lava. A scene with `frames` has a strip with all
   // of them stacked (<key>-anim.png) and one frame is shown at a time.
-  let sceneAnim = null;
-  // The picture of an expedition must line up with the layer of the actors and of the tops (#ow, which keeps the 3:2 shape
-  // and covers the scene), whatever the shape of the scene is: the background is sized and placed from its real rectangle.
-  // sceneArt: { key, F, i, x, y, h } (frames, current frame, offset and height of one frame of #ow inside the scene).
-  let sceneArt = null;
-  function showSceneFrame() {
-    if (!sceneArt || !sceneArt.h) return;
-    const a = sceneArt;
-    $('#scene').style.backgroundPosition = a.x + 'px ' + (a.y - a.i * a.h) + 'px';
-    if (a.F > 1) $('#ow-top').style.backgroundPosition = '0 ' + (a.i * 100 / (a.F - 1)) + '%';
+  // A world is a place where Pokémon walk: the scene of the home screen during an expedition, the yard of the Day Care.
+  //   art: { key, F, i, x, y, h } (frames, current frame, offset and height of one frame of the layer `ow` inside `scene`);
+  //   anim: the timer of the frames; run: what is going on (see startWorld).
+  // The picture must line up with the layer of the actors and of the tops (the `ow` element keeps the 3:2 shape and covers the
+  // scene), whatever the shape of the scene is: the background is sized and placed from its real rectangle.
+  function newWorld(scene, ow, top, layer) { return { scene, ow, top, layer, art: null, anim: null, run: null }; }
+  const homeWorld = newWorld($('#scene'), $('#ow'), $('#ow-top'), $('#ow-actors'));
+  const yardWorld = newWorld($('#dc-scene'), $('#dc-ow'), $('#dc-top'), $('#dc-actors'));
+  const worlds = [homeWorld, yardWorld];
+  function showSceneFrame(w) {
+    const a = w.art;
+    if (!a || !a.h) return;
+    w.scene.style.backgroundPosition = a.x + 'px ' + (a.y - a.i * a.h) + 'px';
+    if (a.F > 1) w.top.style.backgroundPosition = '0 ' + (a.i * 100 / (a.F - 1)) + '%';
   }
-  function layoutSceneArt() {
-    const a = sceneArt, sc = $('#scene'), ow = $('#ow');
-    if (!a || ow.classList.contains('hidden')) return;
-    const r = sc.getBoundingClientRect(), b = ow.getBoundingClientRect();
+  function layoutSceneArt(w) {
+    const a = w.art, sc = w.scene;
+    if (!a || w.ow.classList.contains('hidden')) return;
+    const r = sc.getBoundingClientRect(), b = w.ow.getBoundingClientRect();
     if (!b.width || !b.height) return;
     // Rectangles are in screen pixels: a page that is zoomed or scaled (a resized preview, a pane) needs them in CSS pixels.
     const k = sc.offsetWidth ? r.width / sc.offsetWidth : 1;
     a.x = (b.left - r.left) / k - sc.clientLeft; a.y = (b.top - r.top) / k - sc.clientTop; a.h = b.height / k;
     sc.style.backgroundSize = (b.width / k) + 'px ' + (a.h * a.F) + 'px';
-    $('#ow-top').style.backgroundSize = '100% ' + (a.F * 100) + '%';
-    showSceneFrame();
+    w.top.style.backgroundSize = '100% ' + (a.F * 100) + '%';
+    showSceneFrame(w);
   }
-  function stopSceneAnim() {
-    if (sceneAnim) clearInterval(sceneAnim.id);
-    sceneAnim = null; sceneArt = null;
-    const sc = $('#scene');
-    sc.style.backgroundSize = ''; sc.style.backgroundPosition = '';
+  function stopSceneAnim(w) {
+    if (w.anim) clearInterval(w.anim.id);
+    w.anim = null; w.art = null;
+    w.scene.style.backgroundSize = ''; w.scene.style.backgroundPosition = '';
   }
-  function paintSceneArt(key) {
-    const def = window.OWSCENES[key], sc = $('#scene'), top = $('#ow-top');
+  // Scenes move like the games do: water, flowers, steam and lava. A scene with `frames` has a strip with all of them
+  // stacked (<key>-anim.png) and one frame is shown at a time.
+  function paintSceneArt(w, key) {
+    const def = window.OWSCENES[key];
     const F = def.frames || 1;
-    if (F >= 2 && sceneAnim && sceneAnim.key === key) { layoutSceneArt(); return; }
-    stopSceneAnim();
+    if (F >= 2 && w.anim && w.anim.key === key) { layoutSceneArt(w); return; }
+    stopSceneAnim(w);
     const suffix = F >= 2 ? '-anim' : '';
-    sc.style.backgroundImage = 'url(sprites/scene/' + key + suffix + '.png)';
-    top.style.backgroundImage = 'url(sprites/scene/' + key + '-top' + suffix + '.png)';
-    sceneArt = { key, F, i: 0, x: 0, y: 0, h: 0 };
-    layoutSceneArt();
+    w.scene.style.backgroundImage = 'url(sprites/scene/' + key + suffix + '.png)';
+    w.top.style.backgroundImage = 'url(sprites/scene/' + key + '-top' + suffix + '.png)';
+    w.art = { key, F, i: 0, x: 0, y: 0, h: 0 };
+    layoutSceneArt(w);
     // Every frame also re-reads the geometry, so a resize that no observer caught heals itself.
-    if (F >= 2) sceneAnim = { key, id: setInterval(() => { sceneArt.i = (sceneArt.i + 1) % F; layoutSceneArt(); }, window.OWSCENES_FRAME_MS || 267) };
+    if (F >= 2) w.anim = { key, id: setInterval(() => { w.art.i = (w.art.i + 1) % F; layoutSceneArt(w); }, window.OWSCENES_FRAME_MS || 267) };
   }
   function setScene(p) {
     const sk = state.exp && sceneKey(state.exp);
-    if (sk) { paintSceneArt(sk); return; }
-    stopSceneAnim();
+    if (sk) { paintSceneArt(homeWorld, sk); return; }
+    stopSceneAnim(homeWorld);
     $('#scene').style.backgroundImage = 'url(sprites/bg/' + (SCENES[types(p.id)[0]] || 'building') + '.png)';
   }
   function renderPet() {
@@ -1233,17 +1245,25 @@
   // 30 minutes of the expedition a passing Pokémon may join (rolled in the clock tick, see expJoins), and joins the
   // team when the expedition ends. The walking strips are 6 frames: down, up, left (two each); right is left flipped.
   const OW_TICK = 700;
-  let ow = null;   // { biome, actors: [], timer, frameTimer }
   const owKey = (id, form) => entryKey(id, normForm(id, form));
-  function owActor(layer, grid, id, form, shiny, opts) {
-    const el = document.createElement('div');
+  function owActor(w, grid, id, form, shiny, opts) {
+    const layer = w.layer, el = document.createElement('div');
     el.className = 'ow-mon';
     layer.appendChild(el);
     const a = Object.assign({ el, x: 0, y: 0, dir: 0, frame: 0, size: 32, strip: true, moving: false }, opts || {});
     // On the water of a sea scene they swim: the feet are under the surface and a ripple spreads around them.
-    if (ow && ow.water) { a.swim = true; a.rip = document.createElement('i'); a.rip.className = 'ow-rip'; layer.appendChild(a.rip); el.style.clipPath = 'inset(0 0 16% 0)'; }
+    if (w.run && w.run.water) { a.swim = true; a.rip = document.createElement('i'); a.rip.className = 'ow-rip'; layer.appendChild(a.rip); el.style.clipPath = 'inset(0 0 16% 0)'; }
     owSkin(a, grid, id, form, shiny);
     return a;
+  }
+  // The two old people of the Day Care: they stand still and sometimes turn (down, left or right).
+  function owNpc(w, who, x, y) {
+    const el = document.createElement('div');
+    el.className = 'ow-mon';
+    el.style.backgroundImage = 'url(sprites/scene/daycare-' + who + '.png)';
+    el.style.backgroundSize = '300% 100%';
+    w.layer.appendChild(el);
+    return { el, x, y, dir: 0, frame: 0, size: 32, strip: false, npc: true, moving: false };
   }
   // Loads the walking strip of a Pokémon into an actor (again when it evolves while it is away).
   function owSkin(a, grid, id, form, shiny) {
@@ -1270,13 +1290,14 @@
   }
   // Position of an actor: its feet stand at the bottom centre of its tile (tiles are 16 px of a 240x160 picture).
   function place(a, grid, animate) {
-    const el = a.el, W = 240, H = 160, s = a.size;
-    el.style.width = (100 * s / W) + '%';
+    const el = a.el, W = 240, H = 160, s = a.size, sw = a.npc ? 16 : s;   // people are 16 x 32, Pokémon square
+    el.style.width = (100 * sw / W) + '%';
     el.style.height = (100 * s / H) + '%';
     el.style.transition = animate ? 'left ' + OW_TICK + 'ms linear, top ' + OW_TICK + 'ms linear' : 'none';
-    el.style.left = (100 * (a.x * 16 + 8 - s / 2) / W) + '%';
+    el.style.left = (100 * (a.x * 16 + 8 - sw / 2) / W) + '%';
     el.style.top = (100 * (a.y * 16 + 16 - s) / H) + '%';
     el.style.zIndex = a.y;
+    if (a.npc) { el.style.backgroundPosition = (a.dir === 2 ? 50 : a.dir === 3 ? 100 : 0) + '% 0'; return; }
     if (a.rip) {
       const r = a.rip.style;
       r.transition = el.style.transition;
@@ -1309,17 +1330,18 @@
     a.dir = i; a.x += DIRS[i][0]; a.y += DIRS[i][1];
     return true;
   }
-  function owTick() {
-    if (!ow || document.visibilityState === 'hidden') return;
-    const grid = ow.grid;
-    for (const a of ow.actors) {
-      a.moving = owStep(a, grid, ow.actors);
+  function owTick(w) {
+    if (!w.run || document.visibilityState === 'hidden') return;
+    const grid = w.run.grid;
+    for (const a of w.run.actors) {
+      if (a.npc) { if (Math.random() < 0.2) { a.dir = [0, 2, 3][Math.floor(Math.random() * 3)]; place(a, grid, false); } continue; }
+      a.moving = owStep(a, grid, w.run.actors);
       place(a, grid, a.moving);
     }
   }
-  function owFrames() {
-    if (!ow) return;
-    for (const a of ow.actors) if (a.moving) { a.frame ^= 1; place(a, ow.grid, true); }
+  function owFrames(w) {
+    if (!w.run) return;
+    for (const a of w.run.actors) if (a.moving) { a.frame ^= 1; place(a, w.run.grid, true); }
   }
   // The tiles of the largest connected walkable area of a scene grid.
   function largestArea(walk) {
@@ -1356,48 +1378,62 @@
     }
     return any;
   }
-  function stopExpScene() {
-    if (!ow) return;
-    clearInterval(ow.timer); clearInterval(ow.frameTimer);
-    ow = null;
-    $('#ow').classList.add('hidden');
-    $('#ow-actors').innerHTML = '';
-    stopSceneAnim();
+  function stopWorld(w) {
+    if (!w.run) return;
+    clearInterval(w.run.timer); clearInterval(w.run.frameTimer);
+    w.run = null;
+    if (w === homeWorld) w.ow.classList.add('hidden');
+    w.layer.innerHTML = '';
+    stopSceneAnim(w);
   }
+  // Starts a world on a scene: its picture, its walkable grid and the list of actors that the caller fills in; runWorld starts the walking.
+  function startWorld(w, key, extra) {
+    const def = window.OWSCENES[key];
+    w.run = Object.assign({ key, grid: def.walk, actors: [], water: !!def.water }, extra || {});
+    paintSceneArt(w, key);
+    w.ow.classList.remove('hidden');
+    layoutSceneArt(w);
+    return def;
+  }
+  function runWorld(w) {
+    w.run.actors.forEach((a) => place(a, w.run.grid, false));
+    w.run.timer = setInterval(() => owTick(w), OW_TICK);
+    w.run.frameTimer = setInterval(() => owFrames(w), OW_TICK / 2);
+  }
+  // Free tiles to start on: only the largest connected area (a map can have separate pockets nobody can walk out of, and
+  // everyone starting in a small one would stay bunched up).
+  function freeTiles(grid) {
+    const free = largestArea(grid);
+    const spot = () => free.splice(Math.floor(Math.random() * free.length), 1)[0] || { x: 0, y: 0 };
+    const mid = free.reduce((m, t) => ({ x: m.x + t.x / free.length, y: m.y + t.y / free.length }), { x: 0, y: 0 });
+    // The one nearest to the middle of the area.
+    const centre = () => { free.sort((a, b) => (a.x - mid.x) ** 2 + (a.y - mid.y) ** 2 - (b.x - mid.x) ** 2 - (b.y - mid.y) ** 2); return free.shift(); };
+    return { spot, centre };
+  }
+  const stopExpScene = () => stopWorld(homeWorld);
   function renderExpScene() {
-    const e = state.exp, p = e && state.pets.find((x) => x.uid === e.uid);
+    const w = homeWorld, e = state.exp, p = e && state.pets.find((x) => x.uid === e.uid);
     const key = e && sceneKey(e), def = key && window.OWSCENES[key];
     if (!e || !p || !def) { stopExpScene(); return; }
     const joins = (e.joins || []).length;
-    if (ow && ow.key === key && ow.joins === joins) {   // already running; but the explorer may have evolved
-      const hero = ow.actors.find((a) => a.explorer);
-      if (hero && (hero.id !== p.id || hero.form !== p.form || hero.shiny !== p.shiny)) owSkin(hero, ow.grid, p.id, p.form, p.shiny);
+    if (w.run && w.run.key === key && w.run.joins === joins) {   // already running; but the explorer may have evolved
+      const hero = w.run.actors.find((a) => a.explorer);
+      if (hero && (hero.id !== p.id || hero.form !== p.form || hero.shiny !== p.shiny)) owSkin(hero, w.run.grid, p.id, p.form, p.shiny);
       return;
     }
     stopExpScene();
-    const layer = $('#ow-actors');
-    ow = { key, grid: def.walk, actors: [], joins, water: !!def.water };
-    paintSceneArt(key);
-    $('#ow').classList.remove('hidden');
-    layoutSceneArt();
-    // Free tiles to start on: only the largest connected area (a map can have separate pockets nobody can walk
-    // out of, and everyone starting in a small one would stay bunched up). The explorer starts near its middle.
-    const free = largestArea(def.walk);
-    const spot = () => free.splice(Math.floor(Math.random() * free.length), 1)[0] || { x: 0, y: 0 };
-    const mid = free.reduce((m, t) => ({ x: m.x + t.x / free.length, y: m.y + t.y / free.length }), { x: 0, y: 0 });
-    const centre = () => { free.sort((a, b) => (a.x - mid.x) ** 2 + (a.y - mid.y) ** 2 - (b.x - mid.x) ** 2 - (b.y - mid.y) ** 2); return free.shift(); };
-    const hero = owActor(layer, def.walk, p.id, p.form, p.shiny, Object.assign(centre(), { explorer: true }));
-    ow.actors.push(hero);
-    for (const j of e.joins || []) ow.actors.push(owActor(layer, def.walk, j.id, j.form, j.shiny, Object.assign(spot(), { follow: hero })));
+    startWorld(w, key, { joins });
+    const { spot, centre } = freeTiles(def.walk);   // the explorer starts near the middle
+    const hero = owActor(w, def.walk, p.id, p.form, p.shiny, Object.assign(centre(), { explorer: true }));
+    w.run.actors.push(hero);
+    for (const j of e.joins || []) w.run.actors.push(owActor(w, def.walk, j.id, j.form, j.shiny, Object.assign(spot(), { follow: hero })));
     // Wild Pokémon walking around (stable for the session: the same ones come back when the page is reloaded).
     const n = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const f = wildFor(e.biome);
-      if (f) ow.actors.push(owActor(layer, def.walk, f.id, f.form, f.shiny, spot()));
+      if (f) w.run.actors.push(owActor(w, def.walk, f.id, f.form, f.shiny, spot()));
     }
-    ow.actors.forEach((a) => place(a, def.walk, false));
-    ow.timer = setInterval(owTick, OW_TICK);
-    ow.frameTimer = setInterval(owFrames, OW_TICK / 2);
+    runWorld(w);
   }
   // Expedition joins: every 30 minutes of the expedition a passing Pokémon has a chance to join (3 at most).
   // Rolled here so that it also works when the app was closed: missed half hours are caught up on the next start.
@@ -1431,75 +1467,17 @@
     }
   }
 
-  // ---------- Games: tokens and the Safari Zone ----------
+  // ---------- Games: tokens ----------
   function renderTokens() {
     const n = state.tokens, c = $('#token-count');
     c.textContent = n;
     c.classList.toggle('hidden', n <= 0);
     $('#games-tokens').textContent = n + '/' + C.TOKEN_MAX;
-    $('#safari-cost').textContent = t('costTag', { n: C.SAFARI_COST });
-    $('#play-safari').disabled = n < C.SAFARI_COST;
-    $('#battle-cost').textContent = t('free');
-    $('#play-battle').disabled = !battlers().length;
     $('#journey-where').textContent = L().regionNames[state.regions.current];
+    $('#dc-badge').textContent = state.daycare.length + '/' + C.DAYCARE_MAX;
   }
-  let safari = null;   // { st, found, over }
   function openGames() { renderTokens(); $('#games-page').classList.remove('hidden'); }
   $('#games-btn').addEventListener('click', openGames);
-  function renderSafari() {
-    const o = K.safariOdds(safari.st);
-    $('#s-catch').style.width = o.catch + '%';
-    $('#s-flee').style.width = o.flee + '%';
-    $('#s-catch-v').textContent = Math.round(o.catch) + '%';
-    $('#s-flee-v').textContent = Math.round(o.flee) + '%';
-    $('#safari-balls').textContent = t('sBalls', { n: safari.st.balls });
-    $('#safari').classList.toggle('done', safari.over);
-  }
-  function startSafari() {
-    if (state.tokens < C.SAFARI_COST || safari) return;
-    state.tokens -= C.SAFARI_COST;
-    // Mostly uncommon, sometimes rare, rarely legendary.
-    const roll = Math.random();
-    const found = findEncounter({ minRarity: roll < 0.1 ? 3 : roll < 0.4 ? 2 : 1 });
-    if (!found) { state.tokens += C.SAFARI_COST; return; }
-    safari = { st: K.safariStart(rarity(found.id)), found, over: false };
-    const who = name(found.id, found.form);
-    $('#safari-mon').src = sprite(found.id, found.shiny, found.form);
-    playFrames($('#safari-mon'));
-    const foot = (window.FEET && window.FEET[entryKey(found.id, normForm(found.id, found.form))]) || 0;
-    $('#safari-spot').style.setProperty('--foot', Math.round(foot * 112 / 64) + 'px');
-    $('#safari-msg').textContent = (found.shiny ? '★ ' : '') + t('safariApp', { who });
-    $('#games-page').classList.add('hidden');
-    $('#safari').classList.remove('hidden');
-    renderSafari();
-    save(); renderTokens();
-  }
-  function safariAct(action) {
-    if (!safari || safari.over) return;
-    const who = name(safari.found.id, safari.found.form);
-    const r = K.safariTurn(safari.st, action);
-    safari.st = r.st;
-    const MSG = { bait: 'sMsgBait', rock: 'sMsgRock', miss: 'sMsgMiss', caught: 'sMsgCaught', fled: 'sMsgFled', out: 'sMsgOut', run: 'sMsgRun' };
-    $('#safari-msg').textContent = t(MSG[r.event], { who });
-    if (r.event === 'miss' || r.event === 'bait' || r.event === 'rock') playFrames($('#safari-mon'));
-    if (r.outcome) {
-      safari.over = true;
-      if (r.outcome === 'caught') encounter(t('safariTitle'), { found: safari.found });
-      if (r.outcome === 'fled' || r.outcome === 'out') $('#safari-mon').style.opacity = .35;
-      save(); renderPet();
-    }
-    renderSafari();
-  }
-  function closeSafari() {
-    $('#safari').classList.add('hidden');
-    $('#safari-mon').style.opacity = '';
-    safari = null;
-    renderTokens();
-  }
-  $('#play-safari').addEventListener('click', startSafari);
-  $('#safari-close').addEventListener('click', closeSafari);
-  $('#safari-actions').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) safariAct(b.dataset.a); });
-
 
   // ---------- Moves ----------
   // Every Pokémon has up to 4 moves (p.moves, move ids from pokeemerald-expansion). Until chosen they are the last four
@@ -1566,13 +1544,13 @@
   $('#moves .close').addEventListener('click', () => { if (!$('#dex').classList.contains('hidden')) renderDex(); });
 
   // ---------- Battles ----------
-  // One fight engine for training, gyms, the League, the rival and the legendary raid (see battle.js for the rules).
+  // One fight engine for gyms, the League, the rival and the legendary raid (see battle.js for the rules).
   // A "spec" describes the fight: { title, cost, max, min, boss, smart, theme, foes: [{ cls, pic, team: [{ id, lv }] }],
   // onStep(i), onEnd(win) } where foes is a chain of trainers fought one after the other without healing.
   let battle = null;   // { spec, picks: Set, st, over, ci, you: [uid] }
   const genOf = (id) => ((window.DEX || [])[id - 1] || {}).g || 1;
   // Who can fight: with a gen only the Pokémon of that generation (the Journey is fought with the region's own Pokémon).
-  const battlers = (gen) => state.pets.filter((p) => !away(p) && (!gen || genOf(p.id) === gen)).sort((x, y) => x.id - y.id || !!x.shiny - !!y.shiny || y.lv - x.lv);   // in Pokédex order
+  const battlers = (gen, f) => state.pets.filter((p) => !away(p) && !inDaycare(p) && (!gen || genOf(p.id) === gen) && (!f || dexPasses(p.id, true, p.shiny, f))).sort(petCmp(f ? f.sort : 'num'));   // Pokédex order unless a filter says otherwise
   const typeChips = (ids) => ids.map((ty) => '<img src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('');
   const backSprite = (id, shiny, form) => 'sprites/' + (shiny ? 'back-shiny' : 'back') + '/' + entryKey(id, form) + '.png';
   const multText = (m) => (m === 1 ? '' : m === 0 ? 'x0' : 'x' + m);
@@ -1592,6 +1570,8 @@
     $('#vs-chain').textContent = battle.spec.foes.length > 1 ? (i + 1) + '/' + battle.spec.foes.length : '';
     $('#vs-team').innerHTML = f.team.map((s) => '<div class="vs-foe"><img class="icon" src="' + monIcon(s.id, s.form) + '" alt="" title="' + name(s.id, s.form) + '">Lv' + s.lv + '</div>').join('');
   }
+  const fightFilter = newFilter();   // the filter and order of the team choice (kept between fights)
+  $('#battle-filter').addEventListener('click', () => { if (battle && battle.rebuild) openFilter(fightFilter, battle.rebuild, true); });
   function openFight(spec) {
     $('#battle-msg').style.display = '';
     $('#battle-inter').classList.add('hidden');
@@ -1604,9 +1584,8 @@
     $('#battle-rank').textContent = spec.sub || '';
     showFoe(0);
     const grid = $('#battle-pick');
-    grid.innerHTML = '';
     const go = $('#battle-go');
-    const cells = new Map();
+    let cells = new Map();
     // The column on the left lists the chosen Pokémon in the order they were picked (the first one leads the fight); tapping one drops it.
     const refresh = () => {
       const order = [...battle.picks];
@@ -1626,19 +1605,30 @@
       }
       go.disabled = battle.picks.size < spec.min;
     };
-    for (const p of battlers(spec.gen)) {
-      const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
-      c.querySelector('div').textContent = label(p);
-      c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span><span class="ord"></span>');
-      c.addEventListener('click', () => {
-        if (battle.picks.has(p.uid)) battle.picks.delete(p.uid);
-        else if (battle.picks.size < spec.max) battle.picks.add(p.uid);
-        refresh();
-      });
-      cells.set(p.uid, c);
-      grid.appendChild(c);
-    }
-    refresh();
+    // The tiles follow the filter of the team choice (every Pokémon of the region unless it hides some); the picks stay when it hides them.
+    const build = () => {
+      grid.innerHTML = '';
+      cells = new Map();
+      const list = battlers(spec.gen, fightFilter);
+      for (const p of list) {
+        const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
+        c.querySelector('div').textContent = label(p);
+        c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span><span class="ord"></span>');
+        c.addEventListener('click', () => {
+          if (battle.picks.has(p.uid)) battle.picks.delete(p.uid);
+          else if (battle.picks.size < spec.max) battle.picks.add(p.uid);
+          refresh();
+        });
+        cells.set(p.uid, c);
+        grid.appendChild(c);
+      }
+      if (!list.length) grid.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
+      filterLabel($('#battle-filter'), fightFilter, true);
+      refresh();
+    };
+    battle.rebuild = build;
+    build();
+    $('#battle-filter').classList.remove('hidden');
     $('#battle-prep').classList.remove('hidden');
     $('#battle-fight').classList.add('hidden');
     $('#games-page').classList.add('hidden');
@@ -1656,6 +1646,7 @@
     battle.used = new Set();
     battle.st = BT.start(you, sp.foes[0].team.map(foeOf), { bossHp: sp.boss, smart: sp.smart });
     $('#battle-prep').classList.add('hidden');
+    $('#battle-filter').classList.add('hidden');
     $('#battle-fight').classList.remove('hidden');
     $('#battle-done').classList.add('hidden');
     $('#battle-actions').classList.remove('hidden');
@@ -2097,33 +2088,237 @@
     if (back) back();
   }
 
-  // Training: free, with no prizes but the experience of the fight. A team of up to 3 against a trainer with 3 Pokémon of a theme type.
-  function openTraining() {
-    if (!battlers().length) return;
-    const tr = K.makeTrainer(state.battle.rank);
-    const regOpt = K.regionOpt(state.regions);
-    const team = tr.slots.map((sl) => {
-      const f = R.findEncounter({ type: sl.type, minRarity: sl.minRarity, region: regOpt }, []) || R.findEncounter({ type: sl.type, minRarity: 0 }, []) || R.findEncounter({ minRarity: 0 }, []);
-      return { id: f.id, form: f.form, lv: sl.lv };
-    });
-    const b = state.battle;
-    openFight({
-      title: t('trainTitle'), sub: t('battleRank', { n: b.rank, b: b.best }), cost: C.BATTLE_COST, max: C.BATTLE_TEAM, theme: tr.theme,
-      foes: [{ cls: L().trainers[tr.theme - 1], team }],
-      onEnd: (win) => {
-        b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
-        b.best = Math.max(b.best, b.rank);
-        $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
-        return '';
-      },
-    });
-  }
-  $('#play-battle').addEventListener('click', openTraining);
   $('#battle-go').addEventListener('click', startFight);
   $('#battle-close').addEventListener('click', closeBattle);
   $('#battle-done').addEventListener('click', closeBattle);
   $('#b-moves').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct({ kind: 'move', slot: parseInt(b.dataset.s, 10) }); });
   $('#b-team').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b && !b.disabled) battleAct(battle && battle.reviving ? { kind: 'item', item: 'revive', to: parseInt(b.dataset.i, 10) } : { kind: 'switch', to: parseInt(b.dataset.i, 10) }); });
+
+  // ---------- Day Care and eggs ----------
+  // Up to 6 Pokémon (never the companion, who is also the explorer) stay at the Day Care: 2 levels an hour for 24 hours at most, at a
+  // fixed rate (no care bonus, no Exp Boost), and every 2 hours each one may lay an egg of one of its types (12 eggs at most in all,
+  // counting the ones that are hatching). An egg that is put to hatch becomes, 2 hours later, a Pokémon of that type from the region
+  // of the player's place. state.daycare: [{ uid, since, rolls }]; state.eggs: [{ type, hatchAt }].
+  const dcEntry = (p) => state.daycare.find((e) => e.uid === p.uid);
+  const inDaycare = (p) => !!p && !!dcEntry(p);
+  const eggIcon = 'sprites/items/egg.png';
+  function layEgg(p) {
+    if (state.eggs.length >= C.EGG_MAX || Math.random() >= C.EGG_CHANCE) return;
+    const type = pickOne(types(p.id));
+    state.eggs.push({ type, hatchAt: null });
+    addReward('egg:' + type, () => ({ img: eggIcon, name: t('eggName', { type: TYPES(type) }) }));
+  }
+  // What happened while they were away: the eggs due so far, and the return after 24 hours.
+  function daycareTick(now) {
+    if (!state.daycare.length) return;
+    let changed = false;
+    for (const e of state.daycare.slice()) {
+      const p = state.pets.find((x) => x.uid === e.uid);
+      if (!p) { state.daycare.splice(state.daycare.indexOf(e), 1); changed = true; continue; }
+      const ms = now - e.since;
+      for (let due = K.eggRolls(ms); e.rolls < due;) { e.rolls += 1; layEgg(p); changed = true; }
+      if (ms >= C.DAYCARE_MAX_H * HOUR) { leaveDaycare(e, now); changed = true; }
+    }
+    if (changed) { save(); renderSide(); refreshDaycareUi(); }
+  }
+  // A Pokémon leaves: the levels of the time it spent here (the fraction goes to its experience).
+  function leaveDaycare(e, now) {
+    state.daycare = state.daycare.filter((x) => x !== e);
+    const p = state.pets.find((x) => x.uid === e.uid);
+    if (!p) return;
+    const lv = K.daycareLevels(now - e.since), why = t('dcShort');
+    for (let n = Math.floor(lv); n > 0 && p.lv < 100; n--) levelUp(p, why, true, true);
+    if (p.lv < 100) p.xp += xpNeed(p.lv) * (lv % 1);
+    for (let guard = 0; p.lv < 100 && p.xp >= xpNeed(p.lv) && guard < 200; guard++) { p.xp -= xpNeed(p.lv); levelUp(p, why, true, true); }
+  }
+  function recallDaycare(uid) {
+    const now = clockNow();
+    daycareTick(now);   // the eggs due up to now first
+    const e = state.daycare.find((x) => x.uid === uid);
+    if (e) leaveDaycare(e, now);
+    save(); renderPet(); renderSide(); renderTokens();
+    refreshDaycareUi();
+  }
+  function refreshDaycareUi() {
+    if (!state.daycare.length) { stopWorld(yardWorld); $('#daycare').classList.add('hidden'); $('#dc-list').classList.add('hidden'); }
+    if (!$('#daycare').classList.contains('hidden')) renderDaycare();
+    if (!$('#dc-list').classList.contains('hidden')) renderDcList();
+    if (!$('#bag').classList.contains('hidden') && bagTab === 'eggs') renderBag();
+    renderTokens();
+  }
+
+  // The yard: the scene of the Day Care with the two old people and the Pokémon that stay (the same walking as the expeditions).
+  function syncYard() {
+    const w = yardWorld, def = window.OWSCENES && window.OWSCENES.daycare;
+    if (!def) return;
+    if (!w.run) {
+      startWorld(w, 'daycare', {});
+      for (const n of def.npcs || []) w.run.actors.push(owNpc(w, n.who, n.x, n.y));
+      runWorld(w);
+    }
+    const here = new Set(state.daycare.map((e) => e.uid));
+    w.run.actors = w.run.actors.filter((a) => {
+      if (!a.uid || here.has(a.uid)) return true;
+      a.el.remove(); if (a.rip) a.rip.remove();
+      return false;
+    });
+    for (const e of state.daycare) {
+      const p = state.pets.find((x) => x.uid === e.uid);
+      if (!p || w.run.actors.some((a) => a.uid === p.uid)) continue;
+      const tiles = largestArea(def.walk).filter((tl) => !w.run.actors.some((o) => o.x === tl.x && o.y === tl.y));
+      const at = tiles[Math.floor(Math.random() * tiles.length)] || { x: 1, y: 5 };
+      const a = owActor(w, def.walk, p.id, p.form, p.shiny, Object.assign({ uid: p.uid }, at));
+      w.run.actors.push(a);
+      place(a, def.walk, false);
+    }
+  }
+  function renderDaycare() {
+    $('#dc-count').textContent = state.daycare.length + '/' + C.DAYCARE_MAX;
+    $('#dc-note').textContent = t('dcNote');
+    $('#dc-add').classList.toggle('hidden', state.daycare.length >= C.DAYCARE_MAX);
+    syncYard();
+  }
+  function openDaycare() {
+    $('#games-page').classList.add('hidden');
+    if (!state.daycare.length) { openDcPick(); return; }
+    $('#daycare').classList.remove('hidden');
+    renderDaycare();
+    worlds.forEach(layoutSceneArt);
+  }
+  function closeDaycare() { stopWorld(yardWorld); }
+  $('#play-daycare').addEventListener('click', openDaycare);
+  $('#daycare .close').addEventListener('click', closeDaycare);
+  $('#dc-add').addEventListener('click', () => openDcPick());
+  $('#dc-recall').addEventListener('click', () => { $('#dc-list').classList.remove('hidden'); renderDcList(); });
+
+  // Choosing the Pokémon to leave: the same filter and order as the collection, with a list of its own.
+  const dcFilter = newFilter();
+  let dcPicks = new Set();
+  function buildDcPick() {
+    const room = C.DAYCARE_MAX - state.daycare.length, grid = $('#dc-pick-grid');
+    grid.innerHTML = '';
+    const list = state.pets.filter((p) => p.uid !== state.companion && !away(p) && !inDaycare(p) && dexPasses(p.id, true, p.shiny, dcFilter)).sort(petCmp(dcFilter.sort));
+    const go = $('#dc-pick-go');
+    const refresh = () => {
+      const order = [...dcPicks];
+      grid.querySelectorAll('.cell').forEach((cel) => {
+        const i = order.indexOf(cel.dataset.uid);
+        cel.classList.toggle('picked', i >= 0);
+        cel.querySelector('.ord').textContent = i >= 0 ? i + 1 : '';
+      });
+      go.disabled = !dcPicks.size;
+      $('#dc-pick-title').textContent = t('dcPickTitle', { n: room }) + ' · ' + dcPicks.size + '/' + room;
+    };
+    for (const p of list) {
+      const cel = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
+      cel.dataset.uid = p.uid;
+      cel.querySelector('div').textContent = label(p);
+      cel.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span><span class="ord"></span>');
+      cel.addEventListener('click', () => {
+        if (dcPicks.has(p.uid)) dcPicks.delete(p.uid);
+        else if (dcPicks.size < room) dcPicks.add(p.uid);
+        refresh();
+      });
+      grid.appendChild(cel);
+    }
+    if (!list.length) grid.innerHTML = '<p class="muted">' + t(filterOn(dcFilter) ? 'filterNone' : 'dcNoOne') + '</p>';
+    filterLabel($('#dc-pick-filter'), dcFilter, false);
+    refresh();
+  }
+  function openDcPick() {
+    if (state.daycare.length >= C.DAYCARE_MAX) return;
+    dcPicks = new Set();
+    buildDcPick();
+    $('#dc-pick').classList.remove('hidden');
+  }
+  $('#dc-pick-filter').addEventListener('click', () => openFilter(dcFilter, buildDcPick));
+  $('#dc-pick-go').addEventListener('click', () => {
+    const now = clockNow();
+    for (const uid of dcPicks) if (state.daycare.length < C.DAYCARE_MAX && state.pets.some((p) => p.uid === uid) && uid !== state.companion) state.daycare.push({ uid, since: now, rolls: 0 });
+    dcPicks = new Set();
+    save(); renderTokens();
+    $('#dc-pick').classList.add('hidden');
+    if (state.daycare.length) { $('#daycare').classList.remove('hidden'); renderDaycare(); worlds.forEach(layoutSceneArt); }
+  });
+
+  // Recalling: every Pokémon with the time it has been here and the levels it will take home; one by one.
+  function renderDcList() {
+    const box = $('#dc-rows'), now = clockNow();
+    box.innerHTML = '';
+    for (const e of state.daycare) {
+      const p = state.pets.find((x) => x.uid === e.uid);
+      if (!p) continue;
+      const row = document.createElement('div');
+      row.className = 'dcrow';
+      row.innerHTML = '<img class="icon" alt=""><div class="who"><b></b><span class="muted"></span></div><em></em><button class="btn small"></button>';
+      row.querySelector('img').src = monIcon(p.id, p.form);
+      row.querySelector('b').textContent = label(p) + ' · ' + t('lv', { lv: p.lv });
+      row.querySelector('.who span').textContent = t('dcSince', { d: K.fmtDur(now - e.since) });
+      row.querySelector('em').textContent = t('dcGain', { n: String(+K.daycareLevels(now - e.since).toFixed(1)).replace('.', lang === 'it' ? ',' : '.') });
+      const b = row.querySelector('button');
+      b.textContent = t('dcRecall');
+      b.addEventListener('click', () => recallDaycare(p.uid));
+      box.appendChild(row);
+    }
+  }
+  setInterval(() => { if (!$('#dc-list').classList.contains('hidden')) renderDcList(); }, 20000);
+
+  // Eggs: the ones in the bag and the ones that are hatching (6 at most at a time).
+  let eggSel = 0;
+  const hatching = () => state.eggs.filter((g) => g.hatchAt).length;
+  function hatchTick(now) {
+    const ready = state.eggs.filter((g) => g.hatchAt && g.hatchAt <= now);
+    if (!ready.length) return;
+    for (const g of ready) { state.eggs.splice(state.eggs.indexOf(g), 1); hatchEgg(g); }
+    save(); renderSide(); refreshDaycareUi();
+  }
+  // The generation of the player's place (any unlocked one with no place); a type that the place has no species of takes the next
+  // generation that has some.
+  function hatchEgg(g) {
+    const ro = K.regionOpt(state.regions), unlocked = ro.unlocked && ro.unlocked.length ? ro.unlocked : [1];
+    const first = ro.gen || pickOne(unlocked);
+    const found = R.hatchPick(g.type, [first].concat(unlocked.filter((x) => x !== first)), state.pets, shinyPctNow());
+    if (!found) { giveItem('candy', t('eggHatchTitle'), t('eggCandyWhy', { type: TYPES(g.type) })); return; }
+    encounter(t('eggHatchTitle'), { found });
+    const p = state.pets[state.pets.length - 1];
+    if (p && p.id === found.id && !p.xp) p.lv = 1;   // a hatchling starts at level 1
+  }
+  function renderEggs() {
+    $('#bag-hint').textContent = t('eggHint', { n: state.eggs.length, max: C.EGG_MAX, k: hatching(), slots: C.HATCH_SLOTS });
+    const list = $('#bag-list'), box = $('#bag-detail'), now = clockNow();
+    list.innerHTML = ''; box.innerHTML = '';
+    if (!state.eggs.length) { box.innerHTML = '<p class="muted"></p>'; box.firstChild.textContent = t('eggNone'); return; }
+    if (eggSel >= state.eggs.length) eggSel = 0;
+    state.eggs.forEach((g, i) => {
+      const b = document.createElement('button');
+      b.className = 'btile' + (g.hatchAt ? ' hatching' : '') + (i === eggSel ? ' sel' : '');
+      b.setAttribute('aria-label', t('eggName', { type: TYPES(g.type) }));
+      b.innerHTML = '<img alt=""><span class="q"><img alt=""></span>';
+      b.querySelector('img').src = eggIcon;
+      b.querySelector('.q img').src = 'sprites/fx/type-' + g.type + '.png';
+      b.addEventListener('click', () => { eggSel = i; renderEggs(); });
+      list.appendChild(b);
+    });
+    const g = state.eggs[eggSel];
+    const head = document.createElement('div');
+    head.className = 'dhead';
+    head.innerHTML = '<img alt=""><div><b></b></div>';
+    head.querySelector('img').src = eggIcon;
+    head.querySelector('b').textContent = t('eggName', { type: TYPES(g.type) });
+    box.appendChild(head);
+    const p = document.createElement('p');
+    p.textContent = g.hatchAt ? t('eggLeft', { d: K.fmtDur(g.hatchAt - now) }) : t('eggDesc', { h: C.HATCH_H, type: TYPES(g.type) });
+    box.appendChild(p);
+    if (!g.hatchAt) {
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = t('eggIncubate');
+      btn.disabled = hatching() >= C.HATCH_SLOTS;
+      btn.addEventListener('click', () => { g.hatchAt = clockNow() + C.HATCH_H * HOUR; save(); renderEggs(); });
+      box.appendChild(btn);
+    }
+  }
+  setInterval(() => { if (!$('#bag').classList.contains('hidden') && bagTab === 'eggs') renderEggs(); }, 30000);
 
   // ---------- Trainer profile ----------
   const AVATARS = ['brendan', 'may', 'red', 'leaf'];
@@ -2465,8 +2660,9 @@
     const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
     if (w && h) sceneEl.style.setProperty('--k', (Math.max(w / 240, h / 160) / 2).toFixed(3));
   };
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { scaleScene(); layoutSceneArt(); }); ro.observe(sceneEl); ro.observe($('#ow')); }
-  window.addEventListener('resize', () => requestAnimationFrame(() => { scaleScene(); layoutSceneArt(); }));
+  const relayout = () => { scaleScene(); worlds.forEach(layoutSceneArt); };
+  if (window.ResizeObserver) { const ro = new ResizeObserver(relayout); ro.observe(sceneEl); worlds.forEach((w) => { ro.observe(w.scene); ro.observe(w.ow); }); }
+  window.addEventListener('resize', () => requestAnimationFrame(relayout));
   scaleScene();
   // The face box is a square as tall as the weather card.
   const weatherEl = $('#weather');
@@ -2617,8 +2813,7 @@
     const team = $('#team-grid');
     team.innerHTML = '';
     dexTiles = [];
-    const fi = (p) => formsOf(p.id).indexOf(normForm(p.id, p.form));
-    const sorted = state.pets.slice().sort((a, b) => a.id - b.id || fi(a) - fi(b) || a.shiny - b.shiny);
+    const sorted = state.pets.slice().sort(petCmp(dexFilter.sort));
     let teamShown = 0;
     for (const p of sorted) {
       if (!dexPasses(p.id, true, p.shiny)) continue;
@@ -2626,6 +2821,7 @@
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.uid === state.companion ? ' current' : ''),
         'Lv' + p.lv, 'lv');
       c.querySelector('div').textContent = name(p.id, p.form);
+      if (inDaycare(p)) { c.classList.add('resting'); c.insertAdjacentHTML('beforeend', '<span class="rest">' + t('dcShort') + '</span>'); }
       if (p.shiny) { const st = document.createElement('b'); st.className = 'star'; st.textContent = '★'; c.querySelector('.lv').appendChild(st); }
       addMedal(c, p.id, p.form);
       c.addEventListener('click', () => selectDex({ k: 't', uid: p.uid }));
@@ -2665,17 +2861,30 @@
     markDex();
   }
 
-  // Filter by type and generation (several of each: a Pokémon passes if it has any chosen type and is of any chosen generation).
-  const dexFilter = { types: new Set(), gens: new Set(), kinds: new Set() };
-  const dexFilterOn = () => dexFilter.types.size > 0 || dexFilter.gens.size > 0 || dexFilter.kinds.size > 0;
-  function dexPasses(id, known, shiny) {
+  // Filter by type and generation (several of each: a Pokémon passes if it has any chosen type and is of any chosen generation) and
+  // sort order. Each list has its own (the collection, the team choice of a fight, the Day Care); one panel serves them all.
+  function newFilter() { return { types: new Set(), gens: new Set(), kinds: new Set(), sort: 'num' }; }
+  const dexFilter = newFilter();
+  const filterOn = (f) => f.types.size > 0 || f.gens.size > 0 || f.kinds.size > 0;
+  const dexFilterOn = () => filterOn(dexFilter);
+  function dexPasses(id, known, shiny, f = dexFilter) {
     // Shiny and normal both chosen (or none) means no restriction.
-    if (dexFilter.kinds.size === 1 && dexFilter.kinds.has('shiny') !== !!shiny) return false;
-    if (dexFilter.gens.size && !dexFilter.gens.has(genOf(id))) return false;
-    if (dexFilter.types.size) return known && types(id).some((ty) => dexFilter.types.has(ty));
+    if (f.kinds.size === 1 && f.kinds.has('shiny') !== !!shiny) return false;
+    if (f.gens.size && !f.gens.has(genOf(id))) return false;
+    if (f.types.size) return known && types(id).some((ty) => f.types.has(ty));
     return true;
   }
+  // Sort orders of the Pokémon you own: Pokédex number (then form, normal before shiny, higher level), level, or first type.
+  function petCmp(sort) {
+    const fi = (p) => formsOf(p.id).indexOf(normForm(p.id, p.form));
+    const num = (a, b) => a.id - b.id || fi(a) - fi(b) || !!a.shiny - !!b.shiny || b.lv - a.lv;
+    if (sort === 'lv') return (a, b) => b.lv - a.lv || num(a, b);
+    if (sort === 'type') return (a, b) => C.TYPE_IDS.indexOf(types(a.id)[0]) - C.TYPE_IDS.indexOf(types(b.id)[0]) || num(a, b);
+    return num;
+  }
+  let filterCtx = null;   // { f, onOk, noGen } of the panel that is open
   function renderFilter() {
+    const { f, noGen } = filterCtx;
     const mk = (box, items, set, label, icon, iconOnly) => {
       box.innerHTML = '';
       for (const v of items) {
@@ -2687,19 +2896,38 @@
         box.appendChild(b);
       }
     };
-    mk($('#ff-types'), C.TYPE_IDS, dexFilter.types, TYPES, (ty) => 'sprites/fx/type-' + ty + '.png', true);
+    mk($('#ff-types'), C.TYPE_IDS, f.types, TYPES, (ty) => 'sprites/fx/type-' + ty + '.png', true);
     const gens = []; for (let g = 1; g <= C.REGION_COUNT; g++) gens.push(g);
-    mk($('#ff-gens'), gens, dexFilter.gens, (g) => g + ' · ' + L().regionNames[g - 1]);
-    mk($('#ff-kinds'), ['shiny', 'normal'], dexFilter.kinds, (k) => t(k === 'shiny' ? 'filterShiny' : 'filterNormal'));
+    mk($('#ff-gens'), gens, f.gens, (g) => g + ' · ' + L().regionNames[g - 1]);
+    $('#ff-gens-h').classList.toggle('hidden', !!noGen);
+    $('#ff-gens').classList.toggle('hidden', !!noGen);
+    mk($('#ff-kinds'), ['shiny', 'normal'], f.kinds, (k) => t(k === 'shiny' ? 'filterShiny' : 'filterNormal'));
+    // The order is one choice, not a set.
+    const box = $('#ff-sort');
+    box.innerHTML = '';
+    for (const k of ['num', 'lv', 'type']) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (f.sort === k ? ' on' : '');
+      b.innerHTML = '<span></span>';
+      b.querySelector('span').textContent = t('sort_' + k);
+      b.addEventListener('click', () => { f.sort = k; renderFilter(); });
+      box.appendChild(b);
+    }
   }
-  function dexFilterLabel() {
-    const n = dexFilter.types.size + dexFilter.gens.size + dexFilter.kinds.size;
-    $('#dex-filter-btn').textContent = t('filter') + (n ? ' (' + n + ')' : '');
-    $('#dex-filter-btn').classList.toggle('active', n > 0);
+  function openFilter(f, onOk, noGen) {
+    filterCtx = { f, onOk, noGen };
+    renderFilter();
+    $('#dex-filter').classList.remove('hidden');
   }
-  $('#dex-filter-btn').addEventListener('click', () => { renderFilter(); $('#dex-filter').classList.remove('hidden'); });
-  $('#ff-reset').addEventListener('click', () => { dexFilter.types.clear(); dexFilter.gens.clear(); dexFilter.kinds.clear(); renderFilter(); });
-  $('#ff-ok').addEventListener('click', () => { $('#dex-filter').classList.add('hidden'); dexFilterLabel(); renderDex(); });
+  function filterLabel(btn, f, noGen) {
+    const n = f.types.size + (noGen ? 0 : f.gens.size) + f.kinds.size + (f.sort === 'num' ? 0 : 1);
+    btn.textContent = t('filter') + (n ? ' (' + n + ')' : '');
+    btn.classList.toggle('active', n > 0);
+  }
+  function dexFilterLabel() { filterLabel($('#dex-filter-btn'), dexFilter); }
+  $('#dex-filter-btn').addEventListener('click', () => openFilter(dexFilter, () => renderDex()));
+  $('#ff-reset').addEventListener('click', () => { const f = filterCtx.f; f.types.clear(); f.gens.clear(); f.kinds.clear(); f.sort = 'num'; renderFilter(); });
+  $('#ff-ok').addEventListener('click', () => { $('#dex-filter').classList.add('hidden'); const ok = filterCtx.onOk; filterCtx = null; ok(); });
 
   // The collection: tiles on one side, the details of the chosen Pokémon on the other (below the tiles in portrait).
   let dexSel = null, dexTiles = [];

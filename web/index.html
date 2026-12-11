@@ -129,46 +129,63 @@
     </header>
     <p class="muted tiny" data-i18n="tokensHint"></p>
     <div id="games-list">
-      <button id="play-safari" class="game card"><img src="sprites/items/safari.png" alt=""><span><b data-i18n="safariName">Safari Zone</b><small data-i18n="safariDesc"></small></span><em id="safari-cost"></em></button>
+      <button id="play-daycare" class="game card"><img src="sprites/items/egg.png" alt=""><span><b data-i18n="dcName">Day Care</b><small data-i18n="dcDesc"></small></span><em id="dc-badge"></em></button>
       <button id="play-journey" class="game card"><img src="sprites/items/ui-ball.png" alt=""><span><b data-i18n="journeyName">Journey</b><small data-i18n="journeyDesc"></small></span><em id="journey-where"></em></button>
-      <button id="play-battle" class="game card"><img src="sprites/items/type-2.png" alt=""><span><b data-i18n="trainName">Training</b><small data-i18n="trainDesc"></small></span><em id="battle-cost"></em></button>
     </div>
   </div>
 </div>
 
-<!-- Safari Zone -->
-<div id="safari" class="overlay hidden">
+<!-- Day Care: the yard with the Pokémon that are staying -->
+<div id="daycare" class="overlay hidden">
   <div class="panel">
     <header class="panel-head">
-      <h2 class="pixel" data-i18n="safariTitle">SAFARI ZONE</h2>
-      <span id="safari-balls" class="muted"></span>
+      <h2 class="pixel" data-i18n="dcTitle">DAY CARE</h2>
+      <span id="dc-count" class="muted"></span>
       <span class="grow"></span>
-      <button id="safari-close" class="btn ghost" data-i18n="close">Close</button>
+      <button id="dc-add" class="btn ghost" data-i18n="dcAdd">Leave more</button>
+      <button id="dc-recall" class="btn" data-i18n="dcRecall">Recall</button>
+      <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
-    <div id="safari-body">
-      <div id="safari-scene"><div id="safari-spot"><img id="safari-mon" alt=""></div></div>
-      <div id="safari-side">
-        <p id="safari-msg"></p>
-        <div class="stat"><span data-i18n="sCatch">Catch</span><div class="bar xp"><i id="s-catch"></i></div><em id="s-catch-v"></em></div>
-        <div class="stat"><span data-i18n="sFlee">Flee</span><div class="bar"><i id="s-flee" class="bad"></i></div><em id="s-flee-v"></em></div>
-        <div id="safari-actions">
-          <button class="btn" data-a="ball"><img src="sprites/items/safari.png" alt=""><span data-i18n="sBall">Safari Ball</span></button>
-          <button class="btn" data-a="bait"><img src="sprites/items/berry.png" alt=""><span data-i18n="sBait">Bait</span></button>
-          <button class="btn" data-a="rock"><img src="sprites/items/stone.png" alt=""><span data-i18n="sRock">Rock</span></button>
-          <button class="btn ghost" data-a="run"><span data-i18n="sRun">Run</span></button>
-        </div>
-      </div>
-    </div>
+    <p id="dc-note" class="muted tiny"></p>
+    <div id="dc-scene"><div id="dc-ow"><div id="dc-actors"></div><div id="dc-top"></div></div></div>
   </div>
 </div>
 
-<!-- Type battle -->
+<!-- Day Care: the Pokémon to leave -->
+<div id="dc-pick" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="dcName">Day Care</h2>
+      <span id="dc-pick-title" class="muted"></span>
+      <span class="grow"></span>
+      <button id="dc-pick-filter" class="btn ghost" data-i18n="filter">Filter</button>
+      <button id="dc-pick-go" class="btn" data-i18n="dcLeave">Leave</button>
+      <button class="btn ghost close" data-i18n="close">Close</button>
+    </header>
+    <div id="dc-pick-grid" class="grid"></div>
+  </div>
+</div>
+
+<!-- Day Care: recalling them one by one -->
+<div id="dc-list" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="dcRecall">Recall</h2>
+      <span class="grow"></span>
+      <button class="btn ghost close" data-i18n="close">Close</button>
+    </header>
+    <div id="dc-rows"></div>
+  </div>
+</div>
+
+<!-- Battle -->
 <div id="battle" class="overlay hidden">
   <div class="panel">
     <header class="panel-head">
       <h2 class="pixel" id="battle-title">BATTLE</h2>
       <span id="battle-rank" class="muted"></span>
       <span class="grow"></span>
+      <button id="battle-filter" class="btn ghost" data-i18n="filter">Filter</button>
       <button id="battle-close" class="btn ghost" data-i18n="close">Close</button>
     </header>
     <div id="battle-prep">
@@ -223,6 +240,7 @@
       <div class="tabs">
         <button class="tab active" data-tab="tools" data-i18n="tabTools">Items</button>
         <button class="tab" data-tab="types">Encounters</button>
+        <button class="tab" data-tab="eggs" data-i18n="tabEggs">Eggs</button>
       </div>
       <span id="bag-hint" class="muted"></span>
       <button class="btn ghost close" data-i18n="close">Close</button>
@@ -316,10 +334,12 @@
     <div id="ff-scroll">
       <h4 class="muted" data-i18n="filterType">Type</h4>
       <div id="ff-types"></div>
-      <h4 class="muted" data-i18n="filterGen">Generation</h4>
+      <h4 id="ff-gens-h" class="muted" data-i18n="filterGen">Generation</h4>
       <div id="ff-gens"></div>
       <h4 class="muted" data-i18n="filterKind">Colour</h4>
       <div id="ff-kinds"></div>
+      <h4 class="muted" data-i18n="filterSort">Sort</h4>
+      <div id="ff-sort"></div>
     </div>
     <div id="ff-actions"><button id="ff-reset" class="btn ghost" data-i18n="filterReset">Clear</button><button id="ff-ok" class="btn" data-i18n="ok">OK</button></div>
   </div>

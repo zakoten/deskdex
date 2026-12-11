@@ -149,8 +149,12 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 - **Pagina giocatore** (tocca l'avatar): nome e avatar, la *location* che decide gli incontri (90% la sua generazione, 10% le altre sbloccate, oppure *Nessuna* per tutte le generazioni sbloccate alla pari) e le medaglie delle palestre di ogni regione.
 - **Giochi**: i gettoni (fino a 30) arrivano da ogni obiettivo giornaliero spuntato per la prima volta
   nel giorno, uno per ogni ora di spedizione e uno ogni 4 ore di focus (il tempo non deve essere
-  consecutivo). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità) o nel
-  **Viaggio**. L'**Allenamento** (la tua squadra fino a 3 contro un allenatore di tipo, con le mosse) è gratis e dà solo esperienza.
+  consecutivo). Li spendi nel **Viaggio**. La **Pensione** è gratis: lasci fino a 6 Pokémon (mai il compagno) in un
+  recinto con i due vecchietti di Smeraldo. Guadagnano 2 livelli all'ora per al massimo 24 ore (fissi, senza bonus di cura né Exp Boost)
+  e li richiami uno per uno, con il tempo che ciascuno ha passato lì. Ogni 2 ore ognuno ha il 50% di fare un uovo di uno dei suoi tipi
+  (al massimo 12). La scheda **Uova** dello zaino ne mette a schiudere fino a 6 insieme: dopo 2 ore ognuno dà un Pokémon di quel tipo
+  della generazione del tuo luogo (prima una specie che non hai, mai un leggendario, shiny solo con la solita probabilità; se le hai tutte, una Caramella Rara).
+  La scelta della squadra (Pokédex, lotte, Pensione) ha il filtro del Pokédex e un ordine per numero, livello o tipo.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.

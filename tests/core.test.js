@@ -242,38 +242,6 @@ test('expeditions: destination, readiness and rewards', () => {
   assert.equal(K.expeditionReward(10, 100, low).xp, K.C.EXP_XP_PER_H * K.C.EXP_MAX_H);
 });
 
-test('safari zone: odds, actions and outcomes', () => {
-  const seq = (...v) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
-  let st = K.safariStart(0);
-  assert.deepEqual(K.safariOdds(st), { catch: 60, flee: 10 });
-  assert.deepEqual(K.safariOdds(K.safariStart(3)), { catch: 10, flee: 35 });
-  // A ball that catches
-  let r = K.safariTurn(st, 'ball', seq(0.5));
-  assert.equal(r.outcome, 'caught'); assert.equal(r.st.balls, 5);
-  // A miss, then the Pokémon stays (flee roll above 10%)
-  r = K.safariTurn(st, 'ball', seq(0.9, 0.5));
-  assert.equal(r.outcome, null); assert.equal(r.event, 'miss'); assert.equal(r.st.balls, 5);
-  // A miss and it flees
-  assert.equal(K.safariTurn(st, 'ball', seq(0.9, 0.05)).outcome, 'fled');
-  // The last ball missed
-  assert.equal(K.safariTurn({ rarity: 0, balls: 1, catchMult: 1, fleeMult: 1 }, 'ball', seq(0.9)).outcome, 'out');
-  // Bait lowers both, rock raises both
-  const bait = K.safariTurn(st, 'bait', seq(0.99)).st;
-  assert.ok(bait.catchMult < 1 && bait.fleeMult < 1);
-  const rock = K.safariTurn(st, 'rock', seq(0.99)).st;
-  assert.ok(rock.catchMult > 1 && rock.fleeMult > 1);
-  // Rock can make it flee, run always leaves, the input state is not changed
-  assert.equal(K.safariTurn(st, 'rock', seq(0.0)).outcome, 'fled');
-  assert.equal(K.safariTurn(st, 'run').outcome, 'run');
-  assert.deepEqual(st, { rarity: 0, balls: 6, catchMult: 1, fleeMult: 1 });
-  // Odds stay inside their limits
-  let x = K.safariStart(3);
-  for (let i = 0; i < 12; i++) x = K.safariTurn(x, 'rock', seq(0.99)).st;
-  assert.ok(K.safariOdds(x).catch <= 95 && K.safariOdds(x).flee <= 90);
-  for (let i = 0; i < 20; i++) x = K.safariTurn(x, 'bait', seq(0.99)).st;
-  assert.ok(K.safariOdds(x).catch >= 1 && K.safariOdds(x).flee >= 5);
-});
-
 test('type chart and battle rules', () => {
   assert.equal(K.typeMult(11, [10]), 2);          // Water vs Fire
   assert.equal(K.typeMult(11, [10, 5]), 4);       // Water vs Fire/Ground
@@ -288,16 +256,6 @@ test('type chart and battle rules', () => {
   assert.equal(K.typeEff([], [10]), 1);              // no types: treated as Normal
   // Every chart entry only names real types
   for (const a of Object.keys(K.C.TYPE_CHART)) for (const k of ['s', 'h', 'z']) for (const d of K.C.TYPE_CHART[a][k]) assert.ok(d >= 1 && d <= 18);
-});
-
-test('trainers grow with the series', () => {
-  const lo = K.makeTrainer(0, () => 0.5), hi = K.makeTrainer(20, () => 0.5);
-  assert.equal(lo.slots.length, 3);
-  assert.deepEqual(lo.slots.map((s) => s.lv), [7, 8, 10]);
-  assert.ok(hi.slots[0].lv > lo.slots[0].lv);
-  assert.equal(lo.slots[2].minRarity, 0);
-  assert.ok(hi.slots[2].minRarity >= 2 && hi.slots[2].minRarity <= 3);
-  assert.ok(K.makeTrainer(200, () => 0.99).slots.every((s) => s.lv <= 100 && s.type >= 1 && s.type <= 18));
 });
 
 test('every type is favoured by some weather condition', () => {
@@ -483,4 +441,36 @@ test('battle experience: a strong foe gives a lot to a low level and almost noth
   assert.ok(g(6, 60, 20) > g(6, 60, 50) && g(6, 60, 50) > g(6, 60, 90), 'a lower level gains more');
   assert.ok(R.battleXp(2, 30, 10) > 0, 'a species with no yield still gives something');
   assert.ok(R.battleXp(6, 100, 1) <= 99, 'never past Lv. 100');
+});
+
+test('day care: levels at a fixed rate and a chance of an egg every 2 hours', () => {
+  const H = 3600000;
+  assert.equal(K.daycareLevels(0), 0);
+  assert.equal(K.daycareLevels(H), 2);
+  assert.equal(K.daycareLevels(30 * 60000), 1);                 // fractions count
+  assert.equal(K.daycareLevels(30 * H), 48);                    // 24 hours at most
+  assert.equal(K.daycareLevels(-5), 0);
+  assert.equal(K.eggRolls(1.9 * H), 0);
+  assert.equal(K.eggRolls(2 * H), 1);
+  assert.equal(K.eggRolls(100 * H), 12);
+});
+
+test('eggs hatch into a new base species of the type, then a shiny, then nothing', () => {
+  const dex = fakeDex();
+  for (let id = 1; id <= 5; id++) dex[id - 1] = { r: 0, f: 0, e: [], t: [10], g: 2 };   // five Fire species of generation 2
+  dex[5] = { r: 3, f: 0, e: [], t: [10], g: 2, l: 1 };                                   // a legendary one: never
+  dex[6] = { r: 0, f: 1, e: [], t: [10], g: 2 };                                         // an evolved one: never
+  const R = K.create(dex);
+  const own = (ids, shiny) => ids.map((id) => ({ id, shiny: !!shiny, lv: 5 }));
+  for (let i = 0; i < 50; i++) {
+    const h = R.hatchPick(10, [2], [], 0);
+    assert.ok(h.id >= 1 && h.id <= 5 && !h.shiny && !h.dup);
+  }
+  for (let i = 0; i < 30; i++) assert.equal(R.hatchPick(10, [2], own([1, 2, 3, 4]), 0).id, 5);   // the one that is missing
+  assert.equal(R.hatchPick(10, [2], own([1, 2, 3, 4, 5]), 0), null);                           // all owned: no shiny without the odds
+  const s = R.hatchPick(10, [2], own([1, 2, 3, 4, 5]), 100);
+  assert.ok(s.shiny && s.id >= 1 && s.id <= 5);                                                // with the odds: a shiny of one you have
+  assert.equal(R.hatchPick(10, [2], own([1, 2, 3, 4, 5]).concat(own([1, 2, 3, 4, 5], true)), 100), null);   // all of them, both colours
+  assert.equal(R.hatchPick(10, [1, 2], [], 0).id <= 5, true);                                  // generation 1 has none: the next one
+  assert.equal(R.hatchPick(11, [1, 2], [], 0), null);                                          // a type nobody has
 });

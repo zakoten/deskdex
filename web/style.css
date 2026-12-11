@@ -158,7 +158,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* Emerald front sprites: 64x128 sheet with 2 frames; the square box shows one of them.
    The script switches to frame 1 (object-position at the bottom) with the game's timings. */
-#avatar, #night-avatar, #safari-mon, #foe-img, #you-img, #reward-img { object-fit: cover; object-position: 50% 0; }
+#avatar, #night-avatar, #foe-img, #you-img, #reward-img { object-fit: cover; object-position: 50% 0; }
 /* Menu icons (32x64, 2 frames): they hop like in the game's party screen. */
 img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s steps(1) infinite; }
 .cell.locked img.icon { animation: none; }
@@ -310,7 +310,7 @@ button.rrow b { font-size: 9px; }
 #night-mon { position: relative; }
 #night-avatar:not([src]) { display: none; }
 
-/* Games menu and Safari Zone */
+/* Games menu */
 #games-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .game { display: flex; align-items: center; gap: 12px; padding: 8px 12px; color: var(--text); text-align: left; }
 .game img { width: 40px; height: 40px; }
@@ -318,20 +318,7 @@ button.rrow b { font-size: 9px; }
 .game small { color: var(--muted); font-size: 8px; }
 .game em { font-style: normal; color: var(--accent); font-size: 8px; }
 .game:disabled { opacity: .5; }
-#safari-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
-#safari-scene { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%;
-  background: url(sprites/bg/tall_grass.png) 100% 100% / 100% 100% no-repeat; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-#safari-spot { position: absolute; left: 50%; top: calc(62.5% + 9px); transform: translate(-50%, calc(-100% + var(--foot, 0px))); }
-#safari-mon { width: 112px; height: 112px; display: block; image-rendering: pixelated; }
-#safari-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-#safari-msg { margin: 0 0 4px; min-height: 2.6em; font-size: 10px; }
-#safari-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
-#safari-actions .btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
-#safari-actions img { width: 22px; height: 22px; }
-#safari.done #safari-actions { display: none; }
 .bar i.bad { background: var(--bad, #e0405a); }
-.portrait #safari-body { flex-direction: column; overflow-y: auto; }
-.portrait #safari-scene { width: 100%; flex: none; align-self: auto; }
 
 /* Type battle */
 /* Choosing the team: the picked ones on the left, in order; all the Pokémon of the region in the middle, in Pokédex order; VS and the opponent's team on the right. */
@@ -342,7 +329,7 @@ button.rrow b { font-size: 9px; }
 .pick-slot img { width: 36px; height: 36px; flex: none; }
 #pick-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 #pick-main .sec { margin: 0; }
-#battle-pick { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+#battle-pick, #dc-pick-grid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 #battle-go { grid-column: 1 / -1; padding: 12px; }
 #vs { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; }
 #vs b { font-size: 18px; color: var(--accent); }
@@ -351,20 +338,20 @@ button.rrow b { font-size: 9px; }
 .vs-foe { width: 40px; text-align: center; font-size: 8px; color: var(--xp); }
 .vs-foe img { width: 40px; height: 40px; display: block; }
 .portrait #battle-prep { grid-template-columns: 62px minmax(0, 1fr) 76px; gap: 6px; }
-.portrait #battle-pick { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.portrait #battle-pick, .portrait #dc-pick-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
 .portrait .pick-slot img { width: 28px; height: 28px; }
 .portrait .pick-slot { font-size: 8px; gap: 1px; }
 .foe-slot { position: relative; width: 56px; text-align: center; }
 .foe-slot img.icon { width: 56px; height: 56px; display: block; }
 .foe-slot .tp { display: flex; justify-content: center; gap: 2px; }
 .foe-slot .tp img { width: 26px; height: 10px; }
-#battle-pick .cell { cursor: pointer; }
-#battle-pick .cell.picked { outline: 2px solid var(--accent); }
-#battle-pick .cell { padding-right: 36px; }
-#battle-pick .cell img.icon { width: 48px; height: 48px; }
+#battle-pick .cell, #dc-pick-grid .cell { cursor: pointer; }
+#battle-pick .cell.picked, #dc-pick-grid .cell.picked { outline: 2px solid var(--accent); }
+#battle-pick .cell, #dc-pick-grid .cell { padding-right: 36px; }
+#battle-pick .cell img.icon, #dc-pick-grid .cell img.icon { width: 48px; height: 48px; }
 .cell .ord { position: absolute; top: 3px; right: 6px; font-size: 9px; color: var(--accent); }
-#battle-pick .cell .tp { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
-#battle-pick .cell .tp img { width: 28px; height: 11px; }
+#battle-pick .cell .tp, #dc-pick-grid .cell .tp { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#battle-pick .cell .tp img, #dc-pick-grid .cell .tp img { width: 28px; height: 11px; }
 #battle-go:disabled { opacity: .4; }
 #battle-fight { flex: 1; min-height: 0; display: flex; gap: 12px; }
 #arena { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%; background-size: 100% 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
@@ -593,13 +580,13 @@ button.rrow b { font-size: 9px; }
 #ff-box { overflow: hidden; max-height: calc(100% - 24px); }
 #ff-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 #ff-actions { flex: none; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 0; }
-#ff-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+#ff-kinds, #ff-sort { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip.icon { padding: 4px 8px; }
 .chip.icon img { width: 60px; height: 24px; }
 
 /* Filter chips: one size everywhere, laid out on the same grid */
 #ff-box { width: min(680px, calc(100% - 32px)); }
-#ff-types, #ff-gens, #ff-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+#ff-types, #ff-gens, #ff-kinds, #ff-sort { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 #ff-box .chip { width: 100%; height: 48px; min-height: 48px; justify-content: center; padding: 0 8px; }
 #ff-box .chip.icon img { width: 60px; height: 24px; }
 #ff-box .chip { height: 42px; min-height: 42px; }
@@ -735,3 +722,25 @@ button.rrow b { font-size: 9px; }
 /* Move animations */
 .fx { position: absolute; z-index: 5; pointer-events: none; opacity: 0; image-rendering: pixelated; background-repeat: no-repeat; transform: translate(-50%, -50%); }
 #battle-actions.playing { pointer-events: none; opacity: .5; }
+
+/* Day Care: the yard has the layers of the expedition scene of the home screen; the Pokémon to leave, and the list to recall */
+#dc-scene { flex: 1 1 0; min-height: 0; max-width: 100%; aspect-ratio: 3 / 2; align-self: center; position: relative; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px; background: #1d2a3a no-repeat; image-rendering: pixelated; }
+#dc-ow { position: absolute; inset: 0; pointer-events: none; }
+#dc-actors { position: absolute; inset: 0; }
+#dc-top { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 100; background: no-repeat 0 0 / 100% 100%; }
+#dc-note { margin: 0 0 6px; }
+#dc-pick-title { font-size: 9px; }
+#dc-pick-grid { overflow-y: auto; align-content: start; }
+#dc-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.dcrow { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+.dcrow img.icon { width: 48px; height: 48px; }
+.dcrow .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dcrow .who b { font-size: 10px; }
+.dcrow .who span { font-size: 8px; }
+.dcrow em { font-style: normal; color: var(--xp); font-size: 9px; }
+.cell.resting { opacity: .55; }
+.cell .rest { position: absolute; bottom: 4px; left: 5px; font-size: 7px; color: var(--accent); }
+.btile .q img { width: 22px; height: 9px; display: block; }
+.btile.hatching { outline: 2px solid var(--xp); }
+.portrait #dc-scene { width: 100%; flex: none; align-self: auto; max-height: calc(100% - 40px); }

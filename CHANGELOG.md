@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0 (2026-12-12)
+
+### Added
+- **Day Care.** Up to 6 Pokémon (never the companion, who is also the explorer) stay in a fenced yard with the two old people of Emerald, free, from the Games page. They gain 2 levels an hour for 24 hours at most, at a fixed rate (no care bonus, no Exp Boost), and come back on their own after that. "Recall" lists them with the hours and minutes each has been there and recalls them one by one. A Pokémon at the Day Care cannot fight or be the companion.
+- **Eggs.** Every 2 hours at the Day Care each Pokémon has a 50% chance to lay an egg of one of its types (12 at most, counting the ones hatching). The new Eggs tab of the bag puts up to 6 to hatch at once, 2 hours each. The hatchling is of the egg's type and of the generation of the player's place (a random unlocked one with "None"): a base species you do not have first, never a legendary, shiny only by the usual odds, and a Rare Candy when you have them all.
+- **Sort and filters in the pickers.** The Pokédex filter is also in the fight team picker and in the Day Care picker, each with its own choices, plus a sort by Pokédex number, level or type (also in the Pokédex team).
+
+### Changed
+- The overworld engine of the expedition scene now serves any place, so the Day Care yard reuses it. The yard is drawn with Emerald's Route 117 tiles.
+
+### Removed
+- **Safari Zone and Training.** Tokens are now for the Journey and the regions.
+
 ## 2.1.0 (2026-12-11)
 
 ### Added

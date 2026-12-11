@@ -54,11 +54,12 @@ window.I18N = {
       kanto: { meadow: 'Percorso 1', forest: 'Bosco Smeraldo', cave: 'Monte Luna', volcano: 'Via del Rubino', tower: 'Torre Pokémon', sea: 'Percorso 20' },
       hoenn: { meadow: 'Percorso 102', forest: 'Bosco Petalo', cave: 'Grotta Granito', volcano: 'Passo Frastagliato', tower: 'Monte Pira', sea: 'Percorso 105' } },
     biome_sea: 'il mare', biome_forest: 'il bosco', biome_cave: 'la grotta', biome_volcano: 'il vulcano', biome_tower: 'la torre', biome_meadow: 'la prateria',
-    gamesTitle: 'GIOCHI', gamesAria: 'Giochi', tokens: 'Gettoni', tokensHint: 'Un gettone per ogni obiettivo del giorno, ogni ora di spedizione e ogni 4 ore di focus (massimo 30)', safariName: 'Zona Safari', safariDesc: '6 Safari Ball, un Pokémon raro. Esca e sassi cambiano le probabilità.', costTag: ({ n }) => n + (n === 1 ? ' gettone' : ' gettoni'),
-    safariTitle: 'Zona Safari', safariApp: 'Un {who} selvatico!', sBait: 'Esca', sRock: 'Sasso', sBall: 'Safari Ball', sRun: 'Scappa', sCatch: 'Cattura', sFlee: 'Fuga',
-    sMsgBait: 'Hai lanciato l\'esca. {who} mangia, è più calmo.', sMsgRock: 'Hai lanciato un sasso. {who} si agita.', sMsgMiss: '{who} è uscito dalla Safari Ball!',
-    sMsgCaught: '{who} è stato catturato!', sMsgFled: '{who} è scappato.', sMsgOut: 'Safari Ball finite. {who} se ne va.', sMsgRun: 'Sei scappato.', sBalls: '{n} Safari Ball',
-    battleGo: 'Combatti', battleRank: 'Serie {n} · record {b}',
+    dcName: 'Pensione', dcTitle: 'PENSIONE', dcDesc: 'Fino a 6 Pokémon: 2 livelli all\'ora e uova', dcNote: 'Tornano dopo 24 ore al massimo e guadagnano 2 livelli all\'ora. Ogni 2 ore un Pokémon può fare un uovo (lo trovi nello zaino).', dcAdd: 'Lascia altri', dcRecall: 'Richiama', dcLeave: 'Lascia',
+    dcPickTitle: 'Scegli fino a {n} Pokémon da lasciare', dcNoOne: 'Nessun Pokémon da lasciare: il compagno resta con te', dcBusy: 'È in pensione: richiamalo prima', dcSince: 'da {d}', dcGain: '+{n} livelli', dcShort: 'Pensione',
+    tabEggs: 'Uova', eggName: 'Uovo {type}', eggDesc: 'Si schiude in {h} ore in un Pokémon di tipo {type} della regione in cui ti trovi.', eggHint: 'Uova {n}/{max} · in incubazione {k}/{slots}', eggIncubate: 'Metti a schiudere', eggLeft: 'Si schiude tra {d}',
+    eggNone: 'Nessun uovo: i Pokémon in pensione ne fanno uno ogni 2 ore (nel 50% dei casi).', eggHatchTitle: 'L\'uovo si è schiuso!', eggCandyWhy: 'Hai già tutti i Pokémon {type} che poteva essere',
+    gamesTitle: 'GIOCHI', gamesAria: 'Giochi', tokens: 'Gettoni', tokensHint: 'Un gettone per ogni obiettivo del giorno, ogni ora di spedizione e ogni 4 ore di focus (massimo 30)', costTag: ({ n }) => n + (n === 1 ? ' gettone' : ' gettoni'),
+    battleGo: 'Combatti',
     saveLostTitle: 'Salvataggio non leggibile', saveLostNote: 'Non sono riuscito a leggere i dati salvati. Ne ho tenuto una copia (deskdex.v2.bak) e riparto da zero.',
     bForce: 'Scegli il prossimo Pokémon', bSuper: 'È superefficace!', bWeak: 'Non è molto efficace...', 
     bFaint: '{d} è esausto!', noTeam: 'Servono Pokémon in forma',
@@ -76,8 +77,8 @@ window.I18N = {
     bWake: '{who} si è svegliato!', bThaw: '{who} si è scongelato!', bResidual: { brn: '{who} soffre per la scottatura!', psn: '{who} soffre per il veleno!', tox: '{who} soffre per il veleno!' },
     bSend: 'Vai, {who}!', bFoeSend: '{cls} manda in campo {who}!', bStruggle: 'Scontro', 
     bWinTrain: 'Hai vinto!', bLoseTrain: 'Hai perso...', bNextFoe: 'Prossimo avversario: {cls}', bLevels: '{who} sale: Lv. {a} → {b}',
-    trainTitle: 'ALLENAMENTO', trainName: 'Allenamento', trainDesc: 'Gratis, solo esperienza. Una squadra contro un allenatore di tipo.', pickTeamN: 'Scegli fino a {n} Pokémon', pickTeamRegion: 'Scegli fino a {n} Pokémon di {r}', 
-    movesBtn: 'Mosse', filter: 'Filtro', filterType: 'Tipo', filterGen: 'Generazione', filterReset: 'Azzera', filterShiny: 'Cromatici', filterNormal: 'Normali', filterKind: 'Colore', filterNone: 'Nessun Pokémon con questi filtri', dexMake: 'Scegli come compagno', dexIsBuddy: 'È il tuo compagno', dexSeenOnly: 'Visto, non ancora in squadra', dexUnknown: 'Non ancora visto', dexMovesTitle: 'Mosse', movesTitle: 'MOSSE', movesHint: 'Tocca uno slot e poi una mossa per sostituirla. Solo mosse apprese fino al suo livello.', movesNone: 'Nessuna mossa disponibile', movePow: 'Pot.', moveAcc: 'Prec.', movePp: 'PP',
+    pickTeamN: 'Scegli fino a {n} Pokémon', pickTeamRegion: 'Scegli fino a {n} Pokémon di {r}', 
+    movesBtn: 'Mosse', filter: 'Filtro', filterType: 'Tipo', filterSort: 'Ordina per', sort_num: 'Numero Pokédex', sort_lv: 'Livello', sort_type: 'Tipo', filterGen: 'Generazione', filterReset: 'Azzera', filterShiny: 'Cromatici', filterNormal: 'Normali', filterKind: 'Colore', filterNone: 'Nessun Pokémon con questi filtri', dexMake: 'Scegli come compagno', dexIsBuddy: 'È il tuo compagno', dexSeenOnly: 'Visto, non ancora in squadra', dexUnknown: 'Non ancora visto', dexMovesTitle: 'Mosse', movesTitle: 'MOSSE', movesHint: 'Tocca uno slot e poi una mossa per sostituirla. Solo mosse apprese fino al suo livello.', movesNone: 'Nessuna mossa disponibile', movePow: 'Pot.', moveAcc: 'Prec.', movePp: 'PP',
     moveCat: ['Fisica', 'Speciale', 'Stato'], slotEmpty: 'Slot libero', moveUnused: 'non usabile in lotta',
     routeNames: [["Percorso 2", "Monte Luna", "Percorso 6", "Percorso 8", "Percorso 15", "Percorso 16", "Percorso 21", "Percorso 22", "Via Vittoria", "Grotta Celeste"], ["Percorso 30", "Bosco di Lecci", "Percorso 34", "Percorso 36", "Percorso 38", "Percorso 40", "Percorso 42", "Percorso 44", "Via Vittoria", "Monte Argento"], ["Percorso 102", "Bosco Petalo", "Percorso 106", "Percorso 110", "Percorso 112", "Percorso 119", "Percorso 121", "Percorso 124", "Via Vittoria", "Pilastro Cielo"], ["Percorso 202", "Bosco Evopoli", "Percorso 207", "Percorso 209", "Percorso 210", "Percorso 215", "Percorso 217", "Percorso 222", "Via Vittoria", "Colonna Lancia"], ["Percorso 2", "Bosco Girandola", "Percorso 4", "Percorso 6", "Percorso 7", "Percorso 9", "Percorso 11", "Percorso 13", "Via Vittoria", "Torre Dragospira"], ["Percorso 3", "Bosco di Novartopoli", "Percorso 5", "Percorso 7", "Percorso 10", "Percorso 14", "Percorso 17", "Percorso 19", "Via Vittoria", "Baia Azzurra"], ["Percorso 1", "Percorso 3", "Percorso 5", "Percorso 8", "Percorso 10", "Percorso 12", "Percorso 14", "Percorso 16", "Via Vittoria", "Altare del Sole"], ["Percorso 1", "Bosco Assopito", "Percorso 3", "Percorso 4", "Percorso 5", "Percorso 6", "Percorso 7", "Percorso 8", "Via Vittoria", "Zona Selvatica"], ["Provincia Sud 1", "Provincia Sud 2", "Provincia Est 1", "Provincia Est 2", "Provincia Ovest", "Provincia Nord", "Provincia Sud 3", "Provincia Sud 4", "Via Vittoria", "Cratere Paldea"]],
     routeTrainer: 'Allenatore {n}', routeTitle: 'Percorso: {name}', routeLocked: 'Sblocca il percorso con {n} gettoni: poi tutte le lotte sono gratis', routeNext: 'Allenatore {n}/{m} · gratis', routeNeed: 'Prima completa il percorso', routeGo: 'Lotta', routeUnlock: 'Sblocca ({n})', routeWin: 'Allenatore del percorso battuto', journeyName: 'Viaggio', journeyDesc: 'Palestre, Lega, rivale e leggendari delle regioni.', journeyTitle: 'VIAGGIO', regionNames: ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea'],
@@ -100,8 +101,6 @@ window.I18N = {
 
     // Cards and panels
     encounterTitle: 'INCONTRO!', goalTitle: 'OBIETTIVO RAGGIUNTO!', itemFound: 'Oggetto trovato',
-    
-    
     typeItemTitle: 'OGGETTO INCONTRO!',
     lvUpWhy: (who, lv, pct, auto) => who + ' è salito al Lv. ' + lv + ' (' + pct + ' per tipo' + (auto ? ', crescita automatica' : '') + ')',
     levelTitle: 'LIVELLO {lv}!',
@@ -109,10 +108,8 @@ window.I18N = {
     evoNote: (lv, rar, h, from) => 'Livello ' + lv + ' · ora è ' + rar + ' (sale da solo ogni ' + h + (h > 1 ? ' ore). ' : ' ora). ') +
       from + ' si può di nuovo incontrare.',
     evoWhy: 'Evoluzione in {name}',
-    
     wxUnavailable: 'Meteo non disponibile',
     noGoals: 'Nessun obiettivo: aggiungine uno qui sotto', del: 'Elimina', confirmDel: 'Eliminare "{text}"?', progress: '{done}/{n} oggi',
-    
     streakTitle: 'SERIE DI {n} GIORNI!', streakPrize: 'Premio della serie',
     thisMon: 'Questo Pokémon',
     dupNote: (who, used) => who + ' è già nella tua collezione. Ottieni una Caramella Rara.' + (used ? ' (' + used + ' usato)' : ''),
@@ -137,9 +134,7 @@ window.I18N = {
     focusTitle: 'CONCENTRAZIONE FINITA!', focusName: '{m} minuti di concentrazione', focusNote: '{who}: +{pct}% di un livello e +{play} felicità.',
     focusItemTitle: 'OGGETTO TROVATO!', focusItemWhy: '{n} minuti di concentrazione',
     lv: 'Lv. {lv}', 
-    
     noEvo: 'Non si evolve', noEvoOwned: 'Non si evolve: hai già {list}', evoAt: 'Si evolve al Lv. {lv}', randomBranch: ' (ramo a caso)',
-    
     shinyOdds: '{pct}', bag: 'Zaino', favTypes: 'Più frequenti: {list}',
     searching: 'Cerco la città…', cityErr: 'Città non trovata o rete assente.', wxNoCity: 'Nessuna città', wxTapToSet: 'Tocca per impostarla',
   },
@@ -195,11 +190,12 @@ window.I18N = {
       kanto: { meadow: 'Route 1', forest: 'Viridian Forest', cave: 'Mt. Moon', volcano: 'Ruby Path', tower: 'Pokémon Tower', sea: 'Route 20' },
       hoenn: { meadow: 'Route 102', forest: 'Petalburg Woods', cave: 'Granite Cave', volcano: 'Jagged Pass', tower: 'Mt. Pyre', sea: 'Route 105' } },
     biome_sea: 'the sea', biome_forest: 'the forest', biome_cave: 'the cave', biome_volcano: 'the volcano', biome_tower: 'the tower', biome_meadow: 'the meadow',
-    gamesTitle: 'GAMES', gamesAria: 'Games', tokens: 'Tokens', tokensHint: 'One token for each daily goal, each hour of expedition and each 4 hours of focus (30 at most)', safariName: 'Safari Zone', safariDesc: '6 Safari Balls, one rare Pokémon. Bait and rocks change the odds.', costTag: ({ n }) => n + (n === 1 ? ' token' : ' tokens'),
-    safariTitle: 'Safari Zone', safariApp: 'A wild {who} appeared!', sBait: 'Bait', sRock: 'Rock', sBall: 'Safari Ball', sRun: 'Run', sCatch: 'Catch', sFlee: 'Flee',
-    sMsgBait: 'You threw bait. {who} is eating and calmer.', sMsgRock: 'You threw a rock. {who} got angry.', sMsgMiss: '{who} broke out of the Safari Ball!',
-    sMsgCaught: '{who} was caught!', sMsgFled: '{who} ran away.', sMsgOut: 'Out of Safari Balls. {who} leaves.', sMsgRun: 'You ran away.', sBalls: '{n} Safari Balls',
-    battleGo: 'Fight', battleRank: 'Streak {n} · best {b}',
+    dcName: 'Day Care', dcTitle: 'DAY CARE', dcDesc: 'Up to 6 Pokémon: 2 levels an hour and eggs', dcNote: 'They come back after 24 hours at most and gain 2 levels an hour. Every 2 hours a Pokémon may lay an egg (it goes to the bag).', dcAdd: 'Leave more', dcRecall: 'Recall', dcLeave: 'Leave',
+    dcPickTitle: 'Choose up to {n} Pokémon to leave', dcNoOne: 'No Pokémon to leave: the companion stays with you', dcBusy: 'It is at the Day Care: recall it first', dcSince: 'for {d}', dcGain: '+{n} levels', dcShort: 'Day Care',
+    tabEggs: 'Eggs', eggName: '{type} Egg', eggDesc: 'It hatches in {h} hours into a {type} Pokémon of the region you are in.', eggHint: 'Eggs {n}/{max} · hatching {k}/{slots}', eggIncubate: 'Start hatching', eggLeft: 'Hatches in {d}',
+    eggNone: 'No eggs: Pokémon at the Day Care lay one every 2 hours (half of the time).', eggHatchTitle: 'The egg hatched!', eggCandyWhy: 'You already have every {type} Pokémon it could have been',
+    gamesTitle: 'GAMES', gamesAria: 'Games', tokens: 'Tokens', tokensHint: 'One token for each daily goal, each hour of expedition and each 4 hours of focus (30 at most)', costTag: ({ n }) => n + (n === 1 ? ' token' : ' tokens'),
+    battleGo: 'Fight',
     saveLostTitle: 'Save could not be read', saveLostNote: 'The saved data could not be read. A copy was kept (deskdex.v2.bak) and the game starts over.',
     bForce: 'Choose the next Pokémon', bSuper: 'It\'s super effective!', bWeak: 'It\'s not very effective...', 
     bFaint: '{d} fainted!', noTeam: 'You need Pokémon in shape',
@@ -217,8 +213,8 @@ window.I18N = {
     bWake: '{who} woke up!', bThaw: '{who} thawed out!', bResidual: { brn: '{who} is hurt by its burn!', psn: '{who} is hurt by poison!', tox: '{who} is hurt by poison!' },
     bSend: 'Go, {who}!', bFoeSend: '{cls} sends out {who}!', bStruggle: 'Struggle', 
     bWinTrain: 'You won!', bLoseTrain: 'You lost...', bNextFoe: 'Next opponent: {cls}', bLevels: '{who} levels up: Lv. {a} → {b}',
-    trainTitle: 'TRAINING', trainName: 'Training', trainDesc: 'Free, experience only. A team against a type trainer.', pickTeamN: 'Choose up to {n} Pokémon', pickTeamRegion: 'Choose up to {n} Pokémon of {r}', 
-    movesBtn: 'Moves', filter: 'Filter', filterType: 'Type', filterGen: 'Generation', filterReset: 'Clear', filterShiny: 'Shiny', filterNormal: 'Normal', filterKind: 'Colour', filterNone: 'No Pokémon match these filters', dexMake: 'Make companion', dexIsBuddy: 'This is your companion', dexSeenOnly: 'Seen, not in your team yet', dexUnknown: 'Not seen yet', dexMovesTitle: 'Moves', movesTitle: 'MOVES', movesHint: 'Tap a slot, then a move to replace it. Only moves learned up to its level.', movesNone: 'No moves available', movePow: 'Pow.', moveAcc: 'Acc.', movePp: 'PP',
+    pickTeamN: 'Choose up to {n} Pokémon', pickTeamRegion: 'Choose up to {n} Pokémon of {r}', 
+    movesBtn: 'Moves', filter: 'Filter', filterType: 'Type', filterSort: 'Sort by', sort_num: 'Pokédex number', sort_lv: 'Level', sort_type: 'Type', filterGen: 'Generation', filterReset: 'Clear', filterShiny: 'Shiny', filterNormal: 'Normal', filterKind: 'Colour', filterNone: 'No Pokémon match these filters', dexMake: 'Make companion', dexIsBuddy: 'This is your companion', dexSeenOnly: 'Seen, not in your team yet', dexUnknown: 'Not seen yet', dexMovesTitle: 'Moves', movesTitle: 'MOVES', movesHint: 'Tap a slot, then a move to replace it. Only moves learned up to its level.', movesNone: 'No moves available', movePow: 'Pow.', moveAcc: 'Acc.', movePp: 'PP',
     moveCat: ['Physical', 'Special', 'Status'], slotEmpty: 'Empty slot', moveUnused: 'not usable in battle',
     routeNames: [["Route 2", "Mt. Moon", "Route 6", "Route 8", "Route 15", "Route 16", "Route 21", "Route 22", "Victory Road", "Cerulean Cave"], ["Route 30", "Ilex Forest", "Route 34", "Route 36", "Route 38", "Route 40", "Route 42", "Route 44", "Victory Road", "Mt. Silver"], ["Route 102", "Petalburg Woods", "Route 106", "Route 110", "Route 112", "Route 119", "Route 121", "Route 124", "Victory Road", "Sky Pillar"], ["Route 202", "Eterna Forest", "Route 207", "Route 209", "Route 210", "Route 215", "Route 217", "Route 222", "Victory Road", "Spear Pillar"], ["Route 2", "Pinwheel Forest", "Route 4", "Route 6", "Route 7", "Route 9", "Route 11", "Route 13", "Victory Road", "Dragonspiral Tower"], ["Route 3", "Santalune Forest", "Route 5", "Route 7", "Route 10", "Route 14", "Route 17", "Route 19", "Victory Road", "Azure Bay"], ["Route 1", "Route 3", "Route 5", "Route 8", "Route 10", "Route 12", "Route 14", "Route 16", "Victory Road", "Altar of the Sunne"], ["Route 1", "Slumbering Weald", "Route 3", "Route 4", "Route 5", "Route 6", "Route 7", "Route 8", "Victory Road", "Wild Area"], ["South Province 1", "South Province 2", "East Province 1", "East Province 2", "West Province", "North Province", "South Province 3", "South Province 4", "Victory Road", "Paldea Crater"]],
     routeTrainer: 'Trainer {n}', routeTitle: 'Route: {name}', routeLocked: 'Unlock the route with {n} tokens: every fight on it is then free', routeNext: 'Trainer {n}/{m} · free', routeNeed: 'Finish the route first', routeGo: 'Fight', routeUnlock: 'Unlock ({n})', routeWin: 'Route trainer beaten', journeyName: 'Journey', journeyDesc: 'Gyms, League, rival and legendaries of each region.', journeyTitle: 'JOURNEY', regionNames: ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unova', 'Kalos', 'Alola', 'Galar', 'Paldea'],
@@ -240,8 +236,6 @@ window.I18N = {
     setOrient: 'Screen', orientAuto: 'Automatic', orientLand: 'Landscape', orientPort: 'Portrait',
 
     encounterTitle: 'ENCOUNTER!', goalTitle: 'GOAL COMPLETE!', itemFound: 'Item found',
-    
-    
     typeItemTitle: 'ENCOUNTER ITEM!',
     lvUpWhy: (who, lv, pct, auto) => who + ' reached Lv. ' + lv + ' (' + pct + ' per type' + (auto ? ', automatic growth' : '') + ')',
     levelTitle: 'LEVEL {lv}!',
@@ -249,10 +243,8 @@ window.I18N = {
     evoNote: (lv, rar, h, from) => 'Level ' + lv + ' · now ' + rar + ' (levels up by itself every ' + h + (h > 1 ? ' hours). ' : ' hour). ') +
       from + ' can be encountered again.',
     evoWhy: 'Evolved into {name}',
-    
     wxUnavailable: 'Weather unavailable',
     noGoals: 'No goals: add one below', del: 'Delete', confirmDel: 'Delete "{text}"?', progress: '{done}/{n} today',
-    
     streakTitle: '{n}-DAY STREAK!', streakPrize: 'Streak reward',
     thisMon: 'This Pokémon',
     dupNote: (who, used) => who + ' is already in your collection. You get a Rare Candy.' + (used ? ' (' + used + ' used)' : ''),
@@ -277,9 +269,7 @@ window.I18N = {
     focusTitle: 'FOCUS DONE!', focusName: '{m} minutes of focus', focusNote: '{who}: +{pct}% of a level and +{play} happiness.',
     focusItemTitle: 'ITEM FOUND!', focusItemWhy: '{n} minutes of focus',
     lv: 'Lv. {lv}', 
-    
     noEvo: 'Doesn\'t evolve', noEvoOwned: 'Won\'t evolve: you already have {list}', evoAt: 'Evolves at Lv. {lv}', randomBranch: ' (random branch)',
-    
     shinyOdds: '{pct}', bag: 'Bag', favTypes: 'More frequent: {list}',
     searching: 'Looking up the city…', cityErr: 'City not found or no connection.', wxNoCity: 'No city set', wxTapToSet: 'Tap to set one',
   },

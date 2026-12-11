@@ -313,6 +313,7 @@ def main():
     # Pieces of Emerald's overworld for the expedition scenes (always from pokeemerald: they only need map data).
     run("make_overworld.py", CACHE, OUT, EMERALD_REV, FIRERED_REV)
     run("make_places.py", CACHE, OUT, EMERALD_REV)   # hand-drawn places of the other regions
+    run("make_daycare.py", CACHE, OUT, EMERALD_REV)   # the Day Care: Route 117 and its two old people
     # Gym badges for the player page: real ones for Kanto, Johto and Hoenn, the others drawn by type.
     run("make_badges.py", CACHE, OUT, EMERALD_REV, CRYSTAL_REV, *args)
     # Particles for the move animations of the battles.

@@ -57,11 +57,11 @@
     EXP_MIN_NEED: 30, EXP_MAX_H: 12, EXP_MIN_H: 0.5,   // no fixed length: you recall the companion any time; rewards grow with the time away (12 h at most)
     EXP_XP_PER_H: 1,                      // a level of experience per hour
     EXP_CLEAN_LOSS: 30,
-    // Tokens pay for the minigames: one per goal ticked for the first time in the day.
-    TOKEN_MAX: 30, SAFARI_COST: 1,
-    // Safari Zone: Safari Balls, then catch and flee odds in % by rarity (common, uncommon, rare, legendary).
-    BATTLE_COST: 0, BATTLE_TEAM: 3,   // Training is free: it only gives experience
-    SAFARI_BALLS: 6, SAFARI_CATCH: [60, 40, 25, 10], SAFARI_FLEE: [10, 15, 25, 35],
+    // Day Care: up to 6 Pokémon, 2 levels an hour for 24 hours at most; every 2 hours each one may lay an egg of its type
+    // (12 eggs at most in all). An egg hatches in 2 hours, 6 at a time.
+    DAYCARE_MAX: 6, DAYCARE_LV_PER_H: 2, DAYCARE_MAX_H: 24, EGG_EVERY_H: 2, EGG_CHANCE: 0.5, EGG_MAX: 12, HATCH_H: 2, HATCH_SLOTS: 6,
+    // Tokens pay for the Journey: one per goal ticked for the first time in the day.
+    TOKEN_MAX: 30,
   };
   C.TYPE_IDS = Array.from({ length: 18 }, (_, i) => i + 1);   // the 18 types, Fairy included
 
@@ -151,6 +151,12 @@
     return 'meadow';
   }
   const expeditionReady = (p) => !!p && p.food >= C.EXP_MIN_NEED && p.play >= C.EXP_MIN_NEED;
+  // Day Care: the time that counts is 24 hours at most; levels come in a fixed rate (no care bonus, no Exp Boost) and a
+  // chance of an egg every 2 hours.
+  const daycareHours = (ms) => Math.min(Math.max(0, ms), C.DAYCARE_MAX_H * HOUR) / HOUR;
+  const daycareLevels = (ms) => daycareHours(ms) * C.DAYCARE_LV_PER_H;
+  const eggRolls = (ms) => Math.floor(daycareHours(ms) / C.EGG_EVERY_H);
+
   // What an expedition brings back: experience (share of a level), one item per hour, maybe an encounter
   // (at least uncommon from Lv. 30, sometimes rare from Lv. 60) and a dirtier companion.
   function expeditionReward(lv, hours, rng) {
@@ -222,34 +228,6 @@
     return Math.min(100, lo + Math.floor(rng() * (hi - lo + 1)) + (prog && prog.league ? 5 : 0));
   }
 
-  // Safari Zone, turn by turn. Bait: harder to flee but a bit harder to catch. Rock: easier to catch but it flees
-  // more. Ball: a catch attempt. Run: leave. After every action but Run the Pokémon may flee.
-  const safariStart = (rarity) => ({ rarity, balls: C.SAFARI_BALLS, catchMult: 1, fleeMult: 1 });
-  function safariOdds(st) {
-    return {
-      catch: Math.min(95, Math.max(1, C.SAFARI_CATCH[st.rarity] * st.catchMult)),
-      flee: Math.min(90, Math.max(5, C.SAFARI_FLEE[st.rarity] * st.fleeMult)),
-    };
-  }
-  // Returns { st, outcome, event }: outcome is null while the encounter goes on, otherwise
-  // 'caught', 'fled', 'out' (no balls left) or 'run'; event says what happened for the message.
-  function safariTurn(st, action, rng) {
-    rng = rng || Math.random;
-    const n = Object.assign({}, st);
-    if (action === 'run') return { st: n, outcome: 'run', event: 'run' };
-    let event = action;
-    if (action === 'bait') { n.catchMult = Math.max(0.25, n.catchMult * 0.7); n.fleeMult = Math.max(0.25, n.fleeMult * 0.5); }
-    else if (action === 'rock') { n.catchMult = Math.min(4, n.catchMult * 1.6); n.fleeMult = Math.min(4, n.fleeMult * 2); }
-    else if (action === 'ball') {
-      n.balls -= 1;
-      if (rng() * 100 < safariOdds(st).catch) return { st: n, outcome: 'caught', event: 'caught' };
-      event = 'miss';
-      if (n.balls <= 0) return { st: n, outcome: 'out', event: 'out' };
-    } else return { st: n, outcome: null, event: 'none' };
-    if (rng() * 100 < safariOdds(n).flee) return { st: n, outcome: 'fled', event: 'fled' };
-    return { st: n, outcome: null, event };
-  }
-
   // Type chart of the modern games (ids: 1 Normal, 2 Fighting, 3 Flying, 4 Poison, 5 Ground, 6 Rock, 7 Bug, 8 Ghost,
   // 9 Steel, 10 Fire, 11 Water, 12 Grass, 13 Electric, 14 Psychic, 15 Ice, 16 Dragon, 17 Dark, 18 Fairy): super
   // effective, not very effective and no effect, by attacking type.
@@ -281,18 +259,6 @@
   }
   // The attacker uses the best of its own types against the defender.
   const typeEff = (atkTypes, defTypes) => Math.max.apply(null, (atkTypes && atkTypes.length ? atkTypes : [1]).map((a) => typeMult(a, defTypes)));
-  // A trainer: three slots with type, level and the minimum rarity of the species to pick. The caller fills in species.
-  function makeTrainer(rank, rng) {
-    rng = rng || Math.random;
-    const theme = 1 + Math.floor(rng() * 18), other = 1 + Math.floor(rng() * 18);
-    const base = 8 + 3 * rank, lvl = (x) => Math.max(1, Math.min(100, x));
-    const floorR = Math.min(2, Math.floor(rank / 10)), last = Math.max(floorR, Math.min(3, Math.floor(rank / 6)));
-    return { theme, slots: [
-      { type: theme, lv: lvl(base - 1), minRarity: floorR },
-      { type: other, lv: lvl(base), minRarity: floorR },
-      { type: theme, lv: lvl(base + 2), minRarity: last },
-    ] };
-  }
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, or null.
   function needOf(p) {
     if (!p) return null;
@@ -477,6 +443,26 @@
       return out;
     }
 
+    // ---------- Eggs ----------
+    // What an egg of a type hatches into: a base form of that type that is not legendary, from the first generation of "gens"
+    // that has any. A species you do not have comes first (shiny only by the odds). With all of them: a shiny of one you have
+    // only in the normal colour if the odds say so; otherwise null (the caller gives a Rare Candy).
+    function hatchPick(type, gens, pets, shinyPct) {
+      let list = [];
+      for (const g of gens) {
+        list = [];
+        for (let id = 1; id <= C.MAX_ID; id++) { const d = raw(id); if (!d.f && !d.l && d.g === g && types(id).includes(type)) list.push(id); }
+        if (list.length) break;
+      }
+      const cand = list.map((id) => ({ id, form: rollForm(id) }));
+      for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+      const shiny = random() * 100 < Math.max(0, Math.min(100, shinyPct || 0));
+      const missing = cand.find((c) => !owns(pets, c.id, false, c.form));
+      if (missing) return { id: missing.id, form: missing.form, shiny: shiny && !owns(pets, missing.id, true, missing.form), dup: false };
+      const spare = shiny && cand.find((c) => !owns(pets, c.id, true, c.form));
+      return spare ? { id: spare.id, form: spare.form, shiny: true, dup: false } : null;
+    }
+
     // ---------- Encounters ----------
     // Draws a base form, weighted by rarity (and by type for weather and time of day).
     // With a region ({ gen, unlocked: [generations] }): 90% species of the region's generation, 10% of the other
@@ -540,11 +526,11 @@
       return null;
     }
 
-    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter, bestLevel, battleXp, formAt, scaleTeam, themeSpecies, routeThemes };
+    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter, hatchPick, bestLevel, battleXp, formAt, scaleTeam, themeSpecies, routeThemes };
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, safariStart, safariOdds, safariTurn, typeMult, typeEff, makeTrainer,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, daycareLevels, eggRolls, typeMult, typeEff,
     dayStr, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

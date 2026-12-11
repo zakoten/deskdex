@@ -141,8 +141,12 @@ guide for your exact model: unlocking the bootloader erases the phone.
 - **Player page** (tap your avatar): name and avatar, the *location* that decides the encounters (90% its generation, 10% the other unlocked ones, or *None* for every unlocked generation equally) and the gym badges of every region.
 - **Games**: tokens (up to 30) come from every daily goal ticked for the first time in a day, one per
   hour of expedition and one per 4 hours of focus (the time does not have to be consecutive). Spend
-  them on the **Safari Zone** (6 balls, bait and rocks change the odds) or on the **Journey**. **Training** (your team of up
-  to 3 against a type trainer, with moves) is free and gives only experience.
+  them on the **Journey**. The **Day Care** is free: leave up to 6 Pokémon (never the companion) in a fenced yard
+  with the two old people of Emerald. They gain 2 levels an hour for up to 24 hours (a fixed rate, no care bonus and no Exp Boost) and you
+  can recall them one by one, with the time each has been there. Every 2 hours each one has a 50% chance to lay an egg of one of its types
+  (12 at most). The **Eggs** tab of the bag puts up to 6 to hatch at once; after 2 hours each gives a Pokémon of that type from the generation of your place
+  (a species you do not have first, never a legendary, shiny only by the usual odds; with all of them, a Rare Candy).
+  The team pickers (Pokédex, fights, Day Care) have the Pokédex filter and a sort by number, level or type.
 - **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 
