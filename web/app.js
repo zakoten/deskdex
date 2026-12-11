@@ -2060,6 +2060,10 @@
   }
   function closeBattle() {
     $('#battle').classList.add('hidden');
+    // Leaving in the middle of a turn: the animation stops, and the buttons of the next fight must not stay off.
+    $('#battle-actions').classList.remove('playing');
+    $('#arena').querySelectorAll('.fx').forEach((n) => n.remove());
+    fxSpeed = 1;
     const back = battle && battle.spec.back;
     battle = null;
     renderTokens();
