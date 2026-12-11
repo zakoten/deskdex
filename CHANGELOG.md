@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.3 (2026-12-11)
+
+### Changed
+- **Team choice for battles, redone.** The trainer no longer takes the top of the screen: a narrow column on the right shows "VS" with the icons and levels of the opponent's Pokémon (a League or rival chain adds the trainer's place, like 2/5), a narrow column on the left lists the Pokémon you picked, in the order you picked them (the first one leads the fight; tap one to drop it), and the middle is all of the region's Pokémon, now in Pokédex order and no longer by level. The list used to show only a row and a half at a time, so it looked like Pokémon were missing; the title now says whose Pokémon can fight ("of Kanto").
+
 ## 2.0.2 (2026-12-11)
 
 A review of the whole code base: bugs found and fixed.

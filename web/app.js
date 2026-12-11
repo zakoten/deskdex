@@ -1635,7 +1635,7 @@
   let battle = null;   // { spec, picks: Set, st, over, ci, you: [uid] }
   const genOf = (id) => ((window.DEX || [])[id - 1] || {}).g || 1;
   // Who can fight: with a gen only the Pokémon of that generation (the Journey is fought with the region's own Pokémon).
-  const battlers = (gen) => state.pets.filter((p) => !away(p) && (!gen || genOf(p.id) === gen)).sort((x, y) => y.lv - x.lv);
+  const battlers = (gen) => state.pets.filter((p) => !away(p) && (!gen || genOf(p.id) === gen)).sort((x, y) => x.id - y.id || !!x.shiny - !!y.shiny || y.lv - x.lv);   // in Pokédex order
   const typeChips = (ids) => ids.map((ty) => '<img src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('');
   const backSprite = (id, shiny, form) => 'sprites/' + (shiny ? 'back-shiny' : 'back') + '/' + entryKey(id, form) + '.png';
   const multText = (m) => (m === 1 ? '' : m === 0 ? 'x0' : 'x' + m);
@@ -1650,11 +1650,10 @@
 
   function showFoe(i) {
     const f = battle.spec.foes[battle.ci = i];
-    $('#trainer-name').textContent = f.cls + ' · Lv. ' + Math.max.apply(null, f.team.map((x) => x.lv)) + (battle.spec.foes.length > 1 ? '  (' + (i + 1) + '/' + battle.spec.foes.length + ')' : '');
-    const pic = $('#trainer-pic');
-    pic.classList.add('hidden');
-    if (f.pic) { pic.onload = () => pic.classList.remove('hidden'); pic.onerror = () => pic.classList.add('hidden'); pic.src = 'sprites/trainers/' + f.pic + '.png'; }
-    $('#trainer-team').innerHTML = f.team.map((s) => '<div class="foe-slot"><img class="icon" src="' + monIcon(s.id, s.form) + '" alt=""><div class="tp">' + typeChips(types(s.id)) + '</div></div>').join('');
+    // The opponent of the team choice: VS, and the icons and levels of its Pokémon (a League or a rival shows the trainer's place in the chain).
+    $('#vs').title = f.cls;
+    $('#vs-chain').textContent = battle.spec.foes.length > 1 ? (i + 1) + '/' + battle.spec.foes.length : '';
+    $('#vs-team').innerHTML = f.team.map((s) => '<div class="vs-foe"><img class="icon" src="' + monIcon(s.id, s.form) + '" alt="" title="' + name(s.id, s.form) + '">Lv' + s.lv + '</div>').join('');
   }
   function openFight(spec) {
     $('#battle-msg').style.display = '';
@@ -1664,25 +1663,45 @@
     if (battlers(spec.gen).length < spec.min) { hint(spec.gen ? t('needRegionMons', { n: spec.min, r: regName(state.regions.current) }) : t('noTeam')); return false; }
     battle = { spec, picks: new Set(), st: null, over: false, ci: 0, you: [], used: new Set(), reviving: false, xp: new Map(), lv0: new Map() };
     $('#battle-title').textContent = spec.title;
-    $('#pick-title').textContent = t('pickTeamN', { n: spec.max });
+    $('#pick-title').textContent = spec.gen ? t('pickTeamRegion', { n: spec.max, r: regName(state.regions.current) }) : t('pickTeamN', { n: spec.max });
     $('#battle-rank').textContent = spec.sub || '';
     showFoe(0);
     const grid = $('#battle-pick');
     grid.innerHTML = '';
     const go = $('#battle-go');
-    go.disabled = true;
+    const cells = new Map();
+    // The column on the left lists the chosen Pokémon in the order they were picked (the first one leads the fight); tapping one drops it.
+    const refresh = () => {
+      const order = [...battle.picks];
+      cells.forEach((c, uid) => { const i = order.indexOf(uid); c.classList.toggle('picked', i >= 0); c.querySelector('.ord').textContent = i >= 0 ? i + 1 : ''; });
+      const col = $('#pick-team');
+      col.innerHTML = '';
+      for (let i = 0; i < spec.max; i++) {
+        const p = state.pets.find((x) => x.uid === order[i]), s = document.createElement('div');
+        s.className = 'pick-slot' + (p ? ' on' : '');
+        if (p) {
+          s.innerHTML = '<img class="icon" alt=""><span></span>';
+          s.querySelector('img').src = monIcon(p.id, p.form);
+          s.querySelector('span').textContent = 'Lv' + p.lv;
+          s.addEventListener('click', () => { battle.picks.delete(p.uid); refresh(); });
+        } else s.textContent = i + 1;
+        col.appendChild(s);
+      }
+      go.disabled = battle.picks.size < spec.min;
+    };
     for (const p of battlers(spec.gen)) {
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : ''), 'Lv' + p.lv, 'lv');
       c.querySelector('div').textContent = label(p);
-      c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span>');
+      c.insertAdjacentHTML('beforeend', '<span class="tp">' + typeChips(types(p.id)) + '</span><span class="ord"></span>');
       c.addEventListener('click', () => {
         if (battle.picks.has(p.uid)) battle.picks.delete(p.uid);
         else if (battle.picks.size < spec.max) battle.picks.add(p.uid);
-        c.classList.toggle('picked', battle.picks.has(p.uid));
-        go.disabled = battle.picks.size < spec.min;
+        refresh();
       });
+      cells.set(p.uid, c);
       grid.appendChild(c);
     }
+    refresh();
     $('#battle-prep').classList.remove('hidden');
     $('#battle-fight').classList.add('hidden');
     $('#games-page').classList.add('hidden');

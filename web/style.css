@@ -355,20 +355,37 @@ button.rrow b { font-size: 9px; }
 .portrait #safari-scene { width: 100%; flex: none; align-self: auto; }
 
 /* Type battle */
-#battle-prep { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-#battle-pick { flex: 1; min-height: 0; overflow-y: auto; align-content: start; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
-#battle-go { flex: none; padding: 12px; }
-#trainer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-#trainer-team { display: flex; gap: 8px; }
+/* Choosing the team: the picked ones on the left, in order; all the Pokémon of the region in the middle, in Pokédex order; VS and the opponent's team on the right. */
+#battle-prep { flex: 1; min-height: 0; display: grid; grid-template-columns: 76px minmax(0, 1fr) 88px; grid-template-rows: minmax(0, 1fr) auto; gap: 6px 10px; }
+#pick-team { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.pick-slot { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 3px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 9px; }
+.pick-slot.on { border: 1px solid var(--accent); background: var(--card); color: var(--xp); cursor: pointer; }
+.pick-slot img { width: 36px; height: 36px; flex: none; }
+#pick-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#pick-main .sec { margin: 0; }
+#battle-pick { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+#battle-go { grid-column: 1 / -1; padding: 12px; }
+#vs { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; }
+#vs b { font-size: 18px; color: var(--accent); }
+#vs-chain { font-size: 8px; color: var(--muted); }
+#vs-team { flex: 1; min-height: 0; display: flex; flex-direction: column; flex-wrap: wrap; align-content: center; gap: 4px 6px; }
+.vs-foe { width: 40px; text-align: center; font-size: 8px; color: var(--xp); }
+.vs-foe img { width: 40px; height: 40px; display: block; }
+.portrait #battle-prep { grid-template-columns: 62px minmax(0, 1fr) 76px; gap: 6px; }
+.portrait #battle-pick { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.portrait .pick-slot img { width: 28px; height: 28px; }
+.portrait .pick-slot { font-size: 8px; gap: 1px; }
 .foe-slot { position: relative; width: 56px; text-align: center; }
 .foe-slot img.icon { width: 56px; height: 56px; display: block; }
 .foe-slot .tp { display: flex; justify-content: center; gap: 2px; }
 .foe-slot .tp img { width: 26px; height: 10px; }
 #battle-pick .cell { cursor: pointer; }
 #battle-pick .cell.picked { outline: 2px solid var(--accent); }
-#battle-pick .cell { padding-right: 40px; }
+#battle-pick .cell { padding-right: 36px; }
+#battle-pick .cell img.icon { width: 48px; height: 48px; }
+.cell .ord { position: absolute; top: 3px; right: 6px; font-size: 9px; color: var(--accent); }
 #battle-pick .cell .tp { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
-#battle-pick .cell .tp img { width: 30px; height: 12px; }
+#battle-pick .cell .tp img { width: 28px; height: 11px; }
 #battle-go:disabled { opacity: .4; }
 #battle-fight { flex: 1; min-height: 0; display: flex; gap: 12px; }
 #arena { position: relative; flex: 1; min-width: 0; align-self: flex-start; aspect-ratio: 3 / 2; max-height: 100%; background-size: 100% 100%; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
@@ -423,7 +440,6 @@ button.rrow b { font-size: 9px; }
 .hpbox .st:empty { display: none; }
 .hpbox .st.par { background: #b39b1e; } .hpbox .st.brn { background: #c0521f; } .hpbox .st.psn, .hpbox .st.tox { background: #8a3fb0; }
 .hpbox .st.slp { background: #5b6a86; } .hpbox .st.frz { background: #3f94b8; }
-#trainer-pic { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
 #moves-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
 #moves-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; overflow-y: auto; min-height: 0; flex: 1; }
 .mvcell { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; padding: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 8px; text-align: left; cursor: pointer; }
