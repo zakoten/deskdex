@@ -8,8 +8,9 @@ import make_overworld as m  # noqa: E402
 
 layout, x0, y0, w, h, out = sys.argv[1], *map(int, sys.argv[2:6]), sys.argv[6]
 cache = sys.argv[7] if len(sys.argv) > 7 else "cache"
-rev = Path(glob.glob(f"{cache}/pokeemerald-[0-9a-f]*")[0]).name.split("-")[1]
-src = m.Src(cache, "emerald", rev if len(rev) > 12 else rev)
+# The cached Emerald checkout is cache/pokeemerald-<12 hex digits> (not the pokeemerald-expansion one).
+rev = Path(glob.glob(f"{cache}/pokeemerald-" + "[0-9a-f]" * 12)[0]).name.split("-")[1]
+src = m.Src(cache, "emerald", rev)
 under, over, walk, ids = m.render(layout, src, "land", "emerald")
 im = under.convert("RGBA"); im.alpha_composite(over)
 im = im.crop((x0 * 16, y0 * 16, (x0 + w) * 16, (y0 + h) * 16)).resize((w * 24, h * 24), Image.NEAREST)

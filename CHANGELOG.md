@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.2 (2026-12-11)
+
+A review of the whole code base: bugs found and fixed.
+
+### Fixed
+- **The Journey could get stuck.** Some route trainers came out with no Pokémon (for example a Steel trainer in Kanto, where no Pokémon had the Steel type in the data), the fight failed and the next gym never opened. Route types are now chosen only among those the region has at least four evolution lines of, and a team that is still short is filled with any Pokémon of the generation. In the generated data Magnemite and Magneton were missing their Steel type, and Togetic, Togekiss, the Ralts line, Cottonee and Whimsicott their Fairy type (the generator did not read the macros that spell them); it does now.
+- **The opponents stay in the region.** They no longer evolve into a later generation (Brock's Onix stays Onix), and a Pokémon of another generation in an original team (Gallade in the Hoenn rival) is replaced by one of the region's.
+- **The Android Back key** left a fight or a Safari open in memory, and from then on no fight or Safari could be started until the app was restarted. Back now closes them.
+- **Closing a fight during the animation of its last turn** no longer drops the result: the badge, the rewards and the loss still count.
+- **A save that cannot be read** is no longer overwritten by a new game: a copy is kept (`deskdex.v2.bak`) and the app says so.
+- The app no longer stays blank if the system gives back nothing to restore when the activity is recreated.
+- The level-up card mixed up several Pokémon that levelled in the same fight, and the home Pokémon jumped when another one levelled.
+- The noon rest check took 24 fullness and happiness off a companion that was away on an expedition.
+- Winning the raid again gave a second normal copy of the legendary instead of a Rare Candy.
+- Training: the type item came whenever the rank was a multiple of 5 (win, lose, win, win earned it again); it now comes every 5 wins.
+
+### Battles
+- **Experience from every Pokémon you defeat.** Each opposing Pokémon that faints (trainers, gyms, routes, the League, the rival, the raid, Training) gives experience to *every* Pokémon of the team you picked for the fight, as if it had fought: the whole amount to each, even those that never entered the field or fainted. It follows the games' formula (Generation V onwards), with the base experience of the defeated species (new `x` field in the generated data, from PokeAPI) and its level: a Lv. 100 foe gives a Lv. 5 about 23 levels but a Lv. 99 only 0.16 of a level, and a Lv. 100 gains nothing. The companion's multiplier (care bonus, weather) counts for the whole team and the Exp Boost doubles every level. It is paid after each turn in which a foe fainted (and when you leave early): a Pokémon can level up and evolve in the middle of the fight, which pauses it until the evolution card is closed, unless you already own the next form; the end message lists the levels. It replaces the fixed share of a level per trainer, so a very low level in the team is almost like one Pokémon less.
+- Sleep makes the Pokémon lose 1 to 3 turns (it was 0 to 2).
+- Struggle has no type (it hits Ghosts and gets no STAB) and costs a quarter of the user's max HP.
+- The damage formula rounds `2 × level / 5` down, as the games do (it was up to 17% too high at levels that are not multiples of 5).
+- Thunder Wave no longer paralyses a Ground type; accuracy and evasion stages stop at ±6; a Pokémon that has to recharge after a Hyper Beam no longer carries it into the next trainer of the League.
+
+### Other
+- README: the token rules are complete, the credits list pret/pokefirered and pret/pokecrystal, and the section about setting it up with an AI tool is gone. Token costs are plural ("20 tokens").
+- Tools: a download that fails is retried and then stops the run instead of leaving files out; the generators no longer run with `-I` (it hid packages installed per user, such as Pillow); the badge cache includes the revision; CI also checks `tools/places`.
+- Dead code removed (`Source.has`, a list of joined names nobody read, `battleReward().xp`, unused variables) and a few outdated comments fixed.
+
 ## 2.0.1 (2026-12-11)
 
 This release includes everything planned for 2.0.0.

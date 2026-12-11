@@ -17,12 +17,12 @@ import json
 import re
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import expansion as X  # noqa: E402
+import net  # noqa: E402
 
 ROOT = HERE.parent
 OUT = ROOT / "web" / "sprites"
@@ -75,8 +75,7 @@ def download(url, dst):
     """Download once: a file already in the cache is not fetched again."""
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(url, timeout=60) as r:
-            dst.write_bytes(r.read())
+        dst.write_bytes(net.get(url))
     return dst
 
 
@@ -86,7 +85,7 @@ def read_csv(name):
 
 
 def run(script, *args):
-    subprocess.run([sys.executable, "-I", str(HERE / script), *map(str, args)], check=True)
+    subprocess.run([sys.executable, str(HERE / script), *map(str, args)], check=True)
 
 
 def write_js(name, var, data):
@@ -153,6 +152,9 @@ def species_data():
     for n, info in species.items():
         for _, _, to in info["evos"]:
             parent.setdefault(to, n)
+    # Base experience of each species (what a battle gives for defeating it), from PokeAPI's default forms.
+    base_exp = {int(r["species_id"]): int(r["base_experience"]) for r in read_csv("pokemon.csv")
+                if r["is_default"] == "1" and r["base_experience"]}
     moves, move_names = moves_data(src)
     mv_id = {c: m["id"] for c, m in moves.items()}
     dex, learn = [], {}
@@ -169,8 +171,8 @@ def species_data():
             lvl = int(param) if method.startswith("EVO_LEVEL") and m and int(param) > 0 else \
                 (15 if info["baby"] or sp[n]["is_baby"] == "1" else 40 if frm else 28)
             evo.append([to, lvl])
-        dex.append({"r": rar, "f": frm, "e": evo, "t": info["types"], "g": info["gen"] if n > 386 else
-                    1 if n <= 151 else 2 if n <= 251 else 3, "s": info["stats"], "c": cap, "l": info["legend"]})
+        dex.append({"r": rar, "f": frm, "e": evo, "t": info["types"], "s": info["stats"], "c": cap, "l": info["legend"],
+                    "x": base_exp.get(n, 0)})
         ls = learnsets.get(info["learnset"], [])
         learn[n] = [[lvl, mv_id[c]] for lvl, c in ls if c in mv_id and not moves[c].get("x")]
     # Generation of each species: the number ranges of the games.
@@ -294,7 +296,7 @@ def trainer_pics():
         try:
             (dst / f"{name}.png").write_bytes(src.get(f"graphics/trainers/front_pics/{name}.png", True))
             n += 1
-        except Exception as e:  # a missing picture only means a generic one is shown
+        except FileNotFoundError as e:  # a missing picture only means a generic one is shown
             print(f"  no trainer picture {name}: {e}")
     print(f"Trainer pictures: {n}")
 

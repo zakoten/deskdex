@@ -8,10 +8,12 @@ Usage: make_battle_fx.py <cache_dir> <out_dir> <pokeemerald_expansion_rev>
 """
 import json
 import sys
-import urllib.request
 from pathlib import Path
 
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import net  # noqa: E402
 
 # name used by the app -> file in graphics/battle_anims/sprites
 SHEETS = {
@@ -39,8 +41,7 @@ def main():
         try:
             if not f.exists():
                 f.parent.mkdir(parents=True, exist_ok=True)
-                with urllib.request.urlopen(base + src + ".png", timeout=60) as r:
-                    f.write_bytes(r.read())
+                f.write_bytes(net.get(base + src + ".png"))
             im = Image.open(f)
             rgba = im.convert("RGBA")
             if im.mode == "P":
@@ -52,7 +53,7 @@ def main():
             rgba.save(dst / (name + ".png"))
             fh = im.width if im.height >= im.width else im.height
             sheets[name] = {"w": im.width, "h": fh, "n": max(1, im.height // fh)}
-        except Exception as e:  # a missing particle only means that move shows no particle
+        except OSError as e:  # a missing particle only means that move shows no particle
             print(f"  no particle {name}: {e}")
     (out / "fx" / "anim.js").write_text("window.FXSHEETS = " + json.dumps(sheets, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"Battle particles: {len(sheets)}")

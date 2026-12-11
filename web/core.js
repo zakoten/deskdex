@@ -48,13 +48,13 @@
     CARE_HIGH: 75, CARE_LOW: 25, CARE_BONUS: 1.5, CARE_MALUS: 0.5, WEATHER_XP: 1.2,
     COLD_BELOW: 5, WINDY_FROM: 30,        // Ice (and Steel) like the cold below 5 °C; Flying and Dragon like wind from 30 km/h
     RUB_PX_PER_POINT: 8,                  // washing: pixels of rubbing for each point of cleanliness
-    // Medals in the collection (bronze, silver, gold) and the companion's perks, by level.
+    // Medals in the collection (bronze, silver, gold, prismatic) and the companion's perks, by level.
     MEDAL_LEVELS: [25, 50, 75, 100],
     PERK_LEVELS: { affinity: 25, insight: 50, forage: 75, luck: 100 },
     FORAGE_EVERY: 12 * HOUR,              // Lv. 75: the companion finds an item every 12 hours
     LUCK_SHINY_BONUS: 1,                  // Lv. 100: +1% shiny odds
     WILD_RARE_CHANCE: 0.25,               // Lv. 50: a quarter of the "!" encounters are at least uncommon
-    // Expeditions: the companion leaves for 1, 2 or 4 hours (not below 30% fullness or happiness).
+    // Expeditions: the companion leaves and you recall it any time (not below 30% fullness or happiness).
     EXP_MIN_NEED: 30, EXP_MAX_H: 12, EXP_MIN_H: 0.5,   // no fixed length: you recall the companion any time; rewards grow with the time away (12 h at most)
     EXP_XP_PER_H: 0.5,                    // half a level of experience per hour
     EXP_CLEAN_LOSS: 30,
@@ -127,7 +127,7 @@
   }
   const xpMult = (p, weatherFavours) => careMult(p) * (weatherFavours ? C.WEATHER_XP : 1);
 
-  // Collection medals: 0 none, 1 bronze (Lv. 25), 2 silver (Lv. 50), 3 gold (Lv. 100).
+  // Collection medals: 0 none, 1 bronze (Lv. 25), 2 silver (Lv. 50), 3 gold (Lv. 75), 4 prismatic (Lv. 100).
   const medalOf = (lv) => C.MEDAL_LEVELS.filter((m) => (lv || 0) >= m).length;
   // What the companion's level unlocks.
   function companionPerks(lv) {
@@ -294,11 +294,8 @@
       { type: theme, lv: lvl(base + 2), minRarity: last },
     ] };
   }
-  // After a battle: experience for each participant (share of a level), an item for a win and a type item every 5 wins.
-  // wins is the series after this battle (0 after a loss).
-  const battleReward = (win, wins) => (win
-    ? { xp: Math.min(1, 0.3 + 0.05 * wins), item: true, typeItem: wins > 0 && wins % 5 === 0 }
-    : { xp: 0.1, item: false, typeItem: false });
+  // After a Training battle: an item for a win and a type item every 5 wins (wins: all the wins so far, this one included).
+  const battleReward = (win, wins) => ({ item: win, typeItem: win && wins > 0 && wins % 5 === 0 });
 
   // What the companion needs most right now (the speech bubble): hungry, dirty, bored, sleepy, or null.
   function needOf(p, nightNow, sleeping) {
@@ -409,39 +406,80 @@
       const lv = pets.map((p) => p.lv).sort((a, b) => b - a).slice(0, n || 6);
       return lv.length ? Math.round(lv.reduce((a, b) => a + b, 0) / lv.length) : 5;
     };
+    // Experience of a battle, in levels. The games' formula (Generation V onwards, the whole amount to each Pokémon that
+    // fought): points = floor(base * foeLevel / 5 * ((2 * foeLevel + 10) / (foeLevel + level + 10)) ^ 2.5) + 1, where
+    // base is the experience yield of the defeated species; the points become levels on the Medium Fast curve (level³).
+    // A strong foe gives a lot to a low level and almost nothing to a Pokémon at its level or above; 100 gains nothing.
+    const baseExp = (id) => { const d = raw(id); return d.x || Math.round((d.s || []).reduce((a, b) => a + b, 0) * 0.4); };
+    function battleXp(foeId, foeLv, lv) {
+      const pts = Math.floor(baseExp(foeId) * foeLv / 5 * Math.pow((2 * foeLv + 10) / (foeLv + lv + 10), 2.5)) + 1;
+      return Math.max(0, Math.min(100, Math.cbrt(lv * lv * lv + pts)) - lv);
+    }
     // The form a species has at a level: follows the evolutions that open at or below it (a branch is picked from the
-    // species number, so the same team always comes out the same).
-    function formAt(id, lv) {
+    // species number, so the same team always comes out the same). With a generation it never evolves past it.
+    function formAt(id, lv, gen) {
       for (let guard = 0; guard < 4; guard++) {
         const list = raw(id).e || [];
         if (!list.length) break;
         const pick = list[id % list.length];
         if ((list.length > 1 ? C.BRANCH_LEVEL : pick[1]) > lv) break;
+        if (gen && raw(pick[0]).g !== gen) break;
         id = pick[0];
       }
       return id;
     }
-    // A trainer's team brought to a level: every member is at least at its original level, evolved to the form it has
-    // there, and the team is filled up to "size" with species of the theme type (same generation, base forms, not
-    // legendary) drawn with a seed, so a team never changes between tries.
-    // o: { level, size, type, gen, seed }
-    function scaleTeam(team, o) {
-      const out = team.map(([id, lv]) => { const l = Math.min(100, Math.max(lv, o.level)); return { id: formAt(id, l), lv: l }; });
-      let x = (o.seed || 1) >>> 0;
-      const rnd = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
-      const pool = [];
+    // The level at which a species shows up: 1 for a base form, else the level its pre-evolution evolves at.
+    function firstLevel(id) {
+      let lv = 1;
+      for (let guard = 0; guard < 4; guard++) {
+        const from = raw(id).f;
+        if (!from) break;
+        const list = raw(from).e || [], e = list.find((x) => x[0] === id);
+        lv = Math.max(lv, list.length > 1 ? C.BRANCH_LEVEL : e ? e[1] : 1);
+        id = from;
+      }
+      return lv;
+    }
+    // The species of a generation that are not legendary, at any stage, with a type (any type if there is none).
+    const themeSpecies = (gen, type) => {
+      const out = [];
       for (let id = 1; id <= C.MAX_ID; id++) {
         const d = raw(id);
-        if (d.f || d.l || (o.gen && d.g !== o.gen) || !(d.t || []).includes(o.type)) continue;
-        pool.push(id);
+        if (!d.l && (!gen || d.g === gen) && (!type || (d.t || []).includes(type))) out.push(id);
       }
+      return out;
+    };
+    const rootOf = (id) => { for (let guard = 0; guard < 4 && raw(id).f; guard++) id = raw(id).f; return id; };
+    // The types of the three trainers of a route: the theme of the next fight, then two more. A type the generation has
+    // too few species of (no Dark in Kanto) moves on to the next one, so a team can always be filled.
+    function routeThemes(region, ri) {
+      const th = ri < C.GYMS ? region.gyms[ri][0] : ri === C.GYMS ? region.league[4][0] : types(region.legend)[0];
+      // 4 evolution lines at least: a team of 4 never has two forms of the same line.
+      const ok = (ty) => { for (let k = 0; k < 18; k++, ty = ty % 18 + 1) if (new Set(themeSpecies(region.gen, ty).map(rootOf)).size >= 4) return ty; return th; };
+      return [th, (th * 7 + 3) % 18 + 1, (th * 5 + 11) % 18 + 1].map(ok);
+    }
+    // A trainer's team brought to a level: every member of the original team (if it is of the generation) is at least
+    // at its original level and evolved to the form it has there, and the team is filled up to "size" with species of
+    // the theme type drawn with a seed, so a team never changes between tries. Never leaves the generation.
+    // o: { level, size, type, gen, seed }
+    function scaleTeam(team, o) {
+      const out = team.filter(([id]) => !o.gen || raw(id).g === o.gen).map(([id, lv]) => { const l = Math.min(100, Math.max(lv, o.level)); return { id: formAt(id, l, o.gen), lv: l }; });
+      let x = (o.seed || 1) >>> 0;
+      const rnd = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+      const l = Math.min(100, o.level), all = themeSpecies(o.gen, o.type);
+      // Species that are already around at this level; if there are none (a type of evolved forms only), any of them.
       const used = new Set(out.map((m) => m.id));
-      for (let guard = 0; out.length < (o.size || 0) && pool.length && guard < 200; guard++) {
-        const id = pool[Math.floor(rnd() * pool.length)], l = Math.min(100, o.level), f = formAt(id, l);
-        if (used.has(f)) continue;
-        used.add(f);
-        out.push({ id: f, lv: l });
-      }
+      const fill = (ids) => {
+        const pool = ids.filter((id) => firstLevel(id) <= l), from = pool.length ? pool : ids;
+        for (let guard = 0; out.length < (o.size || 0) && from.length && guard < 200; guard++) {
+          const f = formAt(from[Math.floor(rnd() * from.length)], l, o.gen);
+          if (used.has(f)) continue;
+          used.add(f);
+          out.push({ id: f, lv: l });
+        }
+      };
+      fill(all);
+      if (out.length < (o.size || 0)) fill(themeSpecies(o.gen));   // a type with few species: any species of the generation
       return out;
     }
 
@@ -508,7 +546,7 @@
       return null;
     }
 
-    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter, bestLevel, formAt, scaleTeam };
+    return { rarity, types, pickOne, pickWeighted, autoEvery, growing, owns, evoInfo, readyEvolution, rollSpecies, findEncounter, bestLevel, battleXp, formAt, scaleTeam, themeSpecies, routeThemes };
   }
 
   return {

@@ -313,8 +313,9 @@ test('trainers grow with the series', () => {
 test('battle rewards', () => {
   assert.equal(K.battleReward(true, 5).typeItem, true);
   assert.equal(K.battleReward(true, 4).typeItem, false);
+  assert.equal(K.battleReward(false, 5).typeItem, false);
   assert.equal(K.battleReward(false, 0).item, false);
-  assert.ok(K.battleReward(true, 40).xp <= 1);
+  assert.equal(K.battleReward(true, 1).item, true);
 });
 
 test('every type is favoured by some weather condition', () => {
@@ -481,4 +482,23 @@ test('opponents: level of your best six, evolved forms and teams filled with the
 test('balance constants: the "!" every 30 minutes, the raid at Lv. 100, a bigger League price', () => {
   assert.deepEqual([K.C.WILD_EVERY, K.C.RAID_LEVEL, K.C.LEAGUE_COST], [30 * 60 * 1000, 100, 20]);
   assert.deepEqual([K.companionPerks(49).wildRare, K.companionPerks(50).wildRare], [0, K.C.WILD_RARE_CHANCE]);
+});
+
+test('battle experience: a strong foe gives a lot to a low level and almost nothing to a high one', () => {
+  const dex = fakeDex();
+  dex[6 - 1] = Object.assign({}, dex[6 - 1], { x: 240 });   // a Charizard-like yield
+  dex[1 - 1] = Object.assign({}, dex[1 - 1], { x: 64 });
+  dex[2 - 1] = Object.assign({}, dex[2 - 1], { s: [100, 100, 100, 100, 100, 100] });   // no yield: from the stats
+  const R = K.create(dex);
+  const g = (id, foe, lv) => Math.round(R.battleXp(id, foe, lv) * 100) / 100;
+  assert.equal(g(6, 100, 5), 22.92);
+  assert.equal(g(6, 100, 50), 1.23);
+  assert.equal(g(6, 100, 99), 0.16);
+  assert.equal(g(6, 100, 100), 0);          // nothing at the top
+  assert.equal(g(1, 10, 5), 1.89);
+  assert.equal(g(1, 10, 30), 0.01);
+  assert.ok(g(6, 100, 5) > g(6, 50, 5) && g(6, 50, 5) > g(6, 10, 5), 'a higher foe level gives more');
+  assert.ok(g(6, 60, 20) > g(6, 60, 50) && g(6, 60, 50) > g(6, 60, 90), 'a lower level gains more');
+  assert.ok(R.battleXp(2, 30, 10) > 0, 'a species with no yield still gives something');
+  assert.ok(R.battleXp(6, 100, 1) <= 99, 'never past Lv. 100');
 });

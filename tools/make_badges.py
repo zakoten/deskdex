@@ -14,12 +14,13 @@ Usage: make_badges.py <cache_dir> <out_dir> <pokeemerald_rev> <pokecrystal_rev> 
 """
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import net  # noqa: E402
 REGIONS_JS = HERE.parent / "web" / "regions.js"
 REGION_KEYS = ["kanto", "johto", "hoenn", "sinnoh", "unova", "kalos", "alola", "galar", "paldea"]
 
@@ -55,11 +56,10 @@ GLYPHS = {
 
 
 def get(cache, base, path):
-    dst = Path(cache) / path
+    dst = Path(cache) / base.rstrip("/").rsplit("/", 1)[-1][:12] / path   # the revision is part of the path
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(base + path, timeout=60) as r:
-            dst.write_bytes(r.read())
+        dst.write_bytes(net.get(base + path))
     return dst
 
 
@@ -154,7 +154,7 @@ def main():
                             ("johto", crystal, "gfx/trainer_card/badges.png")):
         try:
             sheets[key] = grey(Image.open(get(Path(cache) / "badges", base, path)))
-        except Exception as e:  # noqa: BLE001
+        except OSError as e:   # not there (FileNotFoundError) or not a picture
             print(f"  no badges for {key}: {e}")
     n = 0
     for i, key in enumerate(REGION_KEYS):

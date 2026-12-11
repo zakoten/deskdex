@@ -126,13 +126,21 @@ guide for your exact model: unlocking the bootloader erases the phone.
   Pokémon of their type; route trainers are 5 levels lower. In these fights you can use a Hyper Potion
   (heals the Pokémon in the field), an Ether (restores its PP) and a Revive (brings back a fainted Pokémon with half
   its HP), once each per fight; they take the turn.
+  Every Pokémon in the team you picked for the fight gets experience for each opposing Pokémon that faints, as if it had
+  fought, the whole amount to all of them (even those that never entered the field or fainted), using the games' formula: the higher the defeated Pokémon's level and base experience, the
+  more it gives, and the lower the level of the one that receives it, the more it gains. A Lv. 100 gains almost nothing
+  from a Lv. 99 but a Lv. 5 can gain dozens of levels, so a very low level in the team is like one Pokémon less. The
+  companion's experience multiplier (care bonus, weather) counts for the whole team and the Exp Boost doubles every
+  level. The experience is paid after each turn in which a foe fainted: a Pokémon can level up and evolve in the middle of
+  the fight (the fight pauses while the evolution card is on screen), unless you already own the next form, as always.
 - **Moves**: every Pokémon has up to four moves, chosen on the Moves page from what it can learn at
   its level. Battles use the main-series damage formula, stats, STAB, 18 types, accuracy, PP,
   priority, the major status conditions, stat stages, recoil, drain and multi-hit moves. Each turn is played event by event with move animations built from
   Emerald's battle particles, by type and move (a tap on the arena speeds it up).
 - **Player page** (tap your avatar): name and avatar, the *location* that decides the encounters (90% its generation, 10% the other unlocked ones, or *None* for every unlocked generation equally) and the gym badges of every region.
-- **Games**: every daily goal ticked for the first time in a day gives a token (up to 30). Spend them
-  on the **Safari Zone** (6 balls, bait and rocks change the odds), on **Training** (your team of up
+- **Games**: tokens (up to 30) come from every daily goal ticked for the first time in a day, one per
+  hour of expedition, one per 2 hours of sleep and one per 4 hours of focus (the time does not have to
+  be consecutive). Spend them on the **Safari Zone** (6 balls, bait and rocks change the odds), on **Training** (your team of up
   to 3 against a type trainer, with moves) or on the **Journey**.
 - **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
@@ -205,8 +213,10 @@ files (`.github/workflows/ci.yml`).
 ## Sources and credits
 
 - Graphics and game data (Generations I-IX): [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion),
-  with Gen I-III in the original Emerald artwork; the map pieces and the trainer pictures come from
-  [pret/pokeemerald](https://github.com/pret/pokeemerald), the Pokémon Emerald decompilation.
+  with Gen I-III in the original Emerald artwork, and the trainer pictures. The map pieces of the
+  expedition scenes come from [pret/pokeemerald](https://github.com/pret/pokeemerald) (the Pokémon Emerald
+  decompilation) and, for Kanto, from [pret/pokefirered](https://github.com/pret/pokefirered); the Johto
+  badges come from [pret/pokecrystal](https://github.com/pret/pokecrystal).
 - Names, rarity, evolutions and types: [PokeAPI](https://github.com/PokeAPI/pokeapi), from its CSV
   files (`data/v2/csv`). They are downloaded once by `fetch_sprites.py` and cached in `cache/`;
   the app itself never calls PokeAPI.
@@ -221,28 +231,3 @@ Code: [MIT](LICENSE). The license does not cover Pokémon content.
 Pokémon and its names and graphics are © Nintendo / Creatures Inc. / GAME FREAK inc. This project
 is not affiliated with or endorsed by them. The script downloads the graphics for personal use
 only: do not publish the `web/sprites/` folder or the APK, which contains it.
-
-## Set it up with Claude Code
-
-If you would rather not run the steps yourself, [Claude Code](https://code.claude.com/docs/en/overview)
-can do them for you: it reads this README, checks what is missing on your computer, runs the
-scripts and fixes problems along the way.
-
-1. Install Claude Code by following the [official guide](https://code.claude.com/docs/en/overview).
-2. Plug in the phone with USB debugging on (see [Preparing the phone](#preparing-the-phone-step-by-step), steps 1-3).
-3. Open a terminal in an empty folder, start `claude` and paste this prompt:
-
-```text
-Clone https://github.com/zakoten/deskdex and set up DeskDex for me by following its README.
-1. Check that Python 3 with Pillow, the Android SDK, a JDK and adb are installed. If something is
-   missing, tell me what and how to install it before going on.
-2. Run tools/fetch_sprites.py, then tools/build_apk.py.
-3. Check with `adb devices` that exactly one phone is connected and authorised, then run
-   tools/device_setup.py. Ask me first whether I want --landscape. Do not use --no-lock or
-   --debloat unless I ask for them.
-4. At the end, tell me to keep `deskdex-debug.keystore` (without it, later updates mean uninstalling
-   the app and losing my data) and explain how to set DeskDex as the Home app or pin it.
-Do not publish or upload the APK or the web/sprites/ folder anywhere: they contain the game's graphics.
-```
-
-Claude Code asks for your permission before running commands, so you can follow and approve each step.

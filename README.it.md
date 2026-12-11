@@ -132,14 +132,23 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   Pokémon del loro tipo; gli allenatori dei percorsi sono 5 livelli sotto. In queste lotte puoi usare un'Iperpozione
   (cura del tutto il Pokémon in campo), un Etere (ripristina i PP) e un Revitalizzante (rianima un Pokémon esausto con
   metà dei PS), una volta ciascuno per lotta: usarli consuma il turno.
+  Ogni Pokémon della squadra scelta per la lotta prende esperienza per ogni avversario che va KO, come se avesse
+  lottato, la quantità intera a tutti (anche a quelli che non sono mai entrati in campo o sono esausti), con la formula dei giochi: più il Pokémon sconfitto ha livello ed esperienza base alti, più ne dà,
+  e più è basso il livello di chi la riceve, più ne guadagna. Un Lv. 100 prende quasi niente da un Lv. 99, ma un Lv. 5
+  può salire di decine di livelli: un livello molto basso in squadra vale quasi un Pokémon in meno. Il moltiplicatore
+  di esperienza del compagno (bonus di cura, meteo) vale per tutta la squadra e l'Exp Boost raddoppia ogni livello.
+  L'esperienza arriva dopo ogni turno in cui un avversario va KO: un Pokémon può salire di livello ed evolversi in mezzo
+  alla lotta (la lotta si mette in pausa finché la scheda dell'evoluzione è aperta), a meno che tu non abbia già la
+  forma successiva, come sempre.
 - **Mosse**: ogni Pokémon ha fino a quattro mosse, scelte nella pagina Mosse tra quelle che può
   imparare al suo livello. Le lotte usano la formula dei danni della serie principale, statistiche,
   STAB, 18 tipi, precisione, PP, priorità, stati alterati, modifiche alle statistiche, contraccolpo,
   assorbimento e colpi multipli. Ogni turno si anima evento per evento con le particelle delle lotte di
   Smeraldo, per tipo e per mossa (un tocco sull'arena lo accelera).
 - **Pagina giocatore** (tocca l'avatar): nome e avatar, la *location* che decide gli incontri (90% la sua generazione, 10% le altre sbloccate, oppure *Nessuna* per tutte le generazioni sbloccate alla pari) e le medaglie delle palestre di ogni regione.
-- **Giochi**: ogni obiettivo giornaliero spuntato per la prima volta nel giorno dà un gettone (fino
-  a 30). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità), in un
+- **Giochi**: i gettoni (fino a 30) arrivano da ogni obiettivo giornaliero spuntato per la prima volta
+  nel giorno, uno per ogni ora di spedizione, uno ogni 2 ore di sonno e uno ogni 4 ore di focus (il
+  tempo non deve essere consecutivo). Li spendi nella **Zona Safari** (6 ball, esche e sassi cambiano le probabilità), in un
   **Allenamento** (la tua squadra fino a 3 contro un allenatore di tipo, con le mosse) o nel
   **Viaggio**.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
@@ -215,9 +224,10 @@ Python (`.github/workflows/ci.yml`).
 ## Fonti e diritti
 
 - Grafica e dati di gioco (generazioni I-IX): [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion),
-  con le generazioni I-III nella grafica originale di Smeraldo; i pezzi di mappa e le immagini degli
-  allenatori vengono da [pret/pokeemerald](https://github.com/pret/pokeemerald), la decompilazione di
-  Pokémon Smeraldo.
+  con le generazioni I-III nella grafica originale di Smeraldo, e le immagini degli allenatori. I pezzi
+  di mappa delle scene delle spedizioni vengono da [pret/pokeemerald](https://github.com/pret/pokeemerald)
+  (la decompilazione di Pokémon Smeraldo) e, per Kanto, da [pret/pokefirered](https://github.com/pret/pokefirered);
+  le medaglie di Johto da [pret/pokecrystal](https://github.com/pret/pokecrystal).
 - Nomi, rarità, evoluzioni e tipi: [PokeAPI](https://github.com/PokeAPI/pokeapi), dai suoi file CSV
   (`data/v2/csv`). Li scarica una volta sola `fetch_sprites.py` e restano in `cache/`; l'app non
   contatta mai PokeAPI.
@@ -232,28 +242,3 @@ Codice: [MIT](LICENSE). La licenza non copre i contenuti Pokémon.
 Pokémon e i relativi nomi e grafiche sono © Nintendo / Creatures Inc. / GAME FREAK inc. Questo
 progetto non è affiliato né approvato da loro. Lo script scarica le grafiche solo per uso
 personale: non pubblicare la cartella `web/sprites/` né l'APK, perché la contiene.
-
-## Installarla con Claude Code
-
-Se preferisci non eseguire i passi a mano, [Claude Code](https://code.claude.com/docs/en/overview)
-può farlo al posto tuo: legge questo README, controlla cosa manca sul computer, lancia gli script
-e risolve i problemi lungo la strada.
-
-1. Installa Claude Code seguendo la [guida ufficiale](https://code.claude.com/docs/en/overview).
-2. Collega il telefono con il debug USB attivo (vedi [Preparare il telefono](#preparare-il-telefono-passo-per-passo), passi 1-3).
-3. Apri un terminale in una cartella vuota, avvia `claude` e incolla questo prompt:
-
-```text
-Clona https://github.com/zakoten/deskdex e installa DeskDex seguendo il suo README.
-1. Controlla che ci siano Python 3 con Pillow, l'SDK Android, un JDK e adb. Se manca qualcosa,
-   dimmi cosa e come installarlo prima di andare avanti.
-2. Lancia tools/fetch_sprites.py e poi tools/build_apk.py.
-3. Controlla con `adb devices` che ci sia un solo telefono collegato e autorizzato, poi lancia
-   tools/device_setup.py. Chiedimi prima se voglio --landscape. Non usare --no-lock né --debloat
-   se non te lo chiedo io.
-4. Alla fine dimmi di conservare `deskdex-debug.keystore` (senza, per aggiornare dovrei disinstallare
-   l'app e perdere i dati) e spiegami come impostare DeskDex come app Home o come fissarla.
-Non pubblicare né caricare da nessuna parte l'APK o la cartella web/sprites/: contengono le grafiche del gioco.
-```
-
-Claude Code chiede il permesso prima di eseguire i comandi, quindi puoi seguire e approvare ogni passo.

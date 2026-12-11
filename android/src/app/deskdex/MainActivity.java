@@ -47,8 +47,8 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl("file:///android_asset/index.html");
+        // restoreState gives null when there is nothing to restore: then load the page, or the screen stays blank.
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl("file:///android_asset/index.html");
     }
 
     private void applyOrientation(String o) {

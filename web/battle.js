@@ -80,7 +80,7 @@
       const eff = K.typeEff([mo.t], d.types);
       const stab = a.types.includes(mo.t) ? 1.5 : 1;
       const atk = mo.c === 0 ? stat(a, 'atk') : stat(a, 'spa'), def = mo.c === 0 ? stat(d, 'def') : stat(d, 'spd');
-      const dmg = (Math.floor(Math.floor((2 * a.lv / 5 + 2) * mo.p * atk / def) / 50) + 2) * stab * eff;
+      const dmg = (Math.floor(Math.floor((Math.floor(2 * a.lv / 5) + 2) * mo.p * atk / def) / 50) + 2) * stab * eff;
       const hits = mo.h ? (mo.h[0] + mo.h[1]) / 2 : 1;
       return (dmg * hits * (mo.a ? mo.a / 100 : 1)) / Math.max(1, d.hp);
     }
@@ -97,7 +97,7 @@
         else if (!mo.p) {
           score = 0;
           for (const f of mo.fx || []) {
-            if (f[0] === 'st' && !d.status && f[1] !== 'flc' && !IMMUNE[f[1]]?.some((t) => d.types.includes(t))) score = Math.max(score, 35);
+            if (f[0] === 'st' && !d.status && f[1] !== 'flc' && !IMMUNE[f[1]]?.some((t) => d.types.includes(t)) && !(mo.t === 13 && f[1] === 'par' && d.types.includes(5))) score = Math.max(score, 35);
             else if (f[0] === 'stat' && f[3] && a.stages[f[1][0][0]] < 2 && a.hp > a.max / 2) score = Math.max(score, 28);
             else if (f[0] === 'stat' && !f[3] && d.stages[f[1][0][0]] > -2) score = Math.max(score, 22);
             else if (f[0] === 'heal' && a.hp < a.max / 2) score = Math.max(score, 60);
@@ -113,7 +113,7 @@
       if (t.status || t.hp <= 0) return false;
       if (IMMUNE[s] && IMMUNE[s].some((x) => t.types.includes(x))) return false;
       t.status = s;
-      if (s === 'slp') t.sleep = 1 + Math.floor(rng() * 3);
+      if (s === 'slp') t.sleep = 2 + Math.floor(rng() * 3);   // 1 to 3 turns lost, as in the games
       if (s === 'tox') t.tox = 0;
       events.push({ e: 'status', side: who, s });
       return true;
@@ -147,7 +147,7 @@
         else {
           events.push({ e: 'confused', side: me });
           if (rng() < 1 / 3) {
-            const n = hurt(a, Math.max(1, Math.floor((Math.floor((2 * a.lv / 5 + 2) * 40 * stat(a, 'atk') / stat(a, 'def')) / 50) + 2)));
+            const n = hurt(a, Math.max(1, Math.floor((Math.floor((Math.floor(2 * a.lv / 5) + 2) * 40 * stat(a, 'atk') / stat(a, 'def')) / 50) + 2)));
             events.push({ e: 'hitself', side: me, dmg: n, faint: a.hp === 0 });
             return false;
           }
@@ -157,28 +157,31 @@
 
       let id = slot < 0 ? STRUGGLE : a.moves[slot].id;
       if (slot >= 0) a.moves[slot].pp -= 1;
-      const mo = id === STRUGGLE ? { t: 1, c: 0, p: 50, a: 0, pp: 1, pr: 0, fx: [['rec', 25]] } : mv(id);
+      const mo = id === STRUGGLE ? { t: 1, c: 0, p: 50, a: 0, pp: 1, pr: 0, fx: [['rcm', 4]] } : mv(id);   // no type: hits Ghosts, no STAB, costs a quarter of its max HP
       events.push({ e: 'move', side: me, move: id });
       if (!mo) return false;
       // Accuracy (0 = never misses; self-targeted moves never miss).
       const selfOnly = !mo.p && (mo.fx || []).length && mo.fx.every((f) => f[0] === 'heal' || (f[0] === 'stat' && f[3]));
       if (mo.a && !selfOnly) {
-        const chance = mo.a * accMult(a.stages[6] - d.stages[7]);
+        const chance = mo.a * accMult(Math.max(-STAGE_MAX, Math.min(STAGE_MAX, a.stages[6] - d.stages[7])));
         if (rng() * 100 >= chance) { events.push({ e: 'miss', side: me }); return false; }
       }
       let dealt = 0, fainted = false;
+      const typeless = id === STRUGGLE;
+      // The only status move the type chart stops is Thunder Wave on a Ground type.
+      if (!mo.p && mo.t === 13 && d.types.includes(5) && (mo.fx || []).some((f) => f[0] === 'st' && f[1] === 'par')) { events.push({ e: 'immune', side: other }); return false; }
       if (mo.p) {
-        const eff = K.typeEff([mo.t], d.types);
+        const eff = typeless ? 1 : K.typeEff([mo.t], d.types);
         if (eff === 0) { events.push({ e: 'immune', side: other }); return false; }
         const hits = mo.h ? (mo.h[0] === mo.h[1] ? mo.h[0] : [2, 2, 3, 3, 4, 5][Math.floor(rng() * 6)]) : 1;
-        const stab = a.types.includes(mo.t) ? 1.5 : 1;
+        const stab = !typeless && a.types.includes(mo.t) ? 1.5 : 1;
         const physical = mo.c === 0;
         let n = 0;
         for (let h = 0; h < hits && d.hp > 0; h++) {
           const critStage = mo.k || 0;
           const crit = rng() < (critStage === 0 ? 1 / 24 : critStage === 1 ? 1 / 8 : critStage === 2 ? 1 / 2 : 1);
           const atk = stat(a, physical ? 'atk' : 'spa'), def = stat(d, physical ? 'def' : 'spd');
-          let dmg = Math.floor(Math.floor((2 * a.lv / 5 + 2) * mo.p * atk / def) / 50) + 2;
+          let dmg = Math.floor(Math.floor((Math.floor(2 * a.lv / 5) + 2) * mo.p * atk / def) / 50) + 2;
           dmg = Math.floor(dmg * stab * eff * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15));
           dmg = hurt(d, Math.max(1, dmg));
           dealt += dmg; n += 1;
@@ -188,8 +191,9 @@
         fainted = d.hp === 0;
       }
       for (const f of mo.fx || []) {
-        if (f[0] === 'rec' && dealt) {
-          const n = hurt(a, Math.max(1, Math.floor(dealt * f[1] / 100)));
+        if ((f[0] === 'rec' || f[0] === 'rcm') && dealt) {
+          // 'rec': a share of the damage dealt; 'rcm': a share of the user's max HP (Struggle).
+          const n = hurt(a, Math.max(1, Math.floor(f[0] === 'rec' ? dealt * f[1] / 100 : a.max / f[1])));
           events.push({ e: 'recoil', side: me, dmg: n, faint: a.hp === 0 });
         } else if (f[0] === 'abs' && dealt) {
           const n = Math.max(1, Math.floor(dealt * f[1] / 100));
@@ -202,7 +206,6 @@
         } else if (f[0] === 'rch' && dealt) {
           a.recharge = true;
         } else if (f[0] === 'st') {
-          const t = d;
           if (mo.p && fainted) continue;
           if (rng() * 100 >= f[2]) continue;
           if (f[1] === 'flc') { d.flinch = true; continue; }
@@ -210,7 +213,7 @@
             if (d.conf <= 0) { d.conf = 2 + Math.floor(rng() * 4); events.push({ e: 'confuse', side: other }); }
             continue;
           }
-          const ok = applyStatus(t, f[1], events, other, rng);
+          const ok = applyStatus(d, f[1], events, other, rng);
           if (!ok && !mo.p) events.push({ e: 'fail', side: other });
         } else if (f[0] === 'stat') {
           if (rng() * 100 >= f[2]) continue;
@@ -295,7 +298,7 @@
     }
     // Everything back to full (between the members of the Elite Four).
     function healAll(list) {
-      list.forEach((m) => { m.hp = m.max; m.status = null; m.sleep = 0; m.tox = 0; m.conf = 0; m.stages = [0, 0, 0, 0, 0, 0, 0, 0]; m.moves.forEach((x) => { x.pp = ppOf(x.id); }); });
+      list.forEach((m) => { m.hp = m.max; m.status = null; m.sleep = 0; m.tox = 0; m.conf = 0; m.recharge = false; m.flinch = false; m.stages = [0, 0, 0, 0, 0, 0, 0, 0]; m.moves.forEach((x) => { x.pp = ppOf(x.id); }); });
     }
 
     // One turn. action: { kind: 'move', slot } (slot -1 = Struggle), { kind: 'switch', to } or { kind: 'item', item, to }. Returns
@@ -327,14 +330,12 @@
         const me = s[side][side === 'you' ? s.ya : s.fa];
         if (me.hp <= 0) continue;
         useMove(s, side, side === 'you' ? action.slot : foeSlot, rng, events);
-        const outcome = (s.foe[s.fa].hp <= 0 || s.you[s.ya].hp <= 0) ? 'check' : null;
-        if (outcome) break;
+        if (s.foe[s.fa].hp <= 0 || s.you[s.ya].hp <= 0) break;
       }
-      let out = null;
       if (s.foe[s.fa].hp > 0 && s.you[s.ya].hp > 0) {
         residual(s, 'you', events); residual(s, 'foe', events);
       }
-      out = settle(s, events);
+      const out = settle(s, events);
       s.you.forEach((m) => { m.flinch = false; });
       s.foe.forEach((m) => { m.flinch = false; });
       return { st: s, events, outcome: out };

@@ -14,13 +14,13 @@ Usage: make_overworld.py <cache_dir> <out_dir> <pokeemerald_rev> <pokefirered_re
 import json
 import struct
 import sys
-import urllib.request
 from pathlib import Path
 
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from palette import read_pal  # noqa: E402
+import net  # noqa: E402
 
 RAW = "https://raw.githubusercontent.com/pret/{repo}/{rev}/"
 WIN_W, WIN_H = 15, 10
@@ -89,8 +89,7 @@ class Src:
         dst = self.cache / path
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(self.base + path, timeout=60) as r:
-                dst.write_bytes(r.read())
+            dst.write_bytes(net.get(self.base + path))
         return dst
 
 
@@ -196,7 +195,7 @@ class Tileset:
         for i in range(16):
             try:
                 self.pals[i] = read_pal(src.get(f"{d}/palettes/{i:02d}.pal"))
-            except Exception:
+            except FileNotFoundError:
                 pass
         if tint:
             for i, pal in self.pals.items():
@@ -227,7 +226,7 @@ def anim_frames(src, folder):
         while True:
             try:
                 frames.append(Image.open(src.get(f"data/tilesets/{folder}/{i}.png")))
-            except Exception:
+            except FileNotFoundError:
                 break
             i += 1
         _anim_cache[key] = frames
@@ -385,6 +384,8 @@ def main():
             for name in layouts:
                 try:
                     under, over, walk, ids = render(name, src, mode, game)
+                except RuntimeError:
+                    raise   # the connection failed: do not go on with half of the files
                 except Exception as e:
                     print(f"  {region}-{biome}: {name} failed: {e}")
                     continue

@@ -7,8 +7,9 @@ The C files use a few preprocessor conditionals and ternaries on version switche
 We always take the latest generation's value, which is what the expansion uses by default.
 """
 import re
-import urllib.request
 from pathlib import Path
+
+import net
 
 RAW = "https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/{rev}/"
 TYPE_IDS = {"NORMAL": 1, "FIGHTING": 2, "FLYING": 3, "POISON": 4, "GROUND": 5, "ROCK": 6, "BUG": 7, "GHOST": 8,
@@ -36,16 +37,8 @@ class Source:
         dst = self.cache / path
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
-            with urllib.request.urlopen(self.base + path, timeout=60) as r:
-                dst.write_bytes(r.read())
+            dst.write_bytes(net.get(self.base + path))
         return dst.read_bytes() if binary else dst.read_text(encoding="utf-8")
-
-    def has(self, path):
-        try:
-            self.get(path, True)
-            return True
-        except Exception:
-            return False
 
 
 # ---- tiny C preprocessor and expression helpers -------------------------------------------------
@@ -195,7 +188,10 @@ def parse_species(src, fallback=None, learnsets=None, gfx=None):
 
         tm = f("types", "")
         types = []
-        for t in re.findall(r"TYPE_(\w+)", defs.get(tm, tm)):
+        # A few families write a type as a macro that depends on the generation setting
+        # (MAGNEMITE_FAMILY_TYPE2 = P_UPDATED_TYPES >= GEN_2 ? TYPE_STEEL : TYPE_ELECTRIC): take the up to date branch.
+        tm = re.sub(r"\b[A-Z0-9_]+_FAMILY_TYPE[12]\b", lambda m: re.sub(r".*\?\s*(TYPE_\w+)\s*:.*", r"\1", defs.get(m.group(0), m.group(0))), defs.get(tm, tm))
+        for t in re.findall(r"TYPE_(\w+)", tm):
             if TYPE_IDS.get(t) and TYPE_IDS[t] not in types:
                 types.append(TYPE_IDS[t])
         ow = re.search(r"OVERWORLD\(\s*\w+,\s*SIZE_(\d+)x(\d+)", body)

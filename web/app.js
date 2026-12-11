@@ -135,9 +135,11 @@
     if (s.seen && s.seen[UNOWN]) { s.seen[UNOWN + '-a'] = s.seen[UNOWN + '-a'] || s.seen[UNOWN]; delete s.seen[UNOWN]; }
     return s;
   }
+  let loadFailed = false;
   function load() {
+    let raw = null;
     try {
-      const raw = localStorage.getItem(KEY);
+      raw = localStorage.getItem(KEY);
       if (raw) {
         const s = JSON.parse(raw);
         const d = defaults();
@@ -153,7 +155,10 @@
         if (!s.pets.some((p) => p.uid === s.companion)) s.companion = s.pets[0].uid;
         return fillMissing(s);
       }
-    } catch (e) { /* no storage: start from scratch */ }
+    } catch (e) {
+      // A save that cannot be read or migrated is kept as it is (deskdex.v2.bak) before the new game writes over it.
+      if (raw) { loadFailed = true; try { localStorage.setItem(KEY + '.bak', raw); } catch (e2) { /* storage full */ } }
+    }
     return fillMissing(defaults());
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
@@ -205,11 +210,15 @@
   // ---------- Notification queue ----------
   const queue = [];
   let showing = null;
+  const cardWaiters = [];
+  // Resolves when no card is on screen (after the rewards queued at this moment have had their turn): an evolution in the
+  // middle of a fight pauses it until the card is closed.
+  const cardsClosed = async () => { await Promise.resolve(); while (showing) await new Promise((r) => cardWaiters.push(r)); };
   function notify(card) { queue.push(card); if (!showing) nextCard(); }
   function nextCard() {
     showing = queue.shift() || null;
     const ov = $('#reward');
-    if (!showing) { ov.classList.add('hidden'); return; }
+    if (!showing) { ov.classList.add('hidden'); cardWaiters.splice(0).forEach((f) => f()); return; }
     const c = showing;
     ov.className = 'overlay ' + (c.cls || '');
     $('#reward-title').textContent = c.title;
@@ -256,6 +265,9 @@
   // Android Back key (called by MainActivity): dismisses the current card, otherwise closes the panels.
   window.deskdexBack = () => {
     if (showing) { nextCard(); return; }
+    // A fight or a Safari that is only hidden would stay open in memory and block the next one.
+    if (battle) { closeBattle(); return; }
+    if (safari) { closeSafari(); return; }
     document.querySelectorAll('.overlay:not(.hidden)').forEach((o) => o.classList.add('hidden'));
   };
 
@@ -274,11 +286,11 @@
   function addReward(key, make, n) { K.addTally(pending.items, key, make, n); queueFlush(); }
   function flushRewards() {
     flushQueued = false;
-    const { items, dupCandy, lv } = pending;
+    const { items, dupCandy, lv: levels } = pending;
     pending.items = new Map();
     pending.dupCandy = 0;
     pending.lv = null;
-    if (lv) {
+    for (const lv of levels ? levels.values() : []) {
       const total = lv.to - lv.from;
       // A single level on its own stays quiet unless an item caused it; an evolution has its own card.
       if ((lv.reasons.size || total > 1) && !(lv.evolved && total === 1)) {
@@ -396,7 +408,7 @@
   function restCheck(min, dayKey) {
     const p = pet();
     giveTokens(carryTokens('sleep', min), t('tokensSleepTitle'), t('tokensSleepWhy'));
-    if (!p) return;
+    if (!p || away(p)) return;   // away on an expedition its needs stay untouched
     if (min >= C.REST_TARGET_MIN) {
       // 8 hours of sleep are worth a whole level (100% of its experience), on top of automatic growth.
       const lvBefore = p.lv;
@@ -447,9 +459,14 @@
     p.xp += Math.round(xpNeed(p.lv) * part * (raw ? 1 : xpMultOf(p)));
     tryLevel();
   }
-  // Same for any Pokémon of the team (battles): levels, medals and evolutions follow.
-  function gainXpFor(p, part) {
-    p.xp += xpNeed(p.lv) * part * xpMultOf(p);
+  // Same for any Pokémon of the team, in levels (a battle's experience, a fraction of a level too). The companion's multiplier
+  // (care bonus, weather) counts for all of them, and the Exp Boost doubles every level (see levelUp); levels, medals and
+  // evolutions follow.
+  function gainLevelsFor(p, levels) {
+    const c = pet();
+    levels *= c ? xpMultOf(c) : 1;
+    for (let whole = Math.floor(levels); whole > 0 && p.lv < 100; whole--) levelUp(p, null, false);
+    p.xp += xpNeed(p.lv) * (levels % 1);
     for (let guard = 0; p.xp >= xpNeed(p.lv) && guard < 200; guard++) { p.xp -= xpNeed(p.lv); levelUp(p, null, false); }
   }
 
@@ -495,15 +512,20 @@
         }
       }
     }
-    react('jump');
-    const flash = $('#pet-level');
-    flash.style.color = 'var(--accent)';
-    setTimeout(() => { flash.style.color = ''; }, 3000);
+    if (p.uid === state.companion) {
+      react('jump');
+      const flash = $('#pet-level');
+      flash.style.color = 'var(--accent)';
+      setTimeout(() => { flash.style.color = ''; }, 3000);
+    }
     recordBest(p);
     const evolved = checkEvolution(p);
     if (evolved) recordBest(p);
     if (quietLevels) return;
-    const l = pending.lv || (pending.lv = { p, from, to: p.lv, reasons: new Map(), boosted: false, evolved: false });
+    // One record per Pokémon: several can level up in the same fight.
+    if (!pending.lv) pending.lv = new Map();
+    if (!pending.lv.has(p.uid)) pending.lv.set(p.uid, { p, from, to: p.lv, reasons: new Map(), boosted: false, evolved: false });
+    const l = pending.lv.get(p.uid);
     l.to = p.lv;
     if (gain > 1) l.boosted = true;
     if (evolved) l.evolved = true;
@@ -1417,7 +1439,7 @@
     }
     stopExpScene();
     const layer = $('#ow-actors');
-    ow = { key, biome: e.biome, grid: def.walk, actors: [], joins, water: !!def.water };
+    ow = { key, grid: def.walk, actors: [], joins, water: !!def.water };
     paintSceneArt(key);
     $('#ow').classList.remove('hidden');
     layoutSceneArt();
@@ -1457,11 +1479,9 @@
     }
   }
   function joinTeam(e) {
-    const names = [];
     for (const j of e.joins || []) {
       if (owns(j.id, j.shiny, j.form)) {   // already owned: a Rare Candy instead of a second copy
         state.bag.candy += 1;
-        names.push(label({ id: j.id, shiny: j.shiny, form: j.form }) + ' → ' + itemName('candy'));
         continue;
       }
       const p = newPet(j.id, j.shiny, j.form);
@@ -1469,11 +1489,9 @@
       state.pets.push(p);
       markSeen(j.id, j.shiny, j.form);
       recordBest(p);
-      names.push(label(p) + ' Lv' + j.lv);
       addReward('new:' + p.uid, () => ({ img: monSprite(p), name: label(p) + ' #' + pad3(p.id), tag: t('newTag'),
         card: { title: t('joinTitle'), img: monSprite(p), cls: p.shiny ? 'shiny' : '', name: label(p), note: t('joinNote', { who: label(p), lv: j.lv }) } }));
     }
-    return names;
   }
 
   // ---------- Games: tokens and the Safari Zone ----------
@@ -1644,7 +1662,7 @@
     if (battle) return false;
     spec.min = spec.min || 1;
     if (battlers(spec.gen).length < spec.min) { hint(spec.gen ? t('needRegionMons', { n: spec.min, r: regName(state.regions.current) }) : t('noTeam')); return false; }
-    battle = { spec, picks: new Set(), st: null, over: false, ci: 0, you: [], used: new Set(), reviving: false };
+    battle = { spec, picks: new Set(), st: null, over: false, ci: 0, you: [], used: new Set(), reviving: false, xp: new Map(), lv0: new Map() };
     $('#battle-title').textContent = spec.title;
     $('#pick-title').textContent = t('pickTeamN', { n: spec.max });
     $('#battle-rank').textContent = spec.sub || '';
@@ -1678,6 +1696,7 @@
     state.tokens -= sp.cost || 0;
     const you = [...battle.picks].map((uid) => fighterOf(state.pets.find((p) => p.uid === uid)));
     battle.you = you.map((m) => m.uid);
+    battle.lv0 = new Map(you.map((m) => [m.uid, m.lv]));   // for the list of levels at the end
     battle.used = new Set();
     battle.st = BT.start(you, sp.foes[0].team.map(foeOf), { bossHp: sp.boss, smart: sp.smart });
     $('#battle-prep').classList.add('hidden');
@@ -1690,7 +1709,7 @@
     renderFight();
   }
   const hpPct = (m) => (100 * m.hp / m.max);
-  // Items of the Journey fights (Hyper Potion, Ether, Revive): one of each kind per fight, and they take the turn.
+  // Items of the Journey fights (Hyper Potion, Ether, Revive): one of each kind per fight (the League counts each trainer as a fight), and they take the turn.
   const FIGHT_ITEMS = [['potion', 'potion'], ['elixir', 'elixir'], ['revive', 'medicine']];   // [action item, bag key]
   function renderItems(s, y) {
     const box = $('#b-items');
@@ -1985,6 +2004,7 @@
     const mine = battle;
     battle.st = r.st;
     battle.reviving = false;
+    r.st.foe.forEach((m, i) => { if (before.foe[i] && before.foe[i].hp > 0 && m.hp <= 0) creditXp(m); });
     if (action.kind === 'item') { state.bag[action.item === 'revive' ? 'medicine' : action.item] -= 1; battle.used.add(action.item); save(); }
     const cls = battle.spec.foes[battle.ci].cls;
     let msg = describe(r.events, before, r.st, cls);
@@ -1992,8 +2012,17 @@
     battle.playing = true;
     fxSpeed = 1;
     $('#battle-actions').classList.add('playing');
+    battle.outcome = r.outcome;   // if the fight is closed during the animation, closeBattle still applies it
     try { await playTurn(r.events, before, r.st, cls); } catch (e) { console.warn('battle animation: ' + e); }
     if (battle !== mine) return;
+    if (battle.xp.size) {
+      // The foes that fainted give their experience now: levels, and evolutions, which pause the fight until their card is closed.
+      settleXp(true);
+      refreshFighters();
+      await cardsClosed();
+      if (battle !== mine) return;
+    }
+    battle.outcome = null;
     battle.playing = false;
     $('#battle-actions').classList.remove('playing');
     if (r.outcome === 'win') msg += '\n' + stepWin();
@@ -2003,15 +2032,52 @@
     renderFight();
   }
   $('#arena').addEventListener('click', () => { if (battle && battle.playing) fxSpeed = 3; });
-  // Experience for the Pokémon that fought: more against stronger trainers.
-  function fightXp(team) {
-    const avg = team.reduce((a, x) => a + x.lv, 0) / team.length;
-    const takers = battle.you.map((uid) => state.pets.find((p) => p.uid === uid)).filter(Boolean);
-    for (const p of takers) gainXpFor(p, Math.max(0.05, Math.min(0.6, 0.08 + 0.12 * avg / p.lv)));
+  // Experience: every foe that faints gives levels to each Pokémon that fought, the whole amount to all of them (see
+  // core.js battleXp: a strong foe gives a lot to a low level, almost nothing to a high one). It is added up here and paid
+  // when the fight ends, so no level or evolution card comes up in the middle of the turns.
+  function creditXp(foe) {
+    for (const uid of battle.you) {
+      const p = state.pets.find((x) => x.uid === uid);
+      if (p) battle.xp.set(uid, (battle.xp.get(uid) || 0) + R.battleXp(foe.id, foe.lv, p.lv + (battle.xp.get(uid) || 0)));
+    }
+  }
+  // Pays what is owed (after each turn in which a foe fainted, and when the fight ends). quiet: the levels are listed in
+  // the end message of the fight instead of coming up as cards; evolutions always show their card.
+  function settleXp(quiet) {
+    if (!battle) return;
+    if (quiet) quietLevels++;
+    try {
+      for (const [uid, levels] of battle.xp) {
+        const p = state.pets.find((x) => x.uid === uid);
+        if (p && levels > 0) gainLevelsFor(p, levels);
+      }
+    } finally { if (quiet) quietLevels--; }
+    battle.xp.clear();
+  }
+  // A Pokémon that gained levels or evolved in the fight shows it at once: it is rebuilt at its new level and species, keeping
+  // its HP (plus what the level adds), PP and conditions.
+  function refreshFighters() {
+    battle.st.you = battle.st.you.map((m) => {
+      const p = state.pets.find((x) => x.uid === m.uid);
+      if (!p || (p.lv === m.lv && p.id === m.id)) return m;
+      const n = fighterOf(p);
+      n.hp = m.hp > 0 ? Math.min(n.max, m.hp + Math.max(0, n.max - m.max)) : 0;
+      for (const k of ['status', 'sleep', 'tox', 'conf', 'flinch', 'recharge', 'stages']) n[k] = m[k];
+      n.moves.forEach((x) => { const o = m.moves.find((y) => y.id === x.id); if (o) x.pp = o.pp; });
+      return n;
+    });
+  }
+  // The levels each Pokémon of the team gained in the fight, for the end message.
+  function levelLines() {
+    const lines = [];
+    for (const [uid, from] of battle.lv0) {
+      const p = state.pets.find((x) => x.uid === uid);
+      if (p && p.lv > from) lines.push(t('bLevels', { who: label(p), a: from, b: p.lv }));
+    }
+    return lines.join('\n');
   }
   function stepWin() {
     const sp = battle.spec;
-    fightXp(sp.foes[battle.ci].team);
     if (battle.ci + 1 >= sp.foes.length) return endFight(true);
     // Next trainer of the chain: an interlude (picture, team, button), then the new opponent walks in.
     // HP, PP and status carry over.
@@ -2054,16 +2120,21 @@
     const sp = battle.spec;
     $('#battle-actions').classList.add('hidden');
     $('#battle-done').classList.remove('hidden');
+    settleXp(true);
+    const levels = levelLines();
     const extra = sp.onEnd ? sp.onEnd(win) : '';
     save(); renderPet(); renderSide();
-    return (win ? t('bWinTrain') : t('bLoseTrain')) + (extra ? ' ' + extra : '') + (win ? ' ' + t('bXp') : '');
+    return (win ? t('bWinTrain') : t('bLoseTrain')) + (extra ? ' ' + extra : '') + (levels ? '\n' + levels : '');
   }
   function closeBattle() {
+    // Closed while the animation of the last turn plays: the result still counts (the badge, the rewards, the loss).
+    if (battle && battle.playing && battle.outcome && !battle.over) { if (battle.outcome === 'win') stepWin(); else endFight(false); }
     $('#battle').classList.add('hidden');
     // Leaving in the middle of a turn: the animation stops, and the buttons of the next fight must not stay off.
     $('#battle-actions').classList.remove('playing');
     $('#arena').querySelectorAll('.fx').forEach((n) => n.remove());
     fxSpeed = 1;
+    if (battle && !battle.over) { settleXp(false); save(); }   // leaving early keeps the experience of the foes already beaten
     const back = battle && battle.spec.back;
     battle = null;
     renderTokens();
@@ -2086,7 +2157,8 @@
       onEnd: (win) => {
         b.rank = win ? b.rank + 1 : Math.max(0, b.rank - 2);
         b.best = Math.max(b.best, b.rank);
-        const r = K.battleReward(win, win ? b.rank : 0);
+        if (win) b.wins = (b.wins || 0) + 1;   // the type item comes every 5 wins, not whenever the rank is a multiple of 5
+        const r = K.battleReward(win, b.wins || 0);
         if (r.item) giveItem(pickItem(), t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
         if (r.typeItem) giveTypeItem(tr.theme, t('battleWinTitle'), t('battleWinWhy', { n: b.rank }));
         $('#battle-rank').textContent = t('battleRank', { n: b.rank, b: b.best });
@@ -2264,7 +2336,7 @@
     const tyImg = (ty) => '<img class="ty" src="sprites/fx/type-' + ty + '.png" alt="">';
     // The route before the next gym, the League or the raid: unlock it with tokens, then 3 trainers for free.
     if (!a.route.done) {
-      const rt = a.route, ri = rt.index, types3 = routeTypes(D, ri);
+      const rt = a.route, ri = rt.index, types3 = R.routeThemes(D, ri);
       const nm = L().routeNames[r.current][ri];
       if (!rt.open) {
         row(tyImg(types3[0]), t('routeTitle', { name: nm }), t('routeLocked', { n: rt.cost }),
@@ -2291,10 +2363,6 @@
     if (a.done) row('', regName(r.current), a.unlock.open ? t('unlockReady') : t('regionDoneNote'), null);
   }
   // The types of the 3 trainers of a route: the theme of what it leads to first, then two more.
-  function routeTypes(D, ri) {
-    const th = ri < C.GYMS ? D.gyms[ri][0] : ri === C.GYMS ? D.league[4][0] : types(D.legend)[0];
-    return [th, (th * 7 + 3) % 18 + 1, (th * 5 + 11) % 18 + 1];
-  }
   function unlockRoute(ri) {
     const p = prog();
     if (state.tokens < C.ROUTE_UNLOCK_COST || K.routeState(p, ri).open) return;
@@ -2306,7 +2374,7 @@
   function startRoute(ri) {
     const D = REG()[state.regions.current], p = prog(), rs = K.routeState(p, ri);
     if (!rs.open || rs.done) return;
-    const ty = routeTypes(D, ri)[rs.n], n = rs.n + 1;
+    const ty = R.routeThemes(D, ri)[rs.n], n = rs.n + 1;
     const lv = Math.max(5, regLevel() - 5);
     const team = R.scaleTeam([], { level: lv, size: 2 + rs.n, type: ty, gen: D.gen, seed: state.regions.current * 1000 + ri * 10 + rs.n });
     openFight({
@@ -2377,7 +2445,8 @@
       onEnd: (win) => {
         if (!win) return '';
         p.legend += 1;
-        encounter(t('raidTitle'), { found: { id: D.legend, form: null, shiny: Math.random() * 100 < shinyPctNow(), dup: false } });
+        const shiny = Math.random() * 100 < shinyPctNow();
+        encounter(t('raidTitle'), { found: { id: D.legend, form: null, shiny, dup: owns(D.legend, shiny, null) } });   // a copy you have becomes a Rare Candy
         return t('raidWin');
       },
     });
@@ -2816,6 +2885,7 @@
   setInterval(() => { if (state.focus.startedAt) renderFocus(); }, 1000);
   setInterval(pixelShift, 2 * 60 * 1000);
   setInterval(weather, 30 * 60 * 1000);
+  if (loadFailed) notify({ title: t('saveLostTitle'), note: t('saveLostNote') });
   if (!state.profile.set) openProfile();   // first start after the 2.0 update: name and avatar
   // Debug handle for the browser console.
   window.__deskdex = { state: () => state, simulate, save, findEncounter, rarity, evoInfo, checkEvolution, boostTypes, useItem, restCheck,

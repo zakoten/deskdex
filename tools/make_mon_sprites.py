@@ -17,7 +17,6 @@ The sprites are (c) Nintendo / Creatures Inc. / GAME FREAK inc.: they stay out o
 """
 import json
 import sys
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -25,6 +24,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script folder out of the path
 import expansion as X  # noqa: E402
+import net  # noqa: E402
 from palette import paint, read_pal  # noqa: E402
 
 
@@ -35,9 +35,8 @@ def fetch_all(src, paths):
             return p, True
         dst.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with urllib.request.urlopen(src.base + p, timeout=60) as r:
-                data = r.read()
-        except Exception:
+            data = net.get(src.base + p)
+        except FileNotFoundError:
             return p, False
         dst.write_bytes(data)
         return p, True

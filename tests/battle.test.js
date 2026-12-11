@@ -154,7 +154,7 @@ test('sleep lasts a few turns, then the Pokémon wakes up', () => {
   let r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: 0 }, seq(0.5, 0.0, 0.5));   // 60% accuracy
   assert.equal(r.st.foe[0].status, 'slp');
   assert.ok(r.st.foe[0].sleep >= 1 && r.st.foe[0].sleep <= 3);
-  assert.ok(ev(r, 'skip').some((x) => x.why === 'slp') || r.st.foe[0].sleep > 0);
+  assert.ok(ev(r, 'skip').some((x) => x.why === 'slp'));
   let st = r.st;
   for (let i = 0; i < 4 && st.foe[0].status === 'slp'; i++) st = B.act(st, { kind: 'move', slot: 0 }, seq(...HIT, ...HIT, ...HIT)).st;
   assert.equal(st.foe[0].status, null);
@@ -294,4 +294,61 @@ test('healAll puts a team back in shape (between the Elite Four)', () => {
   t[0].hp = 0; t[1].hp = 3; t[1].status = 'par'; t[1].moves[0].pp = 1;
   B.healAll(t);
   assert.deepEqual([t[0].hp, t[1].hp, t[1].status, t[1].moves[0].pp], [100, 100, null, MOVES[1].pp]);
+});
+
+test('sleep costs 1 to 3 turns: with the shortest roll the Pokémon skips one turn and wakes on the next', () => {
+  const you = mon({ spec: { moves: [13] }, st: { spe: 99 } });
+  const foe = mon({ spec: { moves: [1] }, st: { spe: 1 }, hp: 999 });
+  let r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: 0 }, seq(0.5, 0.0, 0.0));   // hits, shortest sleep
+  assert.equal(r.st.foe[0].status, 'slp');
+  assert.ok(ev(r, 'skip').some((x) => x.why === 'slp'), 'the first turn is lost');
+  r = B.act(r.st, { kind: 'move', slot: 0 }, seq(...HIT, ...HIT, ...HIT));
+  assert.equal(ev(r, 'wake').length, 1);
+});
+
+test('Struggle has no type, no STAB and costs a quarter of the max HP', () => {
+  const you = mon({ spec: { types: [1], moves: [1] }, st: { atk: 100, spe: 99 }, hp: 400 });
+  you.moves[0].pp = 0;
+  const foe = mon({ spec: { types: [8], moves: [1] }, st: { def: 100, spe: 1 }, hp: 999 });   // a Ghost: Normal moves would do nothing
+  const r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: -1 }, seq(...HIT, ...HIT));
+  const hit = ev(r, 'hit').find((x) => x.side === 'foe');
+  assert.ok(hit && hit.dmg > 0 && hit.eff === 1, 'it hits a Ghost');
+  assert.equal(ev(r, 'recoil')[0].dmg, 100);   // 400 / 4
+  // (22 * 50 * 100 / 100) / 50 + 2 = 24 with no STAB; the top roll (0.999) takes off the last hundredth: 23
+  assert.equal(hit.dmg, 23);
+});
+
+test('damage rounds 2 x level / 5 down: Lv. 12, power 90, equal Attack and Defence', () => {
+  const you = mon({ spec: { types: [11], moves: [6], base: [80, 80, 80, 80, 80, 80] }, st: { atk: 100, spe: 99 } });
+  you.lv = 12;
+  const foe = mon({ spec: { types: [11], moves: [1] }, st: { def: 100, spe: 1 }, hp: 999 });
+  const r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: 0 }, seq(0.5, 0.9, 1));
+  // (floor(24 / 5) + 2) = 6 -> floor(6 * 90 * 100 / 100 / 50) + 2 = 12
+  assert.equal(ev(r, 'hit').find((x) => x.side === 'foe').dmg, 12);
+});
+
+test('Thunder Wave does not paralyse a Ground type', () => {
+  const you = mon({ spec: { moves: [4] }, st: { spe: 99 } });
+  const foe = mon({ spec: { types: [5], moves: [1] }, st: { spe: 1 }, hp: 999 });
+  const r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: 0 }, seq(...HIT, ...HIT));
+  assert.equal(ev(r, 'immune').length, 1);
+  assert.equal(r.st.foe[0].status, null);
+});
+
+test('accuracy stages stop at +6 and -6', () => {
+  const you = mon({ spec: { moves: [1] }, st: { spe: 99 } });
+  you.stages[6] = -6;
+  const foe = mon({ spec: { moves: [1] }, st: { spe: 1 }, hp: 999 });
+  foe.stages[7] = 6;
+  // -12 would be a 20% chance (a roll of 25 misses); clamped at -6 it is 33%
+  const r = B.act(B.start([you], [foe], { smart: true }), { kind: 'move', slot: 0 }, seq(0.25, 0.9, 0.999));
+  assert.equal(ev(r, 'miss').filter((x) => x.side === 'you').length, 0);
+});
+
+test('healAll also clears a pending recharge', () => {
+  const m = mon({});
+  m.recharge = true; m.flinch = true;
+  B.healAll([m]);
+  assert.equal(m.recharge, false);
+  assert.equal(m.flinch, false);
 });

@@ -25,4 +25,4 @@ jobs:
       - name: JavaScript syntax
         run: for f in web/*.js; do node --check "$f"; done
       - name: Python syntax
-        run: python -m py_compile tools/*.py
+        run: python -m py_compile tools/*.py tools/places/*.py
