@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 (unreleased)
+
+### Fixed
+- Leaving a fight in the middle of a turn no longer leaves the buttons of the next fight switched off, so moves can be chosen again.
+
 ## 2.0.0 (unreleased)
 
 ### Battles
