@@ -448,10 +448,10 @@ button.rrow b { font-size: 9px; }
 /* Expedition scene: map piece, walking Pokémon, tree tops over them */
 #ow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; pointer-events: none; }
 #ow-actors { position: absolute; inset: 0; }
-.ow-ripw { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.ow-ripw { position: absolute; left: 0; top: 0; pointer-events: none; will-change: translate; }
 .ow-rip { position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, .75); border-radius: 50%; transform: scale(.7); opacity: .9; }
 .ow-rip.b { transform: scale(1.25); opacity: .35; }
-.ow-mon { position: absolute; left: 0; top: 0; background-repeat: no-repeat; image-rendering: pixelated; will-change: transform; }
+.ow-mon { position: absolute; left: 0; top: 0; background-repeat: no-repeat; image-rendering: pixelated; will-change: translate; }
 #ow-top { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 100; background: no-repeat 0 0 / 100% 100%; }
 #scene-away { top: auto; bottom: 6px; z-index: 101; text-align: center; line-height: 1.5; }
 #scene-place { position: absolute; right: 8px; top: 8px; z-index: 101; font-size: 9px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }

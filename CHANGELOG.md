@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.2 (2026-12-12)
+
+### Fixed
+- **Walkers in the overworld scenes squashed to nothing when they turned around.** The flip of the facing was part of the same `transform` that moves the sprite, so the transition of 2.2.1 interpolated it from 1 to -1 through 0. The movement now uses the `translate` property and only that is animated; the flip is a plain `transform` that changes at once. Checked on the S8: 600 samples of the walkers, always the same width, with 19 turns.
+- **Walking is smooth again.** The two hops per step of 2.2.1 made the walkers look choppy, which felt like lag (the page itself ran at 60 frames a second, but with frames up to 50 ms apart). They glide again; the cost on the S8 stays well under 2.2.0 (about 85% of CPU for the app with the scene running, against 125%, and the rendering process at about 32%, against 86%).
+
 ## 2.2.1 (2026-12-12)
 
 ### Added

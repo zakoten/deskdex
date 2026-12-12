@@ -1302,17 +1302,18 @@
     const el = a.el, W = 240, H = 160, s = a.size, sw = a.npc ? 16 : s;   // people are 16 x 32, Pokémon square
     el.style.width = (100 * sw / W) + '%';
     el.style.height = (100 * s / H) + '%';
-    const move = 'translate(' + (100 * (a.x * 16 + 8 - sw / 2) / sw) + '%, ' + (100 * (a.y * 16 + 16 - s) / s) + '%)';   // % of its own size
-    // Two hops per step, on the same beats as the walking frames: the whole page is composed again at every change (it is the
-    // expensive part on the phone), so what moves changes only twice a step, all together, and not at 60 frames a second.
-    el.style.transition = animate ? 'transform ' + OW_TICK + 'ms steps(2)' : 'none';
+    const move = (100 * (a.x * 16 + 8 - sw / 2) / sw) + '% ' + (100 * (a.y * 16 + 16 - s) / s) + '%';   // % of its own size
+    // (the `translate` property moves it; the flip of the facing is `transform`, which does not transition: a flip that interpolates
+    // from 1 to -1 would squash the sprite to nothing halfway.)
+    el.style.translate = move;
+    el.style.transition = animate ? 'translate ' + OW_TICK + 'ms linear' : 'none';
     el.style.zIndex = a.y;
-    if (a.npc) { el.style.transform = move; el.style.backgroundPosition = (a.dir === 2 ? 50 : a.dir === 3 ? 100 : 0) + '% 0'; return; }
+    if (a.npc) { el.style.backgroundPosition = (a.dir === 2 ? 50 : a.dir === 3 ? 100 : 0) + '% 0'; return; }
     if (a.rip) {
       const r = a.rip.style;
       r.transition = el.style.transition;
       r.width = (100 * 20 / W) + '%'; r.height = (100 * 7 / H) + '%';
-      r.transform = 'translate(' + (100 * (a.x * 16 + 8 - 10) / 20) + '%, ' + (100 * (a.y * 16 + 16 - 8) / 7) + '%)';
+      r.translate = (100 * (a.x * 16 + 8 - 10) / 20) + '% ' + (100 * (a.y * 16 + 16 - 8) / 7) + '%';
       r.zIndex = a.y;
       a.rip.firstChild.classList.toggle('b', !!a.frame);   // the ring swells on the beat of the steps (no animation of its own)
     }
@@ -1323,7 +1324,7 @@
     } else {
       el.style.backgroundPosition = '0 ' + (a.moving && a.frame ? '100%' : '0');
     }
-    el.style.transform = move + (a.dir === 3 && a.strip && a.frames < 8 ? ' scaleX(-1)' : '');
+    el.style.transform = a.dir === 3 && a.strip && a.frames < 8 ? 'scaleX(-1)' : '';
   }
   const DIRS = [[0, 1], [0, -1], [-1, 0], [1, 0]];   // down, up, left, right
   function owStep(a, grid, taken) {
