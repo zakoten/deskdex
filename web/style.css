@@ -162,6 +162,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Menu icons (32x64, 2 frames): they hop like in the game's party screen. */
 img.icon { object-fit: cover; object-position: 50% 0; animation: iconflip .6s steps(1) infinite; }
 .cell.locked img.icon { animation: none; }
+/* The collection and the pickers have hundreds of icons: a still frame there, the bounce only where there are a few (every frame of every one is a repaint). */
+.cell img.icon { animation: none; }
+#dex-body .cell, #battle-pick .cell, #dc-pick-grid .cell { content-visibility: auto; contain-intrinsic-size: 76px 96px; }
 @keyframes iconflip { 0% { object-position: 50% 0; } 50% { object-position: 50% 100%; } }
 
 /* Companion: an Emerald battle environment (scene) with the companion on the platform, and an info card beside it */
@@ -445,9 +448,10 @@ button.rrow b { font-size: 9px; }
 /* Expedition scene: map piece, walking Pokémon, tree tops over them */
 #ow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; pointer-events: none; }
 #ow-actors { position: absolute; inset: 0; }
-.ow-rip { position: absolute; border: 1px solid rgba(255, 255, 255, .75); border-radius: 50%; animation: ow-rip 1.4s ease-out infinite; pointer-events: none; }
-@keyframes ow-rip { from { transform: scale(.55); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
-.ow-mon { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
+.ow-ripw { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.ow-rip { position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, .75); border-radius: 50%; transform: scale(.7); opacity: .9; }
+.ow-rip.b { transform: scale(1.25); opacity: .35; }
+.ow-mon { position: absolute; left: 0; top: 0; background-repeat: no-repeat; image-rendering: pixelated; will-change: transform; }
 #ow-top { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 100; background: no-repeat 0 0 / 100% 100%; }
 #scene-away { top: auto; bottom: 6px; z-index: 101; text-align: center; line-height: 1.5; }
 #scene-place { position: absolute; right: 8px; top: 8px; z-index: 101; font-size: 9px; background: rgba(10, 13, 20, .72); padding: 4px 12px; border-radius: 999px; }

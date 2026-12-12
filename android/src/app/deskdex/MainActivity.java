@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
         applyOrientation(prefs.getString("orientation", "auto"));
         // Always-on dashboard: the screen never turns off while the app is in front.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The page can be inspected from Chrome on the computer (chrome://inspect) to see where the time goes.
+        WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.addJavascriptInterface(new Bridge(), "DeskDexAndroid");
         web.setBackgroundColor(Color.parseColor("#0b0d12"));

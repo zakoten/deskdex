@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1 (2026-12-12)
+
+### Added
+- **Rare Candies from the Pokédex.** Any Pokémon of the team can take Rare Candies from its Pokédex page, with the same quantity picker as the bag (not at Lv. 100, with no candies, or while it is at the Day Care).
+- The WebView can be inspected from Chrome on the computer (`chrome://inspect`), to measure where the time goes.
+
+### Fixed
+- **The app was heavy on the phone** (it kept about 2.5 CPU cores busy even when idle). The page was composed again at 60 frames a second by the walking animation, and by a bouncing animation on every icon of the collection (1400 of them in the Pokédex). Now the walkers move with `transform` in two hops per step, on the beat of their walking frames; the rings on the water follow the same beat; the collection and the pickers show still icons and skip what is off screen; and nothing animates while the night screen is on. Measured on the S8: the home with an expedition went from about 125% to about 40% of CPU (the idle night screen to about 11%), and the Pokédex from a main thread busy 99.8% of the time to 9%.
+
 ## 2.2.0 (2026-12-12)
 
 ### Added

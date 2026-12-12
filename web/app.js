@@ -535,6 +535,7 @@
   // In the night hours of the settings the screen goes almost black (AMOLED); a tap lights it up for a minute.
   let wakeUntil = 0;
   let lastNightOn = null;
+  const idle = () => document.visibilityState === 'hidden' || !$('#night').classList.contains('hidden');   // nobody is looking
   function updateNight() {
     const on = K.isNightHour(state.settings, new Date().getHours()) && Date.now() > wakeUntil;
     $('#night').classList.toggle('hidden', !on);
@@ -930,14 +931,22 @@
     }));
   }
 
+  // Rare Candies go to the companion from the bag, or to any Pokémon of the team from the Pokédex (no Exp Boost: levelUp's last argument).
+  function useCandy(p, n) {
+    n = Math.max(1, Math.min(n || 1, state.bag.candy, candyCap(p)));
+    state.bag.candy -= n;
+    for (let i = 0; i < n; i++) levelUp(p, itemName('candy'), false, true);
+    save();
+    renderPet();
+    renderSide();
+  }
   function useItem(k, n) {
     if (itemUsable(k)) return;
-    const p = pet();
-    n = MULTI_USE.has(k) ? Math.max(1, Math.min(n || 1, state.bag[k], k === 'candy' ? candyCap(p) : Infinity)) : 1;
+    if (k === 'candy') { $('#bag').classList.add('hidden'); useCandy(pet(), n); return; }
+    n = MULTI_USE.has(k) ? Math.max(1, Math.min(n || 1, state.bag[k])) : 1;
     state.bag[k] -= n;
     $('#bag').classList.add('hidden');
-    if (k === 'candy') for (let i = 0; i < n; i++) levelUp(p, itemName('candy'), false, true);
-    else if (k === 'charm') state.next.shinyMult = 5;
+    if (k === 'charm') state.next.shinyMult = 5;
     else if (k === 'whistle') for (let i = 1; i <= 5 * n; i++) encounter(t('ultraTitle', { i, n: 5 * n }));
     else if (k === 'master') for (let i = 0; i < n; i++) encounter(t('masterTitle'), { minRarity: 3, onlyNew: true });
     else if (k === 'boost') {
@@ -1020,7 +1029,7 @@
   }
   setInterval(() => {
     const p = pet();
-    if (p && document.visibilityState !== 'hidden') playFrames($('#avatar'));
+    if (p && !idle()) playFrames($('#avatar'));
   }, ANIM_EVERY);
 
   // ---------- Panels ----------
@@ -1078,7 +1087,7 @@
     w.art = { key, F, i: 0, x: 0, y: 0, h: 0 };
     layoutSceneArt(w);
     // Every frame also re-reads the geometry, so a resize that no observer caught heals itself.
-    if (F >= 2) w.anim = { key, id: setInterval(() => { w.art.i = (w.art.i + 1) % F; layoutSceneArt(w); }, window.OWSCENES_FRAME_MS || 267) };
+    if (F >= 2) w.anim = { key, id: setInterval(() => { if (idle()) return; w.art.i = (w.art.i + 1) % F; layoutSceneArt(w); }, window.OWSCENES_FRAME_MS || 267) };
   }
   function setScene(p) {
     const sk = state.exp && sceneKey(state.exp);
@@ -1252,7 +1261,7 @@
     layer.appendChild(el);
     const a = Object.assign({ el, x: 0, y: 0, dir: 0, frame: 0, size: 32, strip: true, moving: false }, opts || {});
     // On the water of a sea scene they swim: the feet are under the surface and a ripple spreads around them.
-    if (w.run && w.run.water) { a.swim = true; a.rip = document.createElement('i'); a.rip.className = 'ow-rip'; layer.appendChild(a.rip); el.style.clipPath = 'inset(0 0 16% 0)'; }
+    if (w.run && w.run.water) { a.swim = true; a.rip = document.createElement('div'); a.rip.className = 'ow-ripw'; a.rip.innerHTML = '<i class="ow-rip"></i>'; layer.appendChild(a.rip); el.style.clipPath = 'inset(0 0 16% 0)'; }
     owSkin(a, grid, id, form, shiny);
     return a;
   }
@@ -1293,17 +1302,19 @@
     const el = a.el, W = 240, H = 160, s = a.size, sw = a.npc ? 16 : s;   // people are 16 x 32, Pokémon square
     el.style.width = (100 * sw / W) + '%';
     el.style.height = (100 * s / H) + '%';
-    el.style.transition = animate ? 'left ' + OW_TICK + 'ms linear, top ' + OW_TICK + 'ms linear' : 'none';
-    el.style.left = (100 * (a.x * 16 + 8 - sw / 2) / W) + '%';
-    el.style.top = (100 * (a.y * 16 + 16 - s) / H) + '%';
+    const move = 'translate(' + (100 * (a.x * 16 + 8 - sw / 2) / sw) + '%, ' + (100 * (a.y * 16 + 16 - s) / s) + '%)';   // % of its own size
+    // Two hops per step, on the same beats as the walking frames: the whole page is composed again at every change (it is the
+    // expensive part on the phone), so what moves changes only twice a step, all together, and not at 60 frames a second.
+    el.style.transition = animate ? 'transform ' + OW_TICK + 'ms steps(2)' : 'none';
     el.style.zIndex = a.y;
-    if (a.npc) { el.style.backgroundPosition = (a.dir === 2 ? 50 : a.dir === 3 ? 100 : 0) + '% 0'; return; }
+    if (a.npc) { el.style.transform = move; el.style.backgroundPosition = (a.dir === 2 ? 50 : a.dir === 3 ? 100 : 0) + '% 0'; return; }
     if (a.rip) {
       const r = a.rip.style;
       r.transition = el.style.transition;
       r.width = (100 * 20 / W) + '%'; r.height = (100 * 7 / H) + '%';
-      r.left = (100 * (a.x * 16 + 8 - 10) / W) + '%'; r.top = (100 * (a.y * 16 + 16 - 8) / H) + '%';
+      r.transform = 'translate(' + (100 * (a.x * 16 + 8 - 10) / 20) + '%, ' + (100 * (a.y * 16 + 16 - 8) / 7) + '%)';
       r.zIndex = a.y;
+      a.rip.firstChild.classList.toggle('b', !!a.frame);   // the ring swells on the beat of the steps (no animation of its own)
     }
     if (a.strip) {
       const own = a.frames >= 8;   // a separate right-facing pair
@@ -1312,7 +1323,7 @@
     } else {
       el.style.backgroundPosition = '0 ' + (a.moving && a.frame ? '100%' : '0');
     }
-    el.style.transform = a.dir === 3 && a.strip && a.frames < 8 ? 'scaleX(-1)' : '';
+    el.style.transform = move + (a.dir === 3 && a.strip && a.frames < 8 ? ' scaleX(-1)' : '');
   }
   const DIRS = [[0, 1], [0, -1], [-1, 0], [1, 0]];   // down, up, left, right
   function owStep(a, grid, taken) {
@@ -1331,7 +1342,7 @@
     return true;
   }
   function owTick(w) {
-    if (!w.run || document.visibilityState === 'hidden') return;
+    if (!w.run || idle()) return;
     const grid = w.run.grid;
     for (const a of w.run.actors) {
       if (a.npc) { if (Math.random() < 0.2) { a.dir = [0, 2, 3][Math.floor(Math.random() * 3)]; place(a, grid, false); } continue; }
@@ -1340,7 +1351,7 @@
     }
   }
   function owFrames(w) {
-    if (!w.run) return;
+    if (!w.run || idle()) return;
     for (const a of w.run.actors) if (a.moving) { a.frame ^= 1; place(a, w.run.grid, true); }
   }
   // The tiles of the largest connected walkable area of a scene grid.
@@ -2963,6 +2974,11 @@
       if (isCur) add('p', 'why', '').textContent = t('dexIsBuddy');
       else btn(t('dexMake'), () => { if (setCompanion(p.uid)) renderDex(); });
       btn(t('movesBtn') + (p.newMove ? ' !' : ''), () => openMoves(p), !p.newMove);
+      // Rare Candies on this Pokémon: the same quantity picker as the bag.
+      const why = state.bag.candy <= 0 ? t('whyNone') : p.lv >= 100 ? t('whyMaxLv') : inDaycare(p) ? t('dcBusy') : '';
+      add('h4', 'muted', '').textContent = itemName('candy') + ' ×' + state.bag.candy;
+      if (why) add('p', 'why', '').textContent = why;
+      else box.appendChild(quantityPicker(Math.min(state.bag.candy, candyCap(p)), (n) => { useCandy(p, n); renderDex(); }));
       add('h4', 'muted', '').textContent = t('dexMovesTitle');
       const ml = add('div', 'dmoves', '');
       for (const id of movesOf(p)) { const c = moveCell(id, 'static'); c.disabled = true; ml.appendChild(c); }
