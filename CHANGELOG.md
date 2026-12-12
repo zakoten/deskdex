@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3 (2026-12-12)
+
+### Changed
+- **The League costs 20 tokens only the first time.** Every other try (after a defeat, or after leaving the fight) costs 1 token, like a rematch, until you win the title. Each region pays the 20 for its own first try, and the price is paid when the fight starts, so only a fight you really start counts as the first try. A save from before this version that has the 8 badges and no title in some region gets 20 tokens back once (up to the cap of 30), for the try that was lost at the full price.
+
 ## 2.2.2 (2026-12-12)
 
 ### Fixed

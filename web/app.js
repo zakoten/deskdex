@@ -128,7 +128,16 @@
     const hadLocation = !!(s.regions && 'location' in s.regions);
     s.regions = Object.assign(K.defaultRegions(), s.regions || {});
     s.regions.prog = s.regions.prog || {};
-    for (const k of Object.keys(s.regions.prog)) s.regions.prog[k].routes = s.regions.prog[k].routes || [];
+    for (const k of Object.keys(s.regions.prog)) {
+      const p = s.regions.prog[k];
+      p.routes = p.routes || [];
+    }
+    // One-off (2.2.3): every try at the League used to cost the full 20. A save with the 8 badges and no title in some region gets the
+    // 20 tokens of a try back (up to the cap), and every region pays the 20 again for its first try.
+    if (!s.leagueRefund) {
+      s.leagueRefund = 1;
+      if (Object.values(s.regions.prog).some((p) => p.badges >= C.GYMS && !p.league)) s.tokens = Math.min(C.TOKEN_MAX, (s.tokens || 0) + 20);
+    }
     if (!s.regions.unlocked.includes(s.regions.current)) s.regions.current = s.regions.unlocked[0];
     if (!hadLocation) s.regions.location = s.regions.current;   // before 2.0.1 the Journey region was also the location
     if (s.regions.location != null && !s.regions.unlocked.includes(s.regions.location)) s.regions.location = null;
@@ -1652,6 +1661,7 @@
     const sp = battle && battle.spec;
     if (!sp || battle.picks.size < sp.min || state.tokens < (sp.cost || 0)) return;
     state.tokens -= sp.cost || 0;
+    if (sp.onPaid) sp.onPaid();
     const you = [...battle.picks].map((uid) => fighterOf(state.pets.find((p) => p.uid === uid)));
     battle.you = you.map((m) => m.uid);
     battle.lv0 = new Map(you.map((m) => [m.uid, m.lv]));   // for the list of levels at the end
@@ -2587,9 +2597,10 @@
   }
   function startLeague(rematch) {
     const D = REG()[state.regions.current], p = prog();
-    if (rematch ? !p.league || state.tokens < C.REMATCH_COST : state.tokens < C.LEAGUE_COST || p.badges < C.GYMS || p.league) return;
+    const price = rematch ? C.REMATCH_COST : K.leagueCost(p);   // 20 for the first try, 1 for every other (until the title is won)
+    if (rematch ? !p.league || state.tokens < price : state.tokens < price || p.badges < C.GYMS || p.league) return;
     openFight({
-      title: t('champion'), sub: regName(state.regions.current), cost: rematch ? C.REMATCH_COST : C.LEAGUE_COST, max: 6, items: true, gen: regGen(), healBetween: true, theme: D.league[4][0], back: journeyBack,
+      title: t('champion'), sub: regName(state.regions.current), cost: price, onPaid: () => { if (!rematch) p.leagueTry = true; }, max: 6, items: true, gen: regGen(), healBetween: true, theme: D.league[4][0], back: journeyBack,
       foes: D.league.map((tr, i) => ({ cls: trainerCls(i < 4 ? t('leagueTrainer', { n: i + 1 }) : t('champion'), tr[0]), pic: picOf(tr), team: toTeam(tr, { size: 6, seed: state.regions.current * 100 + 20 + i }) })),
       onStep: (i) => { $('#battle-rank').textContent = t('leagueProg', { n: i }); },
       onEnd: (win) => { if (rematch) return win ? t('rematchWin') : ''; if (win) { p.league = true; return t('leagueWin'); } return t('leagueLose'); },

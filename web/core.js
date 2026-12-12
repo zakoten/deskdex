@@ -185,7 +185,9 @@
   // Routes: one before each gym (0-7), one before the League (8) and one before the raid (9). Unlocked with tokens, then
   // 3 trainers to beat in order, for free. progress: routes[i] = { open, n } (n = trainers beaten).
   C.ROUTE_TRAINERS = 3; C.ROUTE_UNLOCK_COST = 2;
-  const newProg = () => ({ badges: 0, league: false, rival: false, legend: 0, routes: [] });   // legend = raids won
+  // legend = raids won; leagueTry = the League was already paid for once (20 tokens): every other try costs a rematch (1)
+  const newProg = () => ({ badges: 0, league: false, rival: false, legend: 0, routes: [], leagueTry: false });
+  const leagueCost = (p) => (p && p.leagueTry ? C.REMATCH_COST : C.LEAGUE_COST);
   // The state of a route. Saves from before the routes count the ones behind what you already beat as done.
   function routeState(p, i) {
     const r = (p.routes && p.routes[i]) || { open: 0, n: 0 };
@@ -208,7 +210,7 @@
     return {
       route: Object.assign({ index: ri, cost: C.ROUTE_UNLOCK_COST }, rs),
       gym: { open: p.badges < C.GYMS && clear(p.badges), cost: C.GYM_COST, index: p.badges },
-      league: { open: p.badges >= C.GYMS && !p.league && clear(C.GYMS), cost: C.LEAGUE_COST },
+      league: { open: p.badges >= C.GYMS && !p.league && clear(C.GYMS), cost: leagueCost(p) },
       rival: { open: p.league && !p.rival, cost: C.RIVAL_COST },
       raid: { open: p.league && clear(C.GYMS + 1), cost: p.legend > 0 ? C.RAID_COST : 0 },
       // Each completed region gives one unlock, so the world opens up step by step.
@@ -530,7 +532,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, daycareLevels, eggRolls, typeMult, typeEff,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, leagueCost, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, daycareLevels, eggRolls, typeMult, typeEff,
     dayStr, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

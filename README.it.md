@@ -121,7 +121,7 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   una alla volta, in qualunque ordine. La regione in cui sei decide cosa incontri: 90% specie della
   sua generazione, 10% delle altre sbloccate; leggendari e mitici solo della regione attuale. In
   ogni regione: 8 capipalestra in ordine (3 gettoni ciascuno; 5 Caramelle Rare e 5 strumenti del suo
-  tipo), la Lega (20 gettoni, servono tutte le medaglie, e la squadra viene curata dopo ogni Superquattro), la rivincita col rivale dopo la Lega
+  tipo), la Lega (20 gettoni il primo tentativo, poi 1 gettone per ogni altro finché non diventi Campione; servono tutte le medaglie, e la squadra viene curata dopo ogni Superquattro), la rivincita col rivale dopo la Lega
   (3 gettoni) e il raid del leggendario (un boss al livello 100 con PS ×4 contro una squadra di 6;
   gratis fino alla prima vittoria, poi 1 gettone, così puoi cercare lo shiny). Ogni regione completata
   (8 medaglie, Lega, rivale, leggendario) ti fa sbloccare una sola nuova regione, per 5 gettoni:

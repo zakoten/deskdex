@@ -306,6 +306,9 @@ test('region actions: gyms in order, league after 8 badges, unlock needs everyth
   reg.prog[0] = { badges: 8, league: false, rival: false, legend: 0 };
   a = K.regionActions(reg);
   assert.deepEqual([a.route.index, a.route.done, a.gym.open, a.league.open, a.league.cost, a.rival.open], [8, false, false, false, 20, false]);
+  reg.prog[0].leagueTry = true;   // the first try is paid: the others cost a rematch
+  assert.equal(K.regionActions(reg).league.cost, 1);
+  reg.prog[0].leagueTry = false;
   reg.prog[0].routes = [];
   reg.prog[0].routes[8] = { open: 1, n: 3 };
   a = K.regionActions(reg);

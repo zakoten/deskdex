@@ -115,7 +115,7 @@ guide for your exact model: unlocking the bootloader erases the phone.
   each) one at a time, in the order you choose. The region you are in decides what you meet: 90% species of its
   generation, 10% of the other unlocked ones; legendaries and mythicals only from the current region.
   In each region: 8 gym leaders in order (3 tokens each; 5 Rare Candies and 5 type items of their
-  type), the League (20 tokens, needs all the badges, and your team is healed after each Elite Four member), a harder rematch with the rival after it
+  type), the League (20 tokens for the first try, then 1 token for every other until you are the Champion; needs all the badges, and your team is healed after each Elite Four member), a harder rematch with the rival after it
   (3 tokens) and the legendary raid (a Lv. 100 boss with four times the HP against a team of 6; free
   until the first win, then 1 token, so you can hunt shinies). Every region you complete
   (8 badges, League, rival, legendary) lets you unlock exactly one new region, for 5 tokens, so the
