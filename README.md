@@ -79,6 +79,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
 
 ## How it works
 
+- **START**: the big button at the bottom opens the menu with Goals, Bag, Team, Pokédex, Journey, Day Care,
+  Moves and Settings. Next to it, the Focus timer and the streak are always visible.
 - **Goals**: add them at the bottom of the list, mark them *food* or *play*, and as *every day* if
   they repeat. Completing one feeds or cheers up your companion, gives experience and can trigger
   an encounter.
@@ -226,8 +228,8 @@ files (`.github/workflows/ci.yml`).
   files (`data/v2/csv`). They are downloaded once by `fetch_sprites.py` and cached in `cache/`;
   the app itself never calls PokeAPI.
 - Weather: [Open-Meteo](https://open-meteo.com/).
-- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), SIL Open Font License
-  (`web/fonts/OFL.txt`).
+- Fonts: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) (`web/fonts/OFL.txt`) and
+  [Nunito](https://fonts.google.com/specimen/Nunito) (`web/fonts/OFL-Nunito.txt`), both SIL Open Font License.
 
 ## License
 

@@ -117,14 +117,15 @@ def main():
 
     # Add classes.dex and the page as assets. The font goes inside the CSS: the WebView will not load it from file://.
     web = ROOT / "web"
-    font = base64.b64encode((web / "fonts" / "PressStart2P-Regular.ttf").read_bytes()).decode()
     css = (web / "style.css").read_text(encoding="utf-8")
-    font_url = 'url("fonts/PressStart2P-Regular.ttf")'
-    if font_url not in css:
-        fail(f"style.css no longer contains {font_url}: update build_apk.py")
-    css = css.replace(font_url, f"url(data:font/ttf;base64,{font})")
+    for name in ("PressStart2P-Regular.ttf", "Nunito.ttf"):
+        font_url = f'url("fonts/{name}")'
+        if font_url not in css:
+            fail(f"style.css no longer contains {font_url}: update build_apk.py")
+        font = base64.b64encode((web / "fonts" / name).read_bytes()).decode()
+        css = css.replace(font_url, f"url(data:font/ttf;base64,{font})")
     # Only what the page uses: the font is already inside the CSS, and stray files in web/ stay out.
-    files = [web / "index.html", web / "fonts" / "OFL.txt", *sorted(web.glob("*.js")),
+    files = [web / "index.html", web / "fonts" / "OFL.txt", web / "fonts" / "OFL-Nunito.txt", *sorted(web.glob("*.js")),
              *sorted(p for p in (web / "sprites").rglob("*") if p.is_file())]
     with zipfile.ZipFile(OUT / "unsigned.apk", "a", zipfile.ZIP_DEFLATED) as z:
         z.write(OUT / "dex" / "classes.dex", "classes.dex")

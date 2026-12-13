@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0 (2026-12-13)
+
+### Changed
+- **New look.** One cream page with dark text instead of dark cards: no framed windows or boxes around things, thin lines and flat tints separate the groups. The same style on every page (Team, Pokédex, Bag, Goals, Journey, Day Care, Moves, Player, Filter, Settings); the battle and the reward card keep their dark look.
+- **Readable text.** Descriptions, labels and lists use [Nunito](https://fonts.google.com/specimen/Nunito) (SIL Open Font License, bundled in the app, `web/fonts/OFL-Nunito.txt`); the pixel font stays for titles, the clock, levels and numbers. No text is smaller than 10 px.
+- **A START button.** The bottom of the home has only the Focus timer, the streak and a big **START** that opens a popup with Goals, Bag, Team, Pokédex, Journey, Day Care, Moves and Settings (with the same counters on the icons). *Moves* moved from the companion card into this menu. The wild-encounter bubble no longer covers it.
+- **The player box is always a square**, whatever the height of the weather card.
+- **Same buttons everywhere**: yellow with a solid shadow, cream for the secondary ones, red X to close. Same header on every page (title, then the actions, then the X), the same pill style for tabs and chips, and a small *i* next to labels that explain themselves when tapped.
+- **Search by name** in the Team and in the Pokédex (only the names you have already seen; the others stay a number).
+- Day Care: *Recall* has more room around it.
+- **Weather card without the type tags** (they pushed the home down): tap the weather to see the favoured types in a popup; a small arrow shows when there are some.
+- **Number dots are readable**: yellow with a dark number and edge, in the menu, the bag and the Pokédex.
+- **Portrait scene is 3:2** like the picture: the map, the walkers and the platform line up and nothing is cropped; the stats sit right under the name.
+- **Companion card header**: the animated icon with the four perk dots on it, and right next to it the name followed by the level.
+- **Solid bars**: strong green, orange, red and blue with a light edge, and they keep their colour during an expedition (they used to be half transparent).
+- **The START menu darkens everything**: the layers of the scene could stay bright above the dimmed page.
+
 ## 2.3.0 (2026-12-13)
 
 ### Changed

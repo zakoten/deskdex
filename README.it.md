@@ -83,6 +83,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 
 ## Come funziona
 
+- **START**: il grande pulsante in basso apre il menu con Obiettivi, Zaino, Squadra, Pokédex, Viaggio,
+  Pensione, Mosse e Opzioni. Accanto, il timer Focus e la serie restano sempre visibili.
 - **Obiettivi**: si aggiungono in fondo alla lista, come *cibo* o *gioco*, e *ogni giorno* se si
   ripetono. Completarne uno sfama o rallegra il compagno, dà esperienza e può far partire un
   incontro.
@@ -236,8 +238,8 @@ Python (`.github/workflows/ci.yml`).
   (`data/v2/csv`). Li scarica una volta sola `fetch_sprites.py` e restano in `cache/`; l'app non
   contatta mai PokeAPI.
 - Meteo: [Open-Meteo](https://open-meteo.com/).
-- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), SIL Open Font License
-  (`web/fonts/OFL.txt`).
+- Font: [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) (`web/fonts/OFL.txt`) e
+  [Nunito](https://fonts.google.com/specimen/Nunito) (`web/fonts/OFL-Nunito.txt`), entrambi SIL Open Font License.
 
 ## Licenza
 

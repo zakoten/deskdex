@@ -1116,7 +1116,9 @@
       playFrames($('#avatar'));
     }
     $('#avatar-name').textContent = label(p);
-    $('#pet-level').innerHTML = '<b class="pixel">' + t('lv', { lv: p.lv }) + '</b><span class="tag" data-info="infoRarity">' + RARITY(rarity(p.id)) + '</span><span class="ptypes" data-info="infoTypes">' + typeChips(types(p.id)) + '</span>';
+    $('#pet-icon').src = monIcon(p.id, p.form);
+    $('#pet-lv').textContent = t('lv', { lv: p.lv });
+    $('#pet-level').innerHTML = '<span class="tag" data-info="infoRarity">' + RARITY(rarity(p.id)) + '</span><span class="ptypes" data-info="infoTypes">' + typeChips(types(p.id)) + '</span>';
     // Active buffs as chips with the item icon and the time left.
     const chip = (img, d) => '<span class="chip"><img src="sprites/items/' + img + '.png" alt="">' + fmtDur(d) + '</span>';
     $('#pet-buffs').innerHTML = boostActive() ? chip('boost', state.boostUntil - Date.now()) : '';
@@ -1157,9 +1159,8 @@
       const lv = C.PERK_LEVELS[k];
       return '<span class="perk' + (pk[k] ? ' on' : '') + '" role="button" aria-label="' + t('perk' + nm) + '" title="' + t('perk' + nm) + '" data-d="' + t('perk' + nm + 'D', { lv }).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"><img alt="" src="' + medalIcon(i) + '"></span>';
     }).join('');
-    $('#moves-open').innerHTML = t('movesBtn') + (p.newMove ? '<i>!</i>' : '');
+    $('#moves-new').classList.toggle('hidden', !p.newMove);
     $('#moves-open').setAttribute('aria-label', t('movesBtn'));
-    $('#moves-open').title = t('movesBtn');
     renderCare();
   }
   // Pixel-art medals (bronze, silver, gold, prismatic) and a move disc, drawn as tiny SVGs so no image files are needed.
@@ -1197,6 +1198,9 @@
     // Three or more favoured types go two by two (arrow on the left): saves horizontal space.
     $('#w-boost').classList.toggle('many', b.length > 2);
     $('#w-boost').style.setProperty('--rows', Math.max(1, Math.ceil(b.length / 2)));
+    $('#wx-types').innerHTML = b.map((ty) => '<img class="type" src="sprites/fx/type-' + ty + '.png" alt="' + TYPES(ty) + '" title="' + TYPES(ty) + '">').join('');
+    $('#weather').classList.toggle('has-boost', b.length > 0);
+    if (!b.length) $('#wx-pop').classList.add('hidden');
     $('#w-boost').setAttribute('aria-label', b.length ? t('favTypes', { list: b.map(TYPES).join(', ') }) : '');
     renderFocus();
   }
@@ -1560,6 +1564,20 @@
     }
   }
   $('#moves-open').addEventListener('click', () => { const p = pet(); if (p) openMoves(p); });
+  // START menu: one button opens it; a tap on any entry (or outside, or START again) closes it
+  const startMenu = $('#start-menu');
+  $('#moves-icon').src = svgUri(12, 12, (() => {
+    const r = [];
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      const d = Math.hypot(x - 5.5, y - 5.5);
+      if (d > 5.8) continue;
+      r.push([x, y, d > 4.6 ? '#3b3b5c' : d < 1.8 ? '#f6f1e1' : (x + y < 9 ? '#6fb1ff' : '#3a7bd5')]);
+    }
+    return r;
+  })());
+  const setMenu = (open) => { startMenu.classList.toggle('hidden', !open); document.body.classList.toggle('menu-open', open); };
+  $('#start-btn').addEventListener('click', () => setMenu(startMenu.classList.contains('hidden')));
+  startMenu.addEventListener('click', (e) => { if (e.target === startMenu || e.target.closest('.mi')) setMenu(false); });
   $('#moves .close').addEventListener('click', () => { if (!$('#team').classList.contains('hidden')) renderTeam(); });
 
   // ---------- Battles ----------
@@ -2829,6 +2847,12 @@
     for (let i = 1; i <= m; i++) { const el = document.createElement('span'); el.className = 'medal m' + i; box.appendChild(el); }
     c.appendChild(box);
   }
+  // Search by name: no case, no accents ("pokemon" finds Pokémon), the shown name or the species name.
+  const plain = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const matchesQuery = (p, q) => !q || plain(name(p.id, p.form)).includes(q) || plain(label(p)).includes(q);
+  let teamQuery = '', dexQuery = '';
+  $('#dex-search').addEventListener('input', (e) => { dexQuery = plain(e.target.value.trim()); renderDex(); });
+  $('#team-search').addEventListener('input', (e) => { teamQuery = plain(e.target.value.trim()); renderTeam(); });
   // The team: the Pokémon you own. Tiles on one side, the details of the chosen one on the other.
   function renderTeam() {
     $('#team-hint').textContent = state.exp ? t('awayNoSwap') : '';
@@ -2838,7 +2862,7 @@
     const sorted = state.pets.slice().sort(petCmp(teamFilter.sort));
     let shown = 0;
     for (const p of sorted) {
-      if (!dexPasses(p.id, true, p.shiny, teamFilter)) continue;
+      if (!dexPasses(p.id, true, p.shiny, teamFilter) || !matchesQuery(p, teamQuery)) continue;
       shown++;
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.uid === state.companion ? ' current' : ''),
         'Lv' + p.lv, 'lv');
@@ -2850,10 +2874,10 @@
       teamTiles.push({ el: c, uid: p.uid });
       team.appendChild(c);
     }
-    $('#team-count').textContent = filterOn(teamFilter) ? shown + '/' + state.pets.length : state.pets.length;
+    $('#team-count').textContent = filterOn(teamFilter) || teamQuery ? shown + '/' + state.pets.length : state.pets.length;
     if (!teamSel || !state.pets.some((p) => p.uid === teamSel)) teamSel = state.companion;
     filterLabel($('#team-filter-btn'), teamFilter);
-    if (filterOn(teamFilter) && !teamTiles.length) team.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
+    if ((filterOn(teamFilter) || teamQuery) && !teamTiles.length) team.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
     markTeam();
   }
   // The Pokédex: every species (and form) of the game, the ones you have seen in colour.
@@ -2870,6 +2894,8 @@
     for (const { id, form } of ENTRIES) {
       const gen = genOf(id);
       if (!dexPasses(id, !!state.seen[entryKey(id, form)], !!(state.seen[entryKey(id, form)] || {}).s)) continue;
+      // the search only matches names already seen: an unseen Pokémon stays a number
+      if (dexQuery && !(state.seen[entryKey(id, form)] && plain(name(id, form)).includes(dexQuery))) continue;
       if (gen !== lastGen) {
         lastGen = gen;
         const h = document.createElement('h4');
@@ -2890,7 +2916,7 @@
     $('#seen-count').textContent = seenN + '/' + ENTRIES.length;
     if (!dexSel) { const p = pet(); dexSel = { id: p.id, form: p.form }; }
     dexFilterLabel();
-    if (dexFilterOn() && !dexTiles.length) grid.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
+    if ((dexFilterOn() || dexQuery) && !dexTiles.length) grid.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
     markDex();
   }
 
@@ -3031,7 +3057,12 @@
 
   // ---------- Settings ----------
   // Without a city, tapping the weather card opens the settings.
-  $('#weather').addEventListener('click', () => { if (state.settings.lat == null) $('#gear').click(); });
+  $('#weather').addEventListener('click', () => {
+    if (state.settings.lat == null) { $('#gear').click(); return; }
+    // with a city: the popup with the favoured types (only if there are any)
+    $('#wx-pop').classList.toggle('hidden', !boostTypes().length || !$('#wx-pop').classList.contains('hidden'));
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#weather')) $('#wx-pop').classList.add('hidden'); });
   $('#gear').addEventListener('click', () => {
     const s = state.settings;
     $('#set-lang').value = lang;
