@@ -85,8 +85,8 @@ guide for your exact model: unlocking the bootloader erases the phone.
 - **Companion**: it gets hungry and sad if you neglect it, which slows its growth (below 30% fullness or
   happiness it does not grow and cannot go on expeditions). It never faints and never loses levels. It levels up
   and evolves. The screen goes almost black in the night hours of the settings, to save power.
-- **Encounters and collection**: new species join your team; duplicates turn into Rare Candy. Tap a
-  team member in the collection to make it your companion. The weather favours some types.
+- **Encounters, team and Pokédex**: new species join your team; duplicates turn into Rare Candy. Tap a
+  team member in the **Team** page to make it your companion, give it Rare Candies or change its moves; the **Pokédex** page has the species you have seen. The weather favours some types.
 - **Streak**: consecutive days with all the *every day* goals done. Every 3, 7 and 30 days you get a better
   encounter, and each day raises the shiny odds a little (shown next to the star).
 - **Focus**: tap to start, tap again when you are done. Every minute gives 1.6% of a level and a
@@ -139,14 +139,14 @@ guide for your exact model: unlocking the bootloader erases the phone.
   priority, the major status conditions, stat stages, recoil, drain and multi-hit moves. Each turn is played event by event with move animations built from
   Emerald's battle particles, by type and move (a tap on the arena speeds it up).
 - **Player page** (tap your avatar): name and avatar, the *location* that decides the encounters (90% its generation, 10% the other unlocked ones, or *None* for every unlocked generation equally) and the gym badges of every region.
-- **Games**: tokens (up to 30) come from every daily goal ticked for the first time in a day, one per
+- **Journey and Day Care**: tokens (up to 30) come from every daily goal ticked for the first time in a day, one per
   hour of expedition and one per 4 hours of focus (the time does not have to be consecutive). Spend
   them on the **Journey**. The **Day Care** is free: leave up to 6 Pokémon (never the companion) in a fenced yard
   with the two old people of Emerald. They gain 2 levels an hour for up to 24 hours (a fixed rate, no care bonus and no Exp Boost) and you
-  can recall them one by one, with the time each has been there. Every 2 hours each one has a 50% chance to lay an egg of one of its types
-  (12 at most). The **Eggs** tab of the bag puts up to 6 to hatch at once; after 2 hours each gives a Pokémon of that type from the generation of your place
+  can recall them one by one, with the time each has been there (at Lv. 100 it only says *Max level*: it stays for the eggs). Every 2 hours each one has a 50% chance to lay an egg of one of its types
+  (12 at most). The eggs are on the Day Care page, which puts up to 6 to hatch at once; after 2 hours each gives a Pokémon of that type from the generation of your place
   (a species you do not have first, never a legendary, shiny only by the usual odds; with all of them, a Rare Candy).
-  The team pickers (Pokédex, fights, Day Care) have the Pokédex filter and a sort by number, level or type.
+  The team pickers (Team, fights, Day Care) have the Pokédex filter and a sort by number, level or type.
 - **Settings** (Magnemite icon): language, weather city, night-screen hours and,
   in the Android app, the screen orientation (automatic, landscape or portrait), kept across reboots.
 

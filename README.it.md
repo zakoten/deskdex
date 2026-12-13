@@ -89,8 +89,8 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
 - **Compagno**: se lo trascuri ha fame ed è triste, e cresce più piano (sotto il 30% di sazietà o
   felicità non cresce e non può andare in spedizione). Non va mai KO e non perde mai livelli. Sale di livello
   e si evolve. Nelle ore notturne delle impostazioni lo schermo diventa quasi nero, per risparmiare energia.
-- **Incontri e collezione**: le specie nuove entrano in squadra, i doppioni diventano Caramelle
-  Rare. Nella collezione tocca un membro della squadra per farlo diventare il compagno. Il meteo
+- **Incontri, squadra e Pokédex**: le specie nuove entrano in squadra, i doppioni diventano Caramelle
+  Rare. Nella pagina **Squadra** tocca un membro per farlo diventare il compagno, dargli Caramelle Rare o cambiargli le mosse; la pagina **Pokédex** ha le specie che hai visto. Il meteo
   favorisce alcuni tipi.
 - **Serie**: i giorni di fila con tutti gli obiettivi *ogni giorno* completati. A 3, 7 e 30 giorni
   arriva un incontro migliore, e ogni giorno alza un po' la probabilità shiny (accanto alla stella).
@@ -147,14 +147,14 @@ per il tuo modello esatto: sbloccare il bootloader cancella tutto il telefono.
   assorbimento e colpi multipli. Ogni turno si anima evento per evento con le particelle delle lotte di
   Smeraldo, per tipo e per mossa (un tocco sull'arena lo accelera).
 - **Pagina giocatore** (tocca l'avatar): nome e avatar, la *location* che decide gli incontri (90% la sua generazione, 10% le altre sbloccate, oppure *Nessuna* per tutte le generazioni sbloccate alla pari) e le medaglie delle palestre di ogni regione.
-- **Giochi**: i gettoni (fino a 30) arrivano da ogni obiettivo giornaliero spuntato per la prima volta
+- **Viaggio e Pensione**: i gettoni (fino a 30) arrivano da ogni obiettivo giornaliero spuntato per la prima volta
   nel giorno, uno per ogni ora di spedizione e uno ogni 4 ore di focus (il tempo non deve essere
   consecutivo). Li spendi nel **Viaggio**. La **Pensione** è gratis: lasci fino a 6 Pokémon (mai il compagno) in un
   recinto con i due vecchietti di Smeraldo. Guadagnano 2 livelli all'ora per al massimo 24 ore (fissi, senza bonus di cura né Exp Boost)
-  e li richiami uno per uno, con il tempo che ciascuno ha passato lì. Ogni 2 ore ognuno ha il 50% di fare un uovo di uno dei suoi tipi
-  (al massimo 12). La scheda **Uova** dello zaino ne mette a schiudere fino a 6 insieme: dopo 2 ore ognuno dà un Pokémon di quel tipo
+  e li richiami uno per uno, con il tempo che ciascuno ha passato lì (a Lv. 100 dice solo *Livello massimo*: resta per le uova). Ogni 2 ore ognuno ha il 50% di fare un uovo di uno dei suoi tipi
+  (al massimo 12). Le uova stanno nella pagina della Pensione, che ne mette a schiudere fino a 6 insieme: dopo 2 ore ognuno dà un Pokémon di quel tipo
   della generazione del tuo luogo (prima una specie che non hai, mai un leggendario, shiny solo con la solita probabilità; se le hai tutte, una Caramella Rara).
-  La scelta della squadra (Pokédex, lotte, Pensione) ha il filtro del Pokédex e un ordine per numero, livello o tipo.
+  La scelta della squadra (Squadra, lotte, Pensione) ha il filtro del Pokédex e un ordine per numero, livello o tipo.
 - **Impostazioni** (icona di Magnemite): lingua, città del meteo, orari
   dello schermo notturno e, nell'app Android, l'orientamento dello schermo (automatico, orizzontale
   o verticale), che resta anche dopo un riavvio.

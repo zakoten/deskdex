@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.addJavascriptInterface(new Bridge(), "DeskDexAndroid");
-        web.setBackgroundColor(Color.parseColor("#0b0d12"));
+        web.setBackgroundColor(Color.parseColor("#101010"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

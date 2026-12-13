@@ -453,6 +453,9 @@ test('day care: levels at a fixed rate and a chance of an egg every 2 hours', ()
   assert.equal(K.daycareLevels(30 * 60000), 1);                 // fractions count
   assert.equal(K.daycareLevels(30 * H), 48);                    // 24 hours at most
   assert.equal(K.daycareLevels(-5), 0);
+  assert.equal(K.daycareGain(10 * H, 95), 5, 'never past Lv. 100');
+  assert.equal(K.daycareGain(10 * H, 50), 20);
+  assert.equal(K.daycareGain(10 * H, 100), 0);
   assert.equal(K.eggRolls(1.9 * H), 0);
   assert.equal(K.eggRolls(2 * H), 1);
   assert.equal(K.eggRolls(100 * H), 12);

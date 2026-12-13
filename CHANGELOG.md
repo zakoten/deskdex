@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0 (2026-12-13)
+
+### Changed
+- **No more Games page.** The home dock has the **Journey** and the **Day Care** straight away (the token count is on the Journey tile and its header, with the hint on how to earn them; the Day Care tile counts the eggs that wait to be hatched).
+- **Team and Pokédex are two pages.** The Team has the Pokémon you own (companion, moves, Rare Candies, filter and order); the Pokédex has the species you have seen, the medals, the emblems and the shiny odds. Each has its own filter.
+- **Eggs are on the Day Care page**, under the Pokémon that are staying: you choose which to hatch (6 at a time, 2 hours) there, not in the bag. The page stays open while there are eggs, even with nobody left at the Day Care.
+- **Unlocking a region takes you there**: the Journey and your place become the new region at once.
+- **Day Care at Lv. 100**: the list no longer promises levels it cannot give (the gain is capped at the levels left); at Lv. 100 it says *Max level*.
+- **Close is a red X in a red box** on every page.
+- **Neutral dark grey instead of the night blue** for the background, the cards and the lines of the whole app (and the WebView behind the page).
+- **Overlaps fixed**: the weather box keeps its text and chips inside, the streak tile has two columns in portrait, the focus tile is wider in landscape so the 4 Poké Balls fit, the badges of the Journey sit under their label, and the Team and Pokédex tiles have one fixed height so the list does not jump while you scroll.
+- **Portrait**: the page headers fit the screen (Close no longer falls off the edge in the bag and the Journey), the dock has six columns, the bag detail sits right under the items instead of at the bottom, the Team and Pokédex details are smaller, and the Day Care rows fit on three short lines.
+
 ## 2.2.3 (2026-12-12)
 
 ### Changed

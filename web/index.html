@@ -85,8 +85,10 @@
     <button id="focus-btn" class="tile card big wide" aria-label="Focus: tap to start or stop" data-i18n-aria="focusAria"><img src="sprites/items/ui-focus.png" alt=""><span id="focus-time" class="pixel"></span><span id="focus-pips"></span></button>
     <div class="tile card big" data-info="infoStreak"><img src="sprites/items/ui-streak.png" alt=""><span id="streak-days"></span></div>
     <button id="bag-btn" class="tile card big" aria-label="Bag" data-i18n-aria="bag"><img class="bag" src="sprites/fx/bag.png" alt=""><span id="bag-count" class="count hidden"></span></button>
-    <button id="dex-btn" class="tile card big" aria-label="Collection" data-i18n-aria="dexTitle"><img src="sprites/items/ui-ball.png" alt=""></button>
-    <button id="games-btn" class="tile card big" aria-label="Games" data-i18n-aria="gamesAria"><img src="sprites/items/safari.png" alt=""><span id="token-count" class="count hidden"></span></button>
+    <button id="team-btn" class="tile card big" aria-label="Team" data-i18n-aria="teamTitle"><img src="sprites/items/ui-ball.png" alt=""></button>
+    <button id="dex-btn" class="tile card big" aria-label="Pokédex" data-i18n-aria="dexTitle"><img src="sprites/items/master.png" alt=""></button>
+    <button id="journey-btn" class="tile card big" aria-label="Journey" data-i18n-aria="journeyName"><img src="sprites/items/safari.png" alt=""><span id="token-count" class="count hidden"></span></button>
+    <button id="daycare-btn" class="tile card big" aria-label="Day Care" data-i18n-aria="dcName"><img src="sprites/items/egg.png" alt=""><span id="dc-count-badge" class="count hidden"></span></button>
     <button id="gear" class="tile card big" aria-label="settings" data-i18n-aria="settingsLink"><img class="icon" src="sprites/icons/81.png" alt=""></button>
   </nav>
 </div>
@@ -117,24 +119,6 @@
 <button id="wild" class="hidden pixel" aria-label="Encounter!" data-i18n-aria="wildAria">!</button>
 
 <!-- Cards: rewards, evolutions, levels -->
-<!-- Games -->
-<div id="games-page" class="overlay hidden">
-  <div class="panel">
-    <header class="panel-head">
-      <button id="games-profile-btn" class="trainer-chip"><img id="games-profile-img" alt=""><b id="games-profile-name" class="pixel"></b></button>
-      <h2 class="pixel" data-i18n="gamesTitle">GAMES</h2>
-      <span class="muted"><span data-i18n="tokens">Tokens</span> <b id="games-tokens" class="pixel"></b></span>
-      <span class="grow"></span>
-      <button class="btn ghost close" data-i18n="close">Close</button>
-    </header>
-    <p class="muted tiny" data-i18n="tokensHint"></p>
-    <div id="games-list">
-      <button id="play-daycare" class="game card"><img src="sprites/items/egg.png" alt=""><span><b data-i18n="dcName">Day Care</b><small data-i18n="dcDesc"></small></span><em id="dc-badge"></em></button>
-      <button id="play-journey" class="game card"><img src="sprites/items/ui-ball.png" alt=""><span><b data-i18n="journeyName">Journey</b><small data-i18n="journeyDesc"></small></span><em id="journey-where"></em></button>
-    </div>
-  </div>
-</div>
-
 <!-- Day Care: the yard with the Pokémon that are staying -->
 <div id="daycare" class="overlay hidden">
   <div class="panel">
@@ -143,11 +127,19 @@
       <span id="dc-count" class="muted"></span>
       <span class="grow"></span>
       <button id="dc-add" class="btn ghost" data-i18n="dcAdd">Leave more</button>
-      <button id="dc-recall" class="btn" data-i18n="dcRecall">Recall</button>
       <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
     <p id="dc-note" class="muted tiny"></p>
-    <div id="dc-scene"><div id="dc-ow"><div id="dc-actors"></div><div id="dc-top"></div></div></div>
+    <div id="dc-body">
+      <div id="dc-scene"><div id="dc-ow"><div id="dc-actors"></div><div id="dc-top"></div></div></div>
+      <div id="dc-side">
+        <h3 class="sec"><span data-i18n="dcStaying">Staying</span></h3>
+        <div id="dc-rows"></div>
+        <h3 class="sec"><span data-i18n="tabEggs">Eggs</span> <span id="dc-egg-hint" class="muted"></span></h3>
+        <div id="dc-eggs"></div>
+        <div id="dc-egg-detail" class="card"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -163,18 +155,6 @@
       <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
     <div id="dc-pick-grid" class="grid"></div>
-  </div>
-</div>
-
-<!-- Day Care: recalling them one by one -->
-<div id="dc-list" class="overlay hidden">
-  <div class="panel">
-    <header class="panel-head">
-      <h2 class="pixel" data-i18n="dcRecall">Recall</h2>
-      <span class="grow"></span>
-      <button class="btn ghost close" data-i18n="close">Close</button>
-    </header>
-    <div id="dc-rows"></div>
   </div>
 </div>
 
@@ -240,7 +220,6 @@
       <div class="tabs">
         <button class="tab active" data-tab="tools" data-i18n="tabTools">Items</button>
         <button class="tab" data-tab="types">Encounters</button>
-        <button class="tab" data-tab="eggs" data-i18n="tabEggs">Eggs</button>
       </div>
       <span id="bag-hint" class="muted"></span>
       <button class="btn ghost close" data-i18n="close">Close</button>
@@ -270,7 +249,7 @@
     <header class="panel-head">
       <button id="profile-btn" class="trainer-chip"><img id="profile-img" alt=""><b id="profile-name" class="pixel"></b></button>
       <h2 class="pixel" data-i18n="journeyTitle">JOURNEY</h2>
-      <span class="muted"><span data-i18n="tokens">Tokens</span> <b id="journey-tokens" class="pixel"></b></span>
+      <span class="muted" data-info="tokensHint"><span data-i18n="tokens">Tokens</span> <b id="journey-tokens" class="pixel"></b></span>
       <span class="grow"></span>
       <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
@@ -306,24 +285,37 @@
   </div>
 </div>
 
-<!-- Collection -->
+<!-- Team: the Pokémon you own -->
+<div id="team" class="overlay hidden">
+  <div class="panel">
+    <header class="panel-head">
+      <h2 class="pixel" data-i18n="teamTitle">TEAM</h2>
+      <span id="team-count" class="muted"></span>
+      <span id="team-hint" class="muted"></span>
+      <span class="grow"></span>
+      <button id="team-filter-btn" class="btn ghost" data-i18n="filter">Filter</button>
+      <button class="btn ghost close" data-i18n="close">Close</button>
+    </header>
+    <div id="team-body" class="split"><div id="team-scroll" class="split-list"><div id="team-grid" class="grid"></div></div><aside id="team-detail" class="card split-detail"></aside></div>
+  </div>
+</div>
+
+<!-- Pokédex: the species you have seen -->
 <div id="dex" class="overlay hidden">
   <div class="panel">
     <header class="panel-head">
-      <h2 class="pixel" data-i18n="dexTitle">COLLECTION</h2>
-      <span id="dex-hint" class="muted"></span>
-      <span class="shiny-line" data-info="infoShiny"><img src="sprites/items/ui-shiny.png" alt=""><span id="shiny-odds" class="pixel"></span></span>
-      <span class="muted" data-info="infoRibbons"><span data-i18n="medals">Medals</span> <span id="medal-count" class="pixel"></span></span>
-      <div id="emblems"></div>
+      <h2 class="pixel" data-i18n="dexTitle">POKÉDEX</h2>
+      <span id="seen-count" class="muted"></span>
+      <span class="grow"></span>
       <button id="dex-filter-btn" class="btn ghost" data-i18n="filter">Filter</button>
       <button class="btn ghost close" data-i18n="close">Close</button>
     </header>
-    <div id="dex-body"><div id="dex-scroll">
-      <h3 class="sec"><span data-i18n="team">Team</span> <span id="team-count" class="muted"></span></h3>
-      <div id="team-grid" class="grid"></div>
-      <h3 class="sec"><span data-i18n="seen">Seen</span> <span id="seen-count" class="muted"></span></h3>
-      <div id="dex-grid" class="grid"></div>
-    </div><aside id="dex-detail" class="card"></aside></div>
+    <div class="dex-stats">
+      <span class="shiny-line" data-info="infoShiny"><img src="sprites/items/ui-shiny.png" alt=""><span id="shiny-odds" class="pixel"></span></span>
+      <span class="muted" data-info="infoRibbons"><span data-i18n="medals">Medals</span> <span id="medal-count" class="pixel"></span></span>
+      <div id="emblems"></div>
+    </div>
+    <div id="dex-body" class="split"><div id="dex-scroll" class="split-list"><div id="dex-grid" class="grid"></div></div><aside id="dex-detail" class="card split-detail"></aside></div>
   </div>
 </div>
 

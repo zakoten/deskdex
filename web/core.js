@@ -155,6 +155,8 @@
   // chance of an egg every 2 hours.
   const daycareHours = (ms) => Math.min(Math.max(0, ms), C.DAYCARE_MAX_H * HOUR) / HOUR;
   const daycareLevels = (ms) => daycareHours(ms) * C.DAYCARE_LV_PER_H;
+  // The levels it will really gain: a Pokémon at Lv. 100 gains none (it stays only for the eggs).
+  const daycareGain = (ms, lv) => Math.min(daycareLevels(ms), Math.max(0, 100 - lv));
   const eggRolls = (ms) => Math.floor(daycareHours(ms) / C.EGG_EVERY_H);
 
   // What an expedition brings back: experience (share of a level), one item per hour, maybe an encounter
@@ -532,7 +534,7 @@
   }
 
   return {
-    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, leagueCost, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, daycareLevels, eggRolls, typeMult, typeEff,
+    C, UNOWN, CASTFORM, DEOXYS, ENTRIES, newProg, leagueCost, routeState, defaultRegions, progOf, regionActions, regionOpt, joinLevel, formsOf, normForm, entryKey, castformForm, boostTypes, isNightHour, needOf, careMult, xpMult, medalOf, companionPerks, expeditionBiome, expeditionReady, expeditionReward, daycareLevels, daycareGain, eggRolls, typeMult, typeEff,
     dayStr, streakNow, shinyPct, focusReward, fmtDur, clamp, xpNeed, addTally, create,
   };
 });

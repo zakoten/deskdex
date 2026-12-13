@@ -918,9 +918,7 @@
     document.querySelectorAll('#bag .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === bagTab));
     const nTypes = Object.values(state.tbag).reduce((a, b) => a + b, 0);
     document.querySelector('#bag .tab[data-tab="types"]').textContent = t('tabTypes') + (nTypes ? ' (' + nTypes + ')' : '');
-    document.querySelector('#bag .tab[data-tab="eggs"]').textContent = t('tabEggs') + (state.eggs.length ? ' (' + state.eggs.length + ')' : '');
     if (bagTab === 'types') { renderTypeBag(); return; }
-    if (bagTab === 'eggs') { renderEggs(); return; }
     $('#bag-hint').textContent = state.next.shinyMult > 1 ? t('nextActive', { x: itemName('charm') }) : '';
     renderEntries(Object.keys(C.ITEM_WEIGHTS).map((k) => {
       const why = itemUsable(k);
@@ -1493,12 +1491,12 @@
     const n = state.tokens, c = $('#token-count');
     c.textContent = n;
     c.classList.toggle('hidden', n <= 0);
-    $('#games-tokens').textContent = n + '/' + C.TOKEN_MAX;
-    $('#journey-where').textContent = L().regionNames[state.regions.current];
-    $('#dc-badge').textContent = state.daycare.length + '/' + C.DAYCARE_MAX;
+    $('#journey-tokens').textContent = n + '/' + C.TOKEN_MAX;
+    // The Day Care tile counts the eggs that wait for a place to hatch.
+    const waiting = state.eggs.filter((g) => !g.hatchAt).length, d = $('#dc-count-badge');
+    d.textContent = waiting;
+    d.classList.toggle('hidden', waiting <= 0);
   }
-  function openGames() { renderTokens(); $('#games-page').classList.remove('hidden'); }
-  $('#games-btn').addEventListener('click', openGames);
 
   // ---------- Moves ----------
   // Every Pokémon has up to 4 moves (p.moves, move ids from pokeemerald-expansion). Until chosen they are the last four
@@ -1562,7 +1560,7 @@
     }
   }
   $('#moves-open').addEventListener('click', () => { const p = pet(); if (p) openMoves(p); });
-  $('#moves .close').addEventListener('click', () => { if (!$('#dex').classList.contains('hidden')) renderDex(); });
+  $('#moves .close').addEventListener('click', () => { if (!$('#team').classList.contains('hidden')) renderTeam(); });
 
   // ---------- Battles ----------
   // One fight engine for gyms, the League, the rival and the legendary raid (see battle.js for the rules).
@@ -1652,7 +1650,6 @@
     $('#battle-filter').classList.remove('hidden');
     $('#battle-prep').classList.remove('hidden');
     $('#battle-fight').classList.add('hidden');
-    $('#games-page').classList.add('hidden');
     $('#journey').classList.add('hidden');
     $('#battle').classList.remove('hidden');
     return true;
@@ -2162,10 +2159,8 @@
     refreshDaycareUi();
   }
   function refreshDaycareUi() {
-    if (!state.daycare.length) { stopWorld(yardWorld); $('#daycare').classList.add('hidden'); $('#dc-list').classList.add('hidden'); }
+    if (!state.daycare.length && !state.eggs.length) { stopWorld(yardWorld); $('#daycare').classList.add('hidden'); }
     if (!$('#daycare').classList.contains('hidden')) renderDaycare();
-    if (!$('#dc-list').classList.contains('hidden')) renderDcList();
-    if (!$('#bag').classList.contains('hidden') && bagTab === 'eggs') renderBag();
     renderTokens();
   }
 
@@ -2199,19 +2194,19 @@
     $('#dc-note').textContent = t('dcNote');
     $('#dc-add').classList.toggle('hidden', state.daycare.length >= C.DAYCARE_MAX);
     syncYard();
+    renderDcList();
+    renderEggs();
   }
   function openDaycare() {
-    $('#games-page').classList.add('hidden');
-    if (!state.daycare.length) { openDcPick(); return; }
+    if (!state.daycare.length && !state.eggs.length) { openDcPick(); return; }
     $('#daycare').classList.remove('hidden');
     renderDaycare();
     worlds.forEach(layoutSceneArt);
   }
   function closeDaycare() { stopWorld(yardWorld); }
-  $('#play-daycare').addEventListener('click', openDaycare);
+  $('#daycare-btn').addEventListener('click', openDaycare);
   $('#daycare .close').addEventListener('click', closeDaycare);
   $('#dc-add').addEventListener('click', () => openDcPick());
-  $('#dc-recall').addEventListener('click', () => { $('#dc-list').classList.remove('hidden'); renderDcList(); });
 
   // Choosing the Pokémon to leave: the same filter and order as the collection, with a list of its own.
   const dcFilter = newFilter();
@@ -2260,30 +2255,32 @@
     dcPicks = new Set();
     save(); renderTokens();
     $('#dc-pick').classList.add('hidden');
-    if (state.daycare.length) { $('#daycare').classList.remove('hidden'); renderDaycare(); worlds.forEach(layoutSceneArt); }
+    if (state.daycare.length || state.eggs.length) { $('#daycare').classList.remove('hidden'); renderDaycare(); worlds.forEach(layoutSceneArt); }
   });
 
   // Recalling: every Pokémon with the time it has been here and the levels it will take home; one by one.
   function renderDcList() {
     const box = $('#dc-rows'), now = clockNow();
-    box.innerHTML = '';
+    box.innerHTML = state.daycare.length ? '' : '<p class="muted tiny"></p>';
+    if (!state.daycare.length) box.firstChild.textContent = t('dcNoneHere');
     for (const e of state.daycare) {
       const p = state.pets.find((x) => x.uid === e.uid);
       if (!p) continue;
       const row = document.createElement('div');
       row.className = 'dcrow';
-      row.innerHTML = '<img class="icon" alt=""><div class="who"><b></b><span class="muted"></span></div><em></em><button class="btn small"></button>';
+      row.innerHTML = '<img class="icon" alt=""><div class="who"><b></b><span class="muted"></span><em></em></div><button class="btn small"></button>';
       row.querySelector('img').src = monIcon(p.id, p.form);
       row.querySelector('b').textContent = label(p) + ' · ' + t('lv', { lv: p.lv });
       row.querySelector('.who span').textContent = t('dcSince', { d: K.fmtDur(now - e.since) });
-      row.querySelector('em').textContent = t('dcGain', { n: String(+K.daycareLevels(now - e.since).toFixed(1)).replace('.', lang === 'it' ? ',' : '.') });
+      // At Lv. 100 there is nothing left to gain: it only stays for the eggs.
+      row.querySelector('em').textContent = p.lv >= 100 ? t('dcMax') : t('dcGain', { n: String(+K.daycareGain(now - e.since, p.lv).toFixed(1)).replace('.', lang === 'it' ? ',' : '.') });
       const b = row.querySelector('button');
       b.textContent = t('dcRecall');
       b.addEventListener('click', () => recallDaycare(p.uid));
       box.appendChild(row);
     }
   }
-  setInterval(() => { if (!$('#dc-list').classList.contains('hidden')) renderDcList(); }, 20000);
+  setInterval(() => { if (!$('#daycare').classList.contains('hidden')) { renderDcList(); renderEggs(); } }, 20000);
 
   // Eggs: the ones in the bag and the ones that are hatching (6 at most at a time).
   let eggSel = 0;
@@ -2305,11 +2302,13 @@
     const p = state.pets[state.pets.length - 1];
     if (p && p.id === found.id && !p.xp) p.lv = 1;   // a hatchling starts at level 1
   }
+  // The eggs live on the Day Care page: a row of tiles and the details of the chosen one below.
   function renderEggs() {
-    $('#bag-hint').textContent = t('eggHint', { n: state.eggs.length, max: C.EGG_MAX, k: hatching(), slots: C.HATCH_SLOTS });
-    const list = $('#bag-list'), box = $('#bag-detail'), now = clockNow();
+    $('#dc-egg-hint').textContent = t('eggHint', { n: state.eggs.length, max: C.EGG_MAX, k: hatching(), slots: C.HATCH_SLOTS });
+    const list = $('#dc-eggs'), box = $('#dc-egg-detail'), now = clockNow();
     list.innerHTML = ''; box.innerHTML = '';
-    if (!state.eggs.length) { box.innerHTML = '<p class="muted"></p>'; box.firstChild.textContent = t('eggNone'); return; }
+    box.classList.toggle('hidden', !state.eggs.length);
+    if (!state.eggs.length) { list.innerHTML = '<p class="muted tiny"></p>'; list.firstChild.textContent = t('eggNone'); return; }
     if (eggSel >= state.eggs.length) eggSel = 0;
     state.eggs.forEach((g, i) => {
       const b = document.createElement('button');
@@ -2336,18 +2335,17 @@
       btn.className = 'btn';
       btn.textContent = t('eggIncubate');
       btn.disabled = hatching() >= C.HATCH_SLOTS;
-      btn.addEventListener('click', () => { g.hatchAt = clockNow() + C.HATCH_H * HOUR; save(); renderEggs(); });
+      btn.addEventListener('click', () => { g.hatchAt = clockNow() + C.HATCH_H * HOUR; save(); refreshDaycareUi(); });
       box.appendChild(btn);
     }
   }
-  setInterval(() => { if (!$('#bag').classList.contains('hidden') && bagTab === 'eggs') renderEggs(); }, 30000);
 
   // ---------- Trainer profile ----------
   const AVATARS = ['brendan', 'may', 'red', 'leaf'];
   const avatarSrc = (a) => 'sprites/trainers/' + a + '.png';
   const trainerName = () => state.profile.name || t('trainerDefault');
   function renderProfile() {
-    for (const id of ['profile', 'games-profile']) {
+    for (const id of ['profile']) {
       $('#' + id + '-img').src = avatarSrc(state.profile.avatar);
       $('#' + id + '-name').textContent = trainerName();
     }
@@ -2431,7 +2429,6 @@
     $('#profile').classList.remove('hidden');
   }
   $('#profile-btn').addEventListener('click', openProfile);
-  $('#games-profile-btn').addEventListener('click', openProfile);
   $('#home-profile-btn').addEventListener('click', openProfile);
   $('#player-edit').addEventListener('click', () => $('#profile-form').classList.toggle('hidden'));
   $('#profile-form').addEventListener('submit', (ev) => {
@@ -2498,7 +2495,9 @@
     }
     const D = REG()[r.current];
     if (!D) return;
-    const badgeBox = row('', t('badges') + ' ' + p.badges + '/' + C.GYMS, '', null).querySelector('.act');
+    const badgeRow = row('', t('badges') + ' ' + p.badges + '/' + C.GYMS, '', null);
+    badgeRow.classList.add('rematch');   // one column: the label, then the badges under it
+    const badgeBox = badgeRow.querySelector('.act');
     badgeBox.innerHTML = '<span class="badges"></span>';
     for (let g = 0; g < C.GYMS; g++) badgeBox.firstChild.appendChild(badgeEl(r.current, g, g < p.badges));
     const cost = (n) => (n ? t('costTag', { n }) : t('free'));
@@ -2572,9 +2571,12 @@
     if (!a.unlock.open || state.tokens < C.UNLOCK_COST || state.regions.unlocked.includes(i)) return;
     state.tokens -= C.UNLOCK_COST;
     state.regions.unlocked.push(i);
+    // You are taken there: the Journey shows the new region and the place (expeditions, eggs, encounters) becomes it too.
+    state.regions.current = i;
+    state.regions.location = i;
     jView = null;
     notify({ title: t('unlockedTitle'), img: monIcon(REG()[i].legend), cls: 'is-item', name: regName(i), note: t('unlockedNote', { r: regName(i) }) });
-    save(); renderTokens(); renderJourney();
+    save(); renderTokens(); renderJourney(); renderPet(); renderSide();
   }
   const journeyBack = () => { renderJourney(); $('#journey').classList.remove('hidden'); };
   // rematch: a gym you already beat, for 1 token, with no prizes (the experience of the fight is all it gives).
@@ -2633,8 +2635,8 @@
       },
     });
   }
-  const openJourney = () => { jView = null; $('#games-page').classList.add('hidden'); renderJourney(); $('#journey').classList.remove('hidden'); };
-  $('#play-journey').addEventListener('click', openJourney);
+  const openJourney = () => { jView = null; renderTokens(); renderJourney(); $('#journey').classList.remove('hidden'); };
+  $('#journey-btn').addEventListener('click', openJourney);
 
   // ---------- Care ----------
   // Tap the sprite to pat it. Berry and wash are tools: tap the button, then tap (berry) or rub (wash) the companion.
@@ -2827,31 +2829,39 @@
     for (let i = 1; i <= m; i++) { const el = document.createElement('span'); el.className = 'medal m' + i; box.appendChild(el); }
     c.appendChild(box);
   }
-  function renderDex() {
-    let medals = 0;
-    for (const { id, form } of ENTRIES) medals += K.medalOf(state.best[entryKey(id, form)]);
-    $('#medal-count').textContent = medals + '/' + ENTRIES.length * C.MEDAL_LEVELS.length;
-    const cur = pet();
-    $('#dex-hint').textContent = state.exp ? t('awayNoSwap') : '';
+  // The team: the Pokémon you own. Tiles on one side, the details of the chosen one on the other.
+  function renderTeam() {
+    $('#team-hint').textContent = state.exp ? t('awayNoSwap') : '';
     const team = $('#team-grid');
     team.innerHTML = '';
-    dexTiles = [];
-    const sorted = state.pets.slice().sort(petCmp(dexFilter.sort));
-    let teamShown = 0;
+    teamTiles = [];
+    const sorted = state.pets.slice().sort(petCmp(teamFilter.sort));
+    let shown = 0;
     for (const p of sorted) {
-      if (!dexPasses(p.id, true, p.shiny)) continue;
-      teamShown++;
+      if (!dexPasses(p.id, true, p.shiny, teamFilter)) continue;
+      shown++;
       const c = cell(p.id, p.form, 'owned' + (p.shiny ? ' has-shiny' : '') + (p.uid === state.companion ? ' current' : ''),
         'Lv' + p.lv, 'lv');
       c.querySelector('div').textContent = name(p.id, p.form);
       if (inDaycare(p)) { c.classList.add('resting'); c.insertAdjacentHTML('beforeend', '<span class="rest">' + t('dcShort') + '</span>'); }
       if (p.shiny) { const st = document.createElement('b'); st.className = 'star'; st.textContent = '★'; c.querySelector('.lv').appendChild(st); }
       addMedal(c, p.id, p.form);
-      c.addEventListener('click', () => selectDex({ k: 't', uid: p.uid }));
-      dexTiles.push({ el: c, sel: { k: 't', uid: p.uid } });
+      c.addEventListener('click', () => { teamSel = p.uid; markTeam(); });
+      teamTiles.push({ el: c, uid: p.uid });
       team.appendChild(c);
     }
-    $('#team-count').textContent = dexFilterOn() ? teamShown + '/' + state.pets.length : state.pets.length;
+    $('#team-count').textContent = filterOn(teamFilter) ? shown + '/' + state.pets.length : state.pets.length;
+    if (!teamSel || !state.pets.some((p) => p.uid === teamSel)) teamSel = state.companion;
+    filterLabel($('#team-filter-btn'), teamFilter);
+    if (filterOn(teamFilter) && !teamTiles.length) team.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
+    markTeam();
+  }
+  // The Pokédex: every species (and form) of the game, the ones you have seen in colour.
+  function renderDex() {
+    let medals = 0;
+    for (const { id, form } of ENTRIES) medals += K.medalOf(state.best[entryKey(id, form)]);
+    $('#medal-count').textContent = medals + '/' + ENTRIES.length * C.MEDAL_LEVELS.length;
+    dexTiles = [];
     const grid = $('#dex-grid');
     grid.innerHTML = '';
     const frag = document.createDocumentFragment();
@@ -2872,13 +2882,13 @@
       const c = cell(id, form, e ? 'seen' : 'locked', e && e.s ? '★' : '', 'badge');
       c.querySelector('div').textContent = e ? name(id, form) : '#' + pad3(id) + (form ? ' ' + (formName(form) || form.toUpperCase()) : '');
       if (e) addMedal(c, id, form);
-      c.addEventListener('click', () => selectDex({ k: 's', id, form }));
-      dexTiles.push({ el: c, sel: { k: 's', id, form } });
+      c.addEventListener('click', () => { dexSel = { id, form }; markDex(); });
+      dexTiles.push({ el: c, sel: { id, form } });
       frag.appendChild(c);
     }
     grid.appendChild(frag);
     $('#seen-count').textContent = seenN + '/' + ENTRIES.length;
-    if (!dexSel || (dexSel.k === 't' && !state.pets.some((p) => p.uid === dexSel.uid))) dexSel = { k: 't', uid: state.companion };
+    if (!dexSel) { const p = pet(); dexSel = { id: p.id, form: p.form }; }
     dexFilterLabel();
     if (dexFilterOn() && !dexTiles.length) grid.innerHTML = '<p class="muted">' + t('filterNone') + '</p>';
     markDex();
@@ -2887,7 +2897,7 @@
   // Filter by type and generation (several of each: a Pokémon passes if it has any chosen type and is of any chosen generation) and
   // sort order. Each list has its own (the collection, the team choice of a fight, the Day Care); one panel serves them all.
   function newFilter() { return { types: new Set(), gens: new Set(), kinds: new Set(), sort: 'num' }; }
-  const dexFilter = newFilter();
+  const dexFilter = newFilter(), teamFilter = newFilter();
   const filterOn = (f) => f.types.size > 0 || f.gens.size > 0 || f.kinds.size > 0;
   const dexFilterOn = () => filterOn(dexFilter);
   function dexPasses(id, known, shiny, f = dexFilter) {
@@ -2949,22 +2959,23 @@
   }
   function dexFilterLabel() { filterLabel($('#dex-filter-btn'), dexFilter); }
   $('#dex-filter-btn').addEventListener('click', () => openFilter(dexFilter, () => renderDex()));
+  $('#team-filter-btn').addEventListener('click', () => openFilter(teamFilter, () => renderTeam()));
   $('#ff-reset').addEventListener('click', () => { const f = filterCtx.f; f.types.clear(); f.gens.clear(); f.kinds.clear(); f.sort = 'num'; renderFilter(); });
   $('#ff-ok').addEventListener('click', () => { $('#dex-filter').classList.add('hidden'); const ok = filterCtx.onOk; filterCtx = null; ok(); });
 
-  // The collection: tiles on one side, the details of the chosen Pokémon on the other (below the tiles in portrait).
-  let dexSel = null, dexTiles = [];
-  const sameDex = (a, b) => a.k === b.k && (a.k === 't' ? a.uid === b.uid : a.id === b.id && a.form === b.form);
-  function selectDex(sel) { dexSel = sel; markDex(); }
+  // Tiles on one side, the details of the chosen one on the other (below the tiles in portrait).
+  let teamSel = null, teamTiles = [], dexSel = null, dexTiles = [];
+  function markTeam() {
+    for (const x of teamTiles) x.el.classList.toggle('picked', x.uid === teamSel);
+    renderTeamDetail();
+  }
   function markDex() {
-    for (const t of dexTiles) t.el.classList.toggle('picked', sameDex(t.sel, dexSel));
+    for (const x of dexTiles) x.el.classList.toggle('picked', !!dexSel && x.sel.id === dexSel.id && x.sel.form === dexSel.form);
     renderDexDetail();
   }
-  function renderDexDetail() {
-    const box = $('#dex-detail');
+  // The pieces both detail panels are made of.
+  function detailKit(box) {
     box.innerHTML = '';
-    const sel = dexSel;
-    if (!sel) return;
     const add = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; box.appendChild(e); return e; };
     const btn = (text, fn, ghost, disabled) => {
       const b = document.createElement('button');
@@ -2974,39 +2985,46 @@
       box.appendChild(b);
       return b;
     };
-    if (sel.k === 't') {
-      const p = state.pets.find((x) => x.uid === sel.uid);
-      if (!p) return;
-      const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
-      head.querySelector('img').src = sprite(p.id, p.shiny, p.form);
-      head.querySelector('b').textContent = name(p.id, p.form);
-      head.querySelector('.qty').textContent = t('lv', { lv: p.lv }) + (p.shiny ? ' ★' : '');
-      add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(p.id)) + '</span>' + typeChips(types(p.id)));
-      const isCur = p.uid === state.companion;
-      if (isCur) add('p', 'why', '').textContent = t('dexIsBuddy');
-      else btn(t('dexMake'), () => { if (setCompanion(p.uid)) renderDex(); });
-      btn(t('movesBtn') + (p.newMove ? ' !' : ''), () => openMoves(p), !p.newMove);
-      // Rare Candies on this Pokémon: the same quantity picker as the bag.
-      const why = state.bag.candy <= 0 ? t('whyNone') : p.lv >= 100 ? t('whyMaxLv') : inDaycare(p) ? t('dcBusy') : '';
-      add('h4', 'muted', '').textContent = itemName('candy') + ' ×' + state.bag.candy;
-      if (why) add('p', 'why', '').textContent = why;
-      else box.appendChild(quantityPicker(Math.min(state.bag.candy, candyCap(p)), (n) => { useCandy(p, n); renderDex(); }));
-      add('h4', 'muted', '').textContent = t('dexMovesTitle');
-      const ml = add('div', 'dmoves', '');
-      for (const id of movesOf(p)) { const c = moveCell(id, 'static'); c.disabled = true; ml.appendChild(c); }
-    } else {
-      const e = state.seen[entryKey(sel.id, sel.form)];
-      const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
-      const img = head.querySelector('img');
-      img.src = sprite(sel.id, e && e.s, sel.form);
-      if (!e) img.classList.add('silhouette');
-      head.querySelector('b').textContent = e ? name(sel.id, sel.form) : '???';
-      head.querySelector('.qty').textContent = '#' + pad3(sel.id);
-      if (e) add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(sel.id)) + '</span>' + typeChips(types(sel.id)));
-      add('p', '', '').textContent = e ? (state.pets.some((x) => x.id === sel.id && normForm(x.id, x.form) === normForm(sel.id, sel.form)) ? '' : t('dexSeenOnly')) : t('dexUnknown');
-    }
+    return { add, btn };
   }
+  function renderTeamDetail() {
+    const box = $('#team-detail'), { add, btn } = detailKit(box);
+    const p = state.pets.find((x) => x.uid === teamSel);
+    if (!p) return;
+    const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
+    head.querySelector('img').src = sprite(p.id, p.shiny, p.form);
+    head.querySelector('b').textContent = name(p.id, p.form);
+    head.querySelector('.qty').textContent = t('lv', { lv: p.lv }) + (p.shiny ? ' ★' : '');
+    add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(p.id)) + '</span>' + typeChips(types(p.id)));
+    if (p.uid === state.companion) add('p', 'why', '').textContent = t('dexIsBuddy');
+    else btn(t('dexMake'), () => { if (setCompanion(p.uid)) renderTeam(); });
+    btn(t('movesBtn') + (p.newMove ? ' !' : ''), () => openMoves(p), !p.newMove);
+    // Rare Candies on this Pokémon: the same quantity picker as the bag.
+    const why = state.bag.candy <= 0 ? t('whyNone') : p.lv >= 100 ? t('whyMaxLv') : inDaycare(p) ? t('dcBusy') : '';
+    add('h4', 'muted', '').textContent = itemName('candy') + ' ×' + state.bag.candy;
+    if (why) add('p', 'why', '').textContent = why;
+    else box.appendChild(quantityPicker(Math.min(state.bag.candy, candyCap(p)), (n) => { useCandy(p, n); renderTeam(); }));
+    add('h4', 'muted', '').textContent = t('dexMovesTitle');
+    const ml = add('div', 'dmoves', '');
+    for (const id of movesOf(p)) { const c = moveCell(id, 'static'); c.disabled = true; ml.appendChild(c); }
+  }
+  function renderDexDetail() {
+    const { add } = detailKit($('#dex-detail'));
+    const sel = dexSel;
+    if (!sel) return;
+    const e = state.seen[entryKey(sel.id, sel.form)];
+    const head = add('div', 'dhead', '<img alt=""><div><b></b><span class="qty"></span></div>');
+    const img = head.querySelector('img');
+    img.src = sprite(sel.id, e && e.s, sel.form);
+    if (!e) img.classList.add('silhouette');
+    head.querySelector('b').textContent = e ? name(sel.id, sel.form) : '???';
+    head.querySelector('.qty').textContent = '#' + pad3(sel.id);
+    if (e) add('div', 'dtypes', '<span class="tag">' + RARITY(rarity(sel.id)) + '</span>' + typeChips(types(sel.id)));
+    add('p', '', '').textContent = e ? (state.pets.some((x) => x.id === sel.id && normForm(x.id, x.form) === normForm(sel.id, sel.form)) ? '' : t('dexSeenOnly')) : t('dexUnknown');
+  }
+  const openTeam = () => { renderTeam(); $('#team').classList.remove('hidden'); };
   const openDex = () => { renderDex(); $('#dex').classList.remove('hidden'); };
+  $('#team-btn').addEventListener('click', openTeam);
   $('#dex-btn').addEventListener('click', openDex);
   $('#goals-btn').addEventListener('click', () => { renderGoals(); $('#goals-page').classList.remove('hidden'); });
   document.querySelectorAll('.overlay .close').forEach((b) => b.addEventListener('click', () => b.closest('.overlay').classList.add('hidden')));
